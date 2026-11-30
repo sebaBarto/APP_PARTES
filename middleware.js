@@ -11,7 +11,7 @@ export const config = {
   matcher: "/:path*",
 };
 
-const PUBLICAS = ["/solicitar-servicio.html", "/registro-llaves.html", "/robo-llave.html", "/consorcio.html", "/mi-sat.html", "/guia-alarmas.html", "/examen.html"];
+const PUBLICAS = ["/solicitar-servicio.html", "/registro-llaves.html", "/robo-llave.html", "/consorcio.html", "/mi-sat.html", "/guia-alarmas.html", "/examen.html", "/credencial.html"];
 
 export default function middleware(request) {
   const host = request.headers.get("host") || "";

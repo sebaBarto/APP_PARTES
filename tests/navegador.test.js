@@ -5944,6 +5944,73 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await ctx.close();
 });
 
+test("Credencial al cliente: desde Coordinación se arma el link, se abre WhatsApp con el mensaje y queda en «Enviadas»; el cliente ve la credencial", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 1400, height: 950 });
+  await ctx.route(/^https?:\/\/(?!localhost)/, (route) => (route.request().url().includes("wa.me") ? route.fulfill({ status: 200, contentType: "text/html", body: "<p>ok</p>" }) : route.fulfill({ status: 200, contentType: "text/javascript", body: "" })));
+  const envios = [], posts = [];
+  const foto = "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#3A5A78"/></svg>').toString("base64");
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url();
+    const json = (o, st = 200) => route.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=credencial_visita")) {
+      if (req.method() === "POST") {
+        const b = JSON.parse(req.postData()); posts.push(b);
+        if (b.accion === "crear") { const e = { id: "cv1", token: "TOKEN_de_prueba_123456789", tecnico: b.tecnico, cliente: b.cliente, telefono: b.telefono, fecha_visita: b.fecha, horario: b.horario, creado: new Date().toISOString(), por: "Seba" }; envios.unshift(e); return json({ ok: true, envio: e }); }
+        if (b.accion === "anular") { envios[0].anulado = "x"; return json({ ok: true }); }
+      }
+      return json(envios.map((e) => ({ ...e, vencido: !!e.anulado })));
+    }
+    if (u.includes("coleccion=credenciales")) return json([{ id: 1, nombre: "Juan Pérez", dni: "30123456", cargo: "Técnico", foto_base64: foto, vigencia: "2099-12-31" }, { id: 2, nombre: "Luis Gómez" }]);
+    if (u.includes("coleccion=clientes")) return json([{ numero_cliente: "1203", nombre: "Panadería Sur", direccion: "Mitre 100", telefono: "0341 15 555-1111 / 4400000" }]);
+    if (u.includes("/api/servicios")) return json([{ numero_servicio: "9", cliente: "Panadería Sur", numero_cliente: "1203", direccion: "Mitre 100", localidad: "Rosario", tarea: "Revisar sirena", telefono: "155552222" }]);
+    if (u.includes("publico=credencial")) return json({ nombre: "Juan Pérez", cargo: "Técnico", foto, dni: "••.•••.456", contacto: "341 4400000", vigencia: "2099-12-31", vigente: true, cliente: "Panadería Sur", fecha_visita: "2026-12-01", horario: "entre 9 y 13 hs", hoy: "2026-11-30" });
+    if (u.includes("historial")) return json([]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => { document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabCoordinacionBtn").click(); });
+  await page.locator(".btn-cv-coord").first().click();
+  await page.locator(".cv-capa").waitFor();
+  assert.strictEqual(await page.inputValue("#cvCliente"), "Panadería Sur");
+  assert.strictEqual(await page.inputValue("#cvTelefono"), "155552222", "el teléfono del servicio primero");
+  await page.waitForFunction(() => document.querySelectorAll("#cvSug button").length === 3);
+  assert.match(await page.textContent("#cvSug"), /155552222[\s\S]*0341 15 555-1111[\s\S]*4400000/);
+  await page.click('#cvSug button:has-text("0341 15 555-1111")');
+  assert.ok(await page.locator("#cvFoto img").count(), "muestra la foto del técnico elegido");
+  await page.fill("#cvHorario", "entre las 9 y las 13 hs");
+  const texto = await page.inputValue("#cvTexto");
+  assert.match(texto, /^Hola Panadería Sur! 👋[\s\S]*Hoy \S+ \d+\/\d+ entre las 9 y las 13 hs te va a visitar nuestro técnico \*Juan Pérez\*[\s\S]*\[link\]/);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), page.click("#cvEnviar")]);
+  await popup.waitForURL(/wa\.me/);
+  const url = new URL(popup.url());
+  assert.strictEqual(url.pathname, "/5493415551111", "sin 0 ni 15");
+  assert.match(url.searchParams.get("text"), /https:\/\/pedido\.sat365\.com\.ar\/credencial\?t=TOKEN_de_prueba_123456789/);
+  assert.deepStrictEqual([posts[0].accion, posts[0].tecnico, posts[0].cliente, posts[0].numero_cliente, posts[0].horario], ["crear", "Juan Pérez", "Panadería Sur", "1203", "entre las 9 y las 13 hs"]);
+  await popup.close();
+  // En Credenciales queda la lista de enviadas, con Anular.
+  await page.evaluate(() => document.getElementById("tabCredencialesBtn").click());
+  await page.locator("#cvEnvios .cv-env").waitFor();
+  assert.match(await page.textContent("#cvEnvios"), /Juan Pérez → Panadería Sur[\s\S]*Todavía no lo abrió/);
+  await page.click("#cvEnvios .cv-anular");
+  await page.click(".cartel-admin .cartel-si");
+  await page.waitForFunction(() => /Anulado/.test(document.getElementById("cvEnvios").textContent));
+  // El botón de cada credencial abre el mismo formulario con ese técnico
+  await page.locator(".credencial-fila .cv-fila-btn").nth(1).click();
+  assert.strictEqual(await page.inputValue("#cvTecnico"), "Luis Gómez");
+  assert.match(await page.textContent("#cvFoto"), /Sin foto/);
+  await page.click("#cvCancelar");
+  // Lo que ve el cliente
+  await page.goto(base + "/credencial.html?t=TOKEN_de_prueba_123456789");
+  await page.locator(".tarjeta h1").waitFor();
+  const cli = await page.textContent("main");
+  assert.match(cli, /Hola Panadería Sur\. Te visita mañana martes 1\/12 entre 9 y 13 hs[\s\S]*Juan Pérez[\s\S]*Personal autorizado por SAT[\s\S]*••\.•••\.456[\s\S]*31\/12\/2099[\s\S]*no abras/);
+  await page.goto(base + "/credencial.html?t=corto");
+  assert.match(await page.textContent("main"), /Link incompleto/);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("SIMs: tablero — pegar números, atajos de teclado, SIM volando, mínimo por empresa, vista por empresa, instalar en un servicio y movimientos de hoy", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.setViewportSize({ width: 1600, height: 1000 });

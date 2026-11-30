@@ -817,6 +817,15 @@ async function reemplazarColeccionSinClave(ruta, filasNuevas, backendUrl, header
   return { status: 200, data: { ok: data.ok !== false, count: data.count ?? filasNuevas.length } };
 }
 
+// Credenciales de los técnicos (están en el backend nuevo), para el link que se le manda al cliente.
+async function leerCredencialesBackend() {
+  const { BACKEND_NUEVO_URL, BACKEND_NUEVO_TOKEN } = process.env;
+  if (!BACKEND_NUEVO_URL || !BACKEND_NUEVO_TOKEN) throw new Error("Falta configurar el backend");
+  const r = await manejarColeccionCortada("credenciales", "GET", null, BACKEND_NUEVO_URL, { Authorization: `Bearer ${BACKEND_NUEVO_TOKEN}`, "Content-Type": "application/json" });
+  if (r.status !== 200) throw new Error("No se pudieron leer las credenciales");
+  return r.data;
+}
+
 async function manejarColeccionCortada(nombreColeccion, metodo, body, backendUrl, headers) {
   if (nombreColeccion === "clientes") {
     if (metodo === "GET") {
@@ -2306,6 +2315,12 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     await require("../lib/examen").manejarPublico(req, res, { leer: leerArchivoDatos, escribir: escribirArchivoDatos });
     return;
   }
+  // Credencial del técnico que el cliente abre desde WhatsApp (credencial.html, ver lib/credencial-visita.js).
+  if (req.query && req.query.publico === "credencial") {
+    try { await require("../lib/credencial-visita").manejarPublico(req, res, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, { leerCredenciales: leerCredencialesBackend }); }
+    catch (err) { res.status(500).json({ error: "No se pudo cargar la credencial. Probá de nuevo en un rato." }); }
+    return;
+  }
   if (req.query && req.query.publico === "robo_llave") {
     await require("../lib/robo-llaves").manejarPublico(req, res, { leer: leerArchivoDatos, escribir: escribirArchivoDatos });
     return;
@@ -2474,6 +2489,13 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     // Tablero de SIMs del panel: notas, mínimo por técnico, registro y avisos al técnico.
     if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
     await require("../lib/sims-tablero").manejar(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion);
+    return;
+  }
+  if (req.query && req.query.coleccion === "credencial_visita") {
+    // Links de credencial que la oficina le manda al cliente antes de la visita.
+    if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    try { await require("../lib/credencial-visita").manejarAdmin(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion, { leerCredenciales: leerCredencialesBackend }); }
+    catch (err) { res.status(500).json({ error: err.message || "Error" }); }
     return;
   }
   if (req.query && req.query.coleccion === "resenas") {

@@ -855,6 +855,34 @@ input[type="file"]::file-selector-button { margin-right: 10px; padding: 7px 14px
 .guardia-fila .guardia-orden { counter-increment: guardia; flex: 0 0 auto !important; width: 30px; height: 30px; margin-bottom: 16px; border-radius: 50%; background: var(--osc); color: var(--amber); display: grid; place-items: center; font-weight: 800; font-size: 13px; }
 .guardia-fila .guardia-orden::before { content: counter(guardia); }
 .guardia-fila.card { padding: 12px 16px 2px; margin-bottom: 10px; }
+/* Mandar la credencial al cliente por WhatsApp */
+.cv-capa { position: fixed; inset: 0; z-index: 19000; background: rgba(13,12,13,.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cv-caja { background: #fff; color: #101820; border-radius: 18px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.3); }
+.cv-caja h3 { margin: 0 0 4px; font-size: 19px; }
+.cv-caja > p { margin: 0 0 14px; color: #55595F; font-size: 13.5px; }
+.cv-caja label { display: block; font-size: 12.5px; font-weight: 600; margin: 12px 0 4px; }
+.cv-caja input, .cv-caja select, .cv-caja textarea { width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px; border: 1.5px solid #DADDD5; border-radius: 10px; font: inherit; font-size: 15px; background: #fff; color: #101820; }
+.cv-caja input:focus, .cv-caja select:focus, .cv-caja textarea:focus { outline: none; border-color: #F5A623; box-shadow: 0 0 0 3px rgba(245,166,35,.2); }
+.cv-caja textarea { min-height: 150px; font-size: 13.5px; line-height: 1.45; }
+.cv-tec { display: flex; gap: 12px; align-items: center; }
+.cv-tec img, .cv-tec .cv-sinfoto { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid #F5A623; flex: 0 0 52px; background: #EEE; }
+.cv-tec .cv-sinfoto { display: flex; align-items: center; justify-content: center; font-size: 10px; color: #6B7680; text-align: center; }
+.cv-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.cv-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cv-sug button { width: auto; margin: 0; padding: 4px 10px; font-size: 12.5px; border-radius: 999px; background: #F1F3EE; color: #101820; border: 1px solid #DADDD5; box-shadow: none; }
+.cv-err { color: #B3261E; font-size: 13px; min-height: 18px; margin-top: 8px; }
+.cv-bot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+.cv-bot button { width: auto; margin: 0; }
+.cv-bot .cv-wa { background: #1F7A4D; color: #fff; }
+.cv-env { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid #EEE; font-size: 13.5px; }
+.cv-env > div { flex: 1; min-width: 0; }
+.cv-env small { color: #6B7680; display: block; }
+.cv-env button { width: auto; margin: 0; padding: 5px 10px; font-size: 12.5px; }
+.cv-chip { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; }
+.cv-chip.visto { background: #E3F5EA; color: #1F7A4D; }
+.cv-chip.espera { background: #FFF4DE; color: #8A5A00; }
+.cv-chip.vencido { background: #EEE; color: #6B7680; }
+.btn-cv-coord { width: auto !important; margin: 8px 0 0 !important; padding: 5px 12px !important; font-size: 12.5px !important; }
 /* Credenciales */
 #credencialesFilas { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }
 @media (max-width: 599px) { #credencialesFilas { grid-template-columns: 1fr; } }
@@ -1652,6 +1680,13 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
     <div id="panelCredenciales" class="hidden">
       <h1>Credenciales digitales de técnicos</h1>
       <p class="subtitle">Cada técnico ve solo la suya al tocar "Credencial" en la app, según con qué usuario entró.</p>
+      <div class="card" id="cvEnviosCard" style="margin-bottom:16px;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <div style="flex:1; min-width:220px;"><b>📲 Mandarle la credencial a un cliente</b><div style="font-size:13px; color:#6B7680;">Le llega por WhatsApp un link con la foto y el nombre del técnico que lo va a visitar. Vence solo, el día después de la visita.</div></div>
+          <button type="button" id="cvNuevoBtn" style="width:auto; margin:0;">📲 Mandar credencial</button>
+        </div>
+        <div id="cvEnvios" style="margin-top:10px;"></div>
+      </div>
 
       <p class="status" id="credencialesStatus"></p>
 
@@ -5306,6 +5341,7 @@ function renderFilaCredencial(cred) {
       <div class="cred-cab">
         <input type="text" class="cred-nombre" value="${escapeHtmlAdmin(cred.nombre || "")}" placeholder="Nombre y apellido (igual que en Técnicos)" aria-label="Nombre">
         ${estadoVig}
+        <button type="button" class="btn-secondary-admin cv-fila-btn" title="Mandarle esta credencial a un cliente por WhatsApp" style="width:auto; margin:0; padding:5px 9px; font-size:14px;" aria-label="Mandarle esta credencial a un cliente">📲</button>
         <button type="button" class="btn-quitar-tecnico quitar-credencial" title="Quitar">✕</button>
       </div>
       <div class="cred-grid">
@@ -5318,6 +5354,7 @@ function renderFilaCredencial(cred) {
   `;
   fila.dataset.foto = cred.foto_base64 || "";
   fila.querySelector(".quitar-credencial").addEventListener("click", () => fila.remove());
+  fila.querySelector(".cv-fila-btn").addEventListener("click", () => cvAbrir({ tecnico: fila.querySelector(".cred-nombre").value.trim() }));
   fila.querySelector(".cred-foto-input").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -5349,6 +5386,8 @@ async function cargarCredencialesAdmin() {
       ? ""
       : "Todavía no hay ninguna credencial cargada — agregá la primera.";
     avisoRepetidas(credencialesStatus, "panelCredenciales", repetidas, "credencial(es)");
+    cvCredenciales = unificadas;
+    cvCargarEnvios();
   } catch (err) {
     credencialesStatus.textContent = "No se pudo cargar la lista de credenciales.";
   }
@@ -14308,10 +14347,190 @@ function renderCoordinacionAdmin() {
         <div style="font-size:13px; color:#6B7680; margin-top:2px;">${escapeHtmlAdmin(s.direccion || "")}${s.localidad ? ", " + escapeHtmlAdmin(s.localidad) : ""}</div>
         <div style="font-size:13px; margin-top:4px;">${escapeHtmlAdmin(s.tarea || "")}</div>
         ${s.__motivos.length > 0 ? `<div style="font-size:12px; color:${p.color}; margin-top:4px;">Por qué: ${escapeHtmlAdmin(s.__motivos.join(" · "))}</div>` : ""}
+        <button type="button" class="btn-secondary-admin btn-cv-coord" data-i="${conDatos.indexOf(s)}" title="Mandarle al cliente por WhatsApp la credencial del técnico que va">🪪 Mandar credencial del técnico</button>
       </div>
     `;
   }).join("");
+  coordinacionLista.querySelectorAll(".btn-cv-coord").forEach((b) => b.addEventListener("click", () => {
+    const s = conDatos[Number(b.dataset.i)];
+    cvAbrir({ cliente: s.cliente, numero_cliente: s.numero_cliente, telefono: s.telefono, direccion: [s.direccion, s.localidad].filter(Boolean).join(", ") });
+  }));
 }
+
+// ---------- Mandarle al cliente la credencial del técnico (WhatsApp) ----------
+// Se arma un link personal (pedido.sat365.com.ar/credencial?t=…) que muestra la foto,
+// el nombre y el cargo del técnico, y vence solo el día después de la visita (lib/credencial-visita.js).
+let cvCredenciales = null, cvEnviosCache = [];
+const CV_DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+function cvHoyISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function cvCuando(f) {
+  if (!f) return "";
+  const [y, m, d] = f.split("-").map(Number), dia = new Date(y, m - 1, d);
+  const [hy, hm, hd] = cvHoyISO().split("-").map(Number);
+  const dif = Math.round((dia - new Date(hy, hm - 1, hd)) / 864e5), dm = `${d}/${m}`;
+  if (dif === 0) return `hoy ${CV_DIAS[dia.getDay()]} ${dm}`;
+  if (dif === 1) return `mañana ${CV_DIAS[dia.getDay()]} ${dm}`;
+  return `el ${CV_DIAS[dia.getDay()]} ${dm}`;
+}
+// Celular argentino → WhatsApp (549 + característica + número, sin 0 ni 15; si no trae característica, Rosario 341).
+function cvWhatsapp(tel) {
+  let d = String(tel || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (/^54/.test(d) && d.length >= 12) d = d.slice(2).replace(/^9(?=\d{10,12}$)/, "");
+  d = d.replace(/^0+/, "");
+  if (/^15\d{6,8}$/.test(d)) d = "341" + d.slice(2);
+  else if (d.length >= 6 && d.length <= 8) d = "341" + d;
+  if (d.length > 10) { for (const k of [3, 4, 2]) { if (d.slice(k, k + 2) === "15" && d.length - 2 === 10) { d = d.slice(0, k) + d.slice(k + 2); break; } } }
+  return d.length === 10 ? "549" + d : "";
+}
+function cvTelefonosDe(texto) { return String(texto || "").split(/[\/,;|]| y | o /i).map((x) => x.trim()).filter((x) => x.replace(/\D/g, "").length >= 6); }
+async function cvAsegurarCredenciales() {
+  if (cvCredenciales) return cvCredenciales;
+  const r = await fetch("/api/datos?coleccion=credenciales", { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || "No se pudieron leer las credenciales");
+  cvCredenciales = unificarCredenciales(d).unificadas.sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || "")));
+  return cvCredenciales;
+}
+async function cvAsegurarClientes() {
+  if (clientesCacheAdmin.length) return clientesCacheAdmin;
+  try {
+    const r = await fetch("/api/datos?coleccion=clientes", { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+    const d = await r.json(); if (r.ok && Array.isArray(d)) clientesCacheAdmin = d;
+  } catch (e) { /* sin lista: se escribe a mano */ }
+  return clientesCacheAdmin;
+}
+function cvMensaje(v) {
+  const primer = String(v.cliente || "").trim();
+  const cuando = cvCuando(v.fecha);
+  const visita = [cuando, v.horario].filter(Boolean).join(" ");
+  return `Hola${primer ? " " + primer : ""}! 👋 Te escribimos de *SAT Seguridad Electrónica*.\n\n${visita ? `${visita.charAt(0).toUpperCase() + visita.slice(1)} t` : "T"}e va a visitar nuestro técnico *${v.tecnico || "…"}*. Para tu tranquilidad, acá podés ver su credencial con foto antes de abrirle la puerta:\n[link]\n\nCuando llegue, pedile que te muestre su credencial: tiene que coincidir. Si se presenta otra persona en nombre de SAT, no abras y avisanos por este medio.`;
+}
+async function cvAbrir(pre = {}) {
+  let creds;
+  try { creds = await cvAsegurarCredenciales(); } catch (e) { return avisoAdmin(e.message, "err"); }
+  const conFoto = creds.filter((c) => c.nombre);
+  if (!conFoto.length) return avisoAdmin("Primero cargá las credenciales de los técnicos (con foto).", "err");
+  cvAsegurarClientes();
+  const capa = document.createElement("div"); capa.className = "cv-capa";
+  const op = conFoto.map((c) => `<option ${normalizeTextAdmin(c.nombre) === normalizeTextAdmin(pre.tecnico || "") ? "selected" : ""}>${escapeHtmlAdmin(c.nombre)}</option>`).join("");
+  capa.innerHTML = `<div class="cv-caja" role="dialog" aria-modal="true" aria-labelledby="cvTit">
+    <h3 id="cvTit">📲 Mandar la credencial del técnico</h3>
+    <p>El cliente recibe por WhatsApp un link con la foto, el nombre y el cargo del técnico, para saber de antemano quién va. El link vence solo el día después de la visita.</p>
+    <label for="cvTecnico">Técnico que va</label>
+    <div class="cv-tec"><span id="cvFoto"></span><select id="cvTecnico" class="field-input">${op}</select></div>
+    <label for="cvCliente">Cliente</label>
+    <input id="cvCliente" class="field-input" list="cvClientesLista" autocomplete="off" placeholder="Nombre o N° de cliente" value="${escapeHtmlAdmin(pre.cliente || "")}">
+    <datalist id="cvClientesLista"></datalist>
+    <label for="cvTelefono">WhatsApp del cliente</label>
+    <input id="cvTelefono" class="field-input" inputmode="tel" placeholder="341 555-1234" value="${escapeHtmlAdmin(cvTelefonosDe(pre.telefono)[0] || "")}">
+    <div class="cv-sug" id="cvSug"></div>
+    <div class="cv-dos">
+      <div><label for="cvFecha">Día de la visita</label><input id="cvFecha" type="date" class="field-input" min="${cvHoyISO()}" value="${escapeHtmlAdmin(pre.fecha || cvHoyISO())}"></div>
+      <div><label for="cvHorario">Horario (opcional)</label><input id="cvHorario" class="field-input" maxlength="60" placeholder="entre las 9 y las 13 hs"></div>
+    </div>
+    <label for="cvTexto">Mensaje (podés cambiarlo; [link] se reemplaza por el link de la credencial)</label>
+    <textarea id="cvTexto" class="field-input"></textarea>
+    <div class="cv-err" id="cvErr"></div>
+    <div class="cv-bot"><button type="button" class="btn-secondary-admin" id="cvCancelar">Cancelar</button><button type="button" class="btn-secondary-admin" id="cvCopiar">Copiar mensaje</button><button type="button" class="cv-wa" id="cvEnviar">Abrir WhatsApp</button></div>
+  </div>`;
+  document.body.appendChild(capa);
+  const $ = (id) => capa.querySelector("#" + id);
+  let numeroCliente = pre.numero_cliente || "", textoTocado = false;
+  const valores = () => ({ tecnico: $("cvTecnico").value, cliente: $("cvCliente").value.trim(), fecha: $("cvFecha").value, horario: $("cvHorario").value.trim() });
+  const pintarFoto = () => { const c = conFoto.find((x) => x.nombre === $("cvTecnico").value); $("cvFoto").innerHTML = c && c.foto_base64 ? `<img src="${escapeHtmlAdmin(c.foto_base64)}" alt="">` : '<span class="cv-sinfoto">Sin foto</span>'; };
+  const pintarTexto = () => { if (!textoTocado) $("cvTexto").value = cvMensaje(valores()); };
+  const sugerir = () => {
+    const nombre = normalizeTextAdmin($("cvCliente").value.trim());
+    const tels = [...cvTelefonosDe(pre.telefono)];
+    const c = clientesCacheAdmin.find((x) => (numeroCliente && String(x.numero_cliente) === String(numeroCliente)) || (nombre && normalizeTextAdmin(x.nombre) === nombre));
+    if (c) { tels.push(...cvTelefonosDe(c.telefono)); if (!numeroCliente) numeroCliente = c.numero_cliente || ""; }
+    const unicos = [...new Map(tels.map((t) => [cvWhatsapp(t) || t, t])).values()];
+    $("cvSug").innerHTML = unicos.map((t) => `<button type="button" data-t="${escapeHtmlAdmin(t)}">📞 ${escapeHtmlAdmin(t)}</button>`).join("");
+    $("cvSug").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { $("cvTelefono").value = b.dataset.t; }));
+    if (!$("cvTelefono").value && unicos[0]) $("cvTelefono").value = unicos[0];
+  };
+  cvAsegurarClientes().then((lista) => {
+    if (!capa.isConnected) return;
+    $("cvClientesLista").innerHTML = lista.slice(0, 3000).map((c) => `<option value="${escapeHtmlAdmin(c.nombre || "")}">${escapeHtmlAdmin([c.numero_cliente ? "N° " + c.numero_cliente : "", c.direccion].filter(Boolean).join(" · "))}</option>`).join("");
+    sugerir();
+  });
+  pintarFoto(); pintarTexto(); sugerir();
+  $("cvTecnico").addEventListener("change", () => { pintarFoto(); pintarTexto(); });
+  $("cvCliente").addEventListener("input", () => { numeroCliente = ""; pintarTexto(); sugerir(); });
+  ["cvFecha", "cvHorario"].forEach((id) => $(id).addEventListener("input", pintarTexto));
+  $("cvTexto").addEventListener("input", () => { textoTocado = true; });
+  const cerrar = () => capa.remove();
+  $("cvCancelar").addEventListener("click", cerrar);
+  capa.addEventListener("click", (e) => { if (e.target === capa) cerrar(); });
+  capa.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar(); });
+  const crear = async () => {
+    const v = valores(), err = $("cvErr");
+    err.textContent = "";
+    if (!v.cliente) { err.textContent = "Escribí el cliente."; $("cvCliente").focus(); return null; }
+    const wa = cvWhatsapp($("cvTelefono").value);
+    if (!wa) { err.textContent = "Revisá el celular del cliente (con característica, ej.: 341 555-1234)."; $("cvTelefono").focus(); return null; }
+    if (!$("cvTexto").value.includes("[link]")) { err.textContent = "El mensaje tiene que tener [link] (ahí va el link de la credencial)."; return null; }
+    const r = await fetch("/api/datos?coleccion=credencial_visita", { method: "POST", headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ accion: "crear", ...v, numero_cliente: numeroCliente, telefono: $("cvTelefono").value.trim() }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { err.textContent = d.error || "No se pudo armar el link."; return null; }
+    const link = `https://pedido.sat365.com.ar/credencial?t=${d.envio.token}`;
+    return { wa, texto: $("cvTexto").value.replace("[link]", link) };
+  };
+  $("cvEnviar").addEventListener("click", async () => {
+    // La ventana se abre en el mismo clic (si no, el navegador la bloquea) y después se le pone la dirección.
+    const ventana = window.open("", "_blank");
+    $("cvEnviar").disabled = true;
+    try {
+      const x = await crear();
+      if (!x) { if (ventana) ventana.close(); return; }
+      const url = `https://wa.me/${x.wa}?text=${encodeURIComponent(x.texto)}`;
+      if (ventana) ventana.location.href = url; else window.open(url, "_blank");
+      cerrar(); avisoAdmin("Listo: se abrió WhatsApp con el mensaje. El link queda en «Credenciales enviadas».", "ok"); cvCargarEnvios();
+    } catch (e) { if (ventana) ventana.close(); $("cvErr").textContent = "No se pudo: " + e.message; }
+    finally { $("cvEnviar").disabled = false; }
+  });
+  $("cvCopiar").addEventListener("click", async () => {
+    $("cvCopiar").disabled = true;
+    try {
+      const x = await crear(); if (!x) return;
+      await navigator.clipboard.writeText(x.texto);
+      cerrar(); avisoAdmin("Mensaje copiado con el link: pegalo en el chat del cliente.", "ok"); cvCargarEnvios();
+    } catch (e) { $("cvErr").textContent = "No se pudo copiar: " + e.message; }
+    finally { $("cvCopiar").disabled = false; }
+  });
+  setTimeout(() => (pre.cliente ? $("cvTelefono") : $("cvCliente")).focus(), 30);
+}
+async function cvCargarEnvios() {
+  const box = document.getElementById("cvEnvios");
+  if (!box) return;
+  try {
+    const r = await fetch("/api/datos?coleccion=credencial_visita", { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || "Error");
+    cvEnviosCache = Array.isArray(d) ? d : [];
+  } catch (e) { box.innerHTML = `<p class="status err">No se pudieron cargar las enviadas: ${escapeHtmlAdmin(e.message)}</p>`; return; }
+  const lista = cvEnviosCache.slice(0, 30);
+  if (!lista.length) { box.innerHTML = ""; return; }
+  const hora = (iso) => { const x = new Date(iso); return `${x.toLocaleDateString("es-AR", { day: "numeric", month: "numeric" })} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
+  box.innerHTML = `<div style="font-size:12.5px; font-weight:700; color:#6B7680; margin:6px 0 2px;">Enviadas</div>` + lista.map((e, i) => {
+    const estado = e.anulado ? '<span class="cv-chip vencido">Anulado</span>' : e.vencido ? '<span class="cv-chip vencido">Vencido</span>' : e.visto ? `<span class="cv-chip visto">✓ Visto ${hora(e.visto)}</span>` : '<span class="cv-chip espera">Todavía no lo abrió</span>';
+    return `<div class="cv-env"><div><b>${escapeHtmlAdmin(e.tecnico)}</b> → ${escapeHtmlAdmin(e.cliente)} ${estado}<small>${e.fecha_visita ? "Visita " + escapeHtmlAdmin(cvCuando(e.fecha_visita) || e.fecha_visita.split("-").reverse().join("/")) : "Sin fecha"}${e.horario ? " " + escapeHtmlAdmin(e.horario) : ""} · mandado ${hora(e.creado)} por ${escapeHtmlAdmin(e.por || "")}${e.telefono ? " · " + escapeHtmlAdmin(e.telefono) : ""}</small></div>${!e.anulado && !e.vencido ? `<button type="button" class="btn-secondary-admin cv-reenviar" data-i="${i}" title="Volver a abrir WhatsApp con el mismo link">Reenviar</button><button type="button" class="btn-secondary-admin cv-anular" data-i="${i}" title="El link deja de funcionar">Anular</button>` : ""}</div>`;
+  }).join("");
+  box.querySelectorAll(".cv-anular").forEach((b) => b.addEventListener("click", async () => {
+    const e = lista[Number(b.dataset.i)];
+    if (!await confirmarAdmin(`¿Anular el link de la credencial de ${e.tecnico} que se le mandó a ${e.cliente}? Deja de funcionar enseguida.`, { aceptar: "Anular", peligro: true })) return;
+    const r = await fetch("/api/datos?coleccion=credencial_visita", { method: "POST", headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ accion: "anular", id: e.id }) });
+    if (!r.ok) avisoAdmin("No se pudo anular.", "err");
+    cvCargarEnvios();
+  }));
+  box.querySelectorAll(".cv-reenviar").forEach((b) => b.addEventListener("click", () => {
+    const e = lista[Number(b.dataset.i)];
+    const wa = cvWhatsapp(e.telefono);
+    const texto = cvMensaje({ cliente: e.cliente, tecnico: e.tecnico, fecha: e.fecha_visita, horario: e.horario }).replace("[link]", `https://pedido.sat365.com.ar/credencial?t=${e.token}`);
+    window.open(wa ? `https://wa.me/${wa}?text=${encodeURIComponent(texto)}` : `https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank");
+  }));
+}
+document.getElementById("cvNuevoBtn").addEventListener("click", () => cvAbrir({}));
 
 // ---------- Sugerencia automática para los próximos días ----------
 // Junta 3 cosas para armar el plan: la prioridad ya calculada, una

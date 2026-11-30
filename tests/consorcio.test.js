@@ -454,6 +454,41 @@ test("tablero de SIMs: notas, mínimo, registro y avisos al técnico (solo admin
   assert.strictEqual(d2.log[0].ref, id);
 });
 
+test("credencial para el cliente: link con token, sin DNI completo, vence después de la visita, se anula y queda «visto»", async () => {
+  const cv = require("../lib/credencial-visita");
+  const store = {};
+  const gh = { leer: async (r, d) => ({ data: store[r] ? JSON.parse(store[r]) : d, sha: null }), escribir: async (r, data) => { store[r] = JSON.stringify(data); return { ok: true }; } };
+  const creds = [{ id: 1, nombre: "Juan Pérez", dni: "30.123.456", cargo: "Técnico", foto_base64: "data:image/jpeg;base64,AAA", telefono_contacto: "341 4400000", vigencia: "2099-12-31" }, { id: 2, nombre: "Luis Gómez", dni: "1" }];
+  const deps = { leerCredenciales: async () => creds };
+  const adm = (req, quien = { nombre: "Brenda", rol: "admin" }) => llamar((rq, rs) => cv.manejarAdmin(rq, rs, quien, gh, rq.body, deps), req);
+  const pub = (t) => llamar((rq, rs) => cv.manejarPublico(rq, rs, gh, deps), { method: "GET", query: { t } });
+  const hoy = cv._hoyAR();
+  assert.strictEqual((await adm({ method: "GET", query: {} }, { nombre: "Juan", rol: "tecnico" })).status, 403);
+  assert.strictEqual((await adm({ method: "POST", body: { accion: "crear", tecnico: "Pedro", cliente: "X" } })).status, 400, "sin credencial");
+  assert.match((await adm({ method: "POST", body: { accion: "crear", tecnico: "Luis Gómez", cliente: "X" } })).data.error, /no tiene foto/);
+  assert.strictEqual((await adm({ method: "POST", body: { accion: "crear", tecnico: "Juan Pérez", cliente: "X", fecha: "2020-01-01" } })).status, 400, "fecha pasada");
+  const ok = await adm({ method: "POST", body: { accion: "crear", tecnico: "juan perez", cliente: "Panadería Sur", numero_cliente: "1203", telefono: "341 555-1111", fecha: hoy, horario: "entre 9 y 13" } });
+  assert.strictEqual(ok.status, 200);
+  const e = ok.data.envio;
+  assert.strictEqual(e.tecnico, "Juan Pérez");
+  assert.ok(e.vence > hoy, "vale hasta el día siguiente");
+  const vista = await pub(e.token);
+  assert.strictEqual(vista.status, 200);
+  assert.deepStrictEqual([vista.data.nombre, vista.data.dni, vista.data.vigente, vista.data.cliente, vista.data.horario], ["Juan Pérez", "••.•••.456", true, "Panadería Sur", "entre 9 y 13"]);
+  assert.ok(!JSON.stringify(vista.data).includes("30.123.456") && !JSON.stringify(vista.data).includes("30123456"), "el DNI completo no sale");
+  assert.ok(JSON.parse(store["credenciales-enviadas.json"]).envios[0].visto, "queda visto");
+  assert.strictEqual((await pub("x".repeat(24))).status, 404);
+  const lista = (await adm({ method: "GET", query: {} })).data;
+  assert.strictEqual(lista[0].vencido, false);
+  await adm({ method: "POST", body: { accion: "anular", id: e.id } });
+  const anulado = await pub(e.token);
+  assert.strictEqual(anulado.status, 410);
+  assert.match(anulado.data.error, /anulado/);
+  // Vencido: la visita fue hace días.
+  const d = JSON.parse(store["credenciales-enviadas.json"]); d.envios[0].anulado = null; d.envios[0].vence = "2020-01-02"; store["credenciales-enviadas.json"] = JSON.stringify(d);
+  assert.match((await pub(e.token)).data.error, /venció/);
+});
+
 test("reseñas pedidas: se anota quién, a qué parte y teléfono (sin 54/9), y se valida", async () => {
   const resenas = require("../lib/resenas");
   const store = {};

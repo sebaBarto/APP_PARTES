@@ -83,6 +83,10 @@
     {
       "source": "/resena",
       "destination": "/resena.html"
+    },
+    {
+      "source": "/credencial",
+      "destination": "/credencial.html"
     }
   ]
 }
