@@ -5816,7 +5816,7 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
     json([]);
   });
   await page.goto(base + "/admin.html");
-  await page.evaluate(() => { localStorage.removeItem("simsVista"); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabSimsBtn").click(); });
+  await page.evaluate(() => { ["simsVista", "tsimCols", "adminMenuChico"].forEach((k) => localStorage.removeItem(k)); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabSimsBtn").click(); });
   await page.waitForSelector(".tsim-sim");
   const cols = await page.$$eval(".tsim-col", (c) => c.map((x) => x.dataset.q));
   assert.deepStrictEqual(cols, ["Oficina", "Juan Pérez", "Luis Gómez", "Pablo Sosa", "__problema"], "todos los técnicos, aunque no tengan SIMs, y «Con problema» al final");
@@ -5880,6 +5880,46 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await page.fill("#tsimMinimo", "0");
   await page.dispatchEvent("#tsimMinimo", "change");
   await page.waitForFunction(() => !/mandale más/.test(document.querySelector('.tsim-col[data-q="Pablo Sosa"] .tsim-cab').textContent));
+  // Columnas: cambiar de lugar (menú y arrastrando el título) y esconder; se recuerda.
+  await page.click('.tsim-colmenu[data-q="Pablo Sosa"]');
+  await page.click('.tsim-ctx button[data-a="izq"]');
+  assert.deepStrictEqual(await page.$$eval(".tsim-col", (c) => c.map((x) => x.dataset.q)), ["Oficina", "Juan Pérez", "Pablo Sosa", "Luis Gómez", "__problema"]);
+  await page.dragAndDrop('.tsim-cab[data-q="Luis Gómez"] .tsim-cab-txt', '.tsim-col[data-q="Oficina"]', { targetPosition: { x: 8, y: 60 } });
+  assert.deepStrictEqual(await page.$$eval(".tsim-col", (c) => c.map((x) => x.dataset.q)), ["Luis Gómez", "Oficina", "Juan Pérez", "Pablo Sosa", "__problema"]);
+  await page.click('.tsim-colmenu[data-q="__problema"]');
+  await page.click('.tsim-ctx button[data-a="ocultar"]');
+  assert.strictEqual(await page.locator('.tsim-col[data-q="__problema"]').count(), 0);
+  assert.match(await page.textContent("#tsimColsBtn"), /1 escondida/);
+  assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("tsimCols")).ocultas), ["__problema"]);
+  await page.click("#tsimColsBtn");
+  await page.check('.tsim-ctx input[data-id="__problema"]');
+  assert.strictEqual(await page.locator('.tsim-col[data-q="__problema"]').count(), 1);
+  await page.click('.tsim-ctx button[data-a="orden"]');
+  assert.deepStrictEqual(await page.$$eval(".tsim-col", (c) => c.map((x) => x.dataset.q)), ["Oficina", "Juan Pérez", "Luis Gómez", "Pablo Sosa", "__problema"]);
+  // Filtro propio de una columna: empresa y «movidas en los últimos 30 días»; se recuerda y se quita.
+  await page.click('.tsim-filtro-btn[data-q="Oficina"]');
+  await page.click('.tsim-fop[data-campo="empresa"][data-v="Personal"]');
+  assert.deepStrictEqual(await page.$$eval('.tsim-col[data-q="Oficina"] .tsim-sim', (c) => c.map((x) => x.dataset.n)), ["3415550002"]);
+  await page.click('.tsim-fop[data-campo="ver"][data-v="mov30"]');
+  assert.strictEqual(await page.locator('.tsim-col[data-q="Oficina"] .tsim-sim').count(), 0, "esa se movió hace 40 días");
+  assert.match(await page.textContent('.tsim-col[data-q="Oficina"] .tsim-franja'), /Personal · Movidas en los últimos 30 días · 0 de/);
+  assert.match(await page.textContent('.tsim-col[data-q="Oficina"]'), /Ninguna con este filtro/);
+  assert.strictEqual(await page.locator('.tsim-col[data-q="Juan Pérez"] .tsim-franja').count(), 0, "las otras columnas no cambian");
+  assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("tsimCols")).filtros.Oficina), { empresa: "Personal", ver: "mov30" });
+  await page.keyboard.press("Escape");
+  await page.click('.tsim-col[data-q="Oficina"] .tsim-quitar-filtro');
+  assert.strictEqual(await page.locator('.tsim-col[data-q="Oficina"] .tsim-franja').count(), 0);
+  // Orden por último movimiento (en todo el tablero)
+  await page.selectOption("#tsimOrden", "recientes");
+  assert.strictEqual(await page.inputValue("#tsimOrden"), "recientes");
+  await page.selectOption("#tsimOrden", "numero");
+  // Menú lateral: se esconde (queda la tira de íconos) y se vuelve a mostrar.
+  await page.click("#menuAchicarBtn");
+  assert.ok(await page.evaluate(() => document.getElementById("mainCard").classList.contains("menu-chico")));
+  assert.ok((await page.locator("#mainCard > .tabs").boundingBox()).width < 80);
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem("adminMenuChico")), "1");
+  await page.click("#menuAchicarBtn");
+  assert.ok((await page.locator("#mainCard > .tabs").boundingBox()).width > 200);
   // Ver instaladas (solo para consultar) y volver a la tabla
   await page.check("#tsimInstaladas");
   assert.match(await col("__instaladas").textContent(), /Kiosco Norte/);
