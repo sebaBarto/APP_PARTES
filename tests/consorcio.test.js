@@ -441,6 +441,17 @@ test("tablero de SIMs: notas, mínimo, registro y avisos al técnico (solo admin
   assert.strictEqual(d.minimo, 3);
   assert.deepStrictEqual(d.log.map((l) => l.accion), ["transferir", "aviso_transferidas", "nota_borrada", "nota"]);
   assert.strictEqual(d.log[0].por, "Brenda");
+  // Mínimo por empresa y registro con «antes» para poder deshacer desde «Movimientos de hoy».
+  assert.strictEqual((await llamarT({ method: "POST", body: { accion: "minimo_empresa", valores: { Claro: 80 } } })).status, 400);
+  await llamarT({ method: "POST", body: { accion: "minimo_empresa", valores: { Claro: "1", Personal: 2, Movistar: 0, Otra: 5 } } });
+  assert.deepStrictEqual(JSON.parse(store["sims-tablero.json"]).minimo_empresa, { Claro: 1, Personal: 2 }, "el 0 no se guarda");
+  const r1 = await llamarT({ method: "POST", body: { accion: "registrar", que: "estado", numeros: ["3415550002"], destino: "", detalle: "Defectuosa", antes: [{ numero: "3415550002", quien: "Oficina", estado: "Disponible", clave: "no" }] } });
+  const id = r1.data.registrado;
+  assert.match(id, /^[0-9a-f]{10}$/);
+  await llamarT({ method: "POST", body: { accion: "registrar", que: "deshacer_estado", numeros: ["3415550002"], ref: id } });
+  const d2 = JSON.parse(store["sims-tablero.json"]);
+  assert.deepStrictEqual(d2.log[1].antes, [{ numero: "3415550002", quien: "Oficina", estado: "Disponible" }], "solo los campos conocidos");
+  assert.strictEqual(d2.log[0].ref, id);
 });
 
 test("reseñas pedidas: se anota quién, a qué parte y teléfono (sin 54/9), y se valida", async () => {

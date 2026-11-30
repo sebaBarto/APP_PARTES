@@ -5944,6 +5944,132 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await ctx.close();
 });
 
+test("SIMs: tablero — pegar números, atajos de teclado, SIM volando, mínimo por empresa, vista por empresa, instalar en un servicio y movimientos de hoy", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  let stock = [
+    { numero: "3415550001", empresa: "Claro", tipo: "Estándar", tecnico_actual: "", estado_fisico: "Disponible" },
+    { numero: "3415550003", empresa: "Movistar", tipo: "Estándar", tecnico_actual: "", estado_fisico: "Disponible" },
+    { numero: "3415550004", empresa: "Claro", tipo: "Estándar", tecnico_actual: "", estado_fisico: "Disponible" },
+    { numero: "3415550002", empresa: "Personal", tipo: "Estándar", tecnico_actual: "Juan Pérez", estado_fisico: "Disponible" },
+    { numero: "3415550005", empresa: "Claro", tipo: "Estándar", tecnico_actual: "Juan Pérez", estado_fisico: "Disponible" },
+  ];
+  let inst = [{ numero: "3416001122", empresa: "Claro", cliente: "Kiosco Norte", numero_cliente: "555", direccion: "Belgrano 5", estado_linea: "Activo" }];
+  const extras = { notas: {}, minimo: 1, minimo_empresa: { Movistar: 1 }, log: [] };
+  const acciones = [], tablero = [];
+  let n = 0;
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url();
+    const json = (o, st = 200) => route.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) });
+    if (req.method() === "POST" && u.includes("sims_tablero")) {
+      const b = JSON.parse(req.postData()); tablero.push(b);
+      let registrado;
+      if (b.accion === "registrar") { registrado = "id" + (++n); extras.log.unshift({ id: registrado, fecha: new Date().toISOString(), por: "Seba", accion: b.que, numeros: b.numeros, destino: b.destino, detalle: b.detalle, ...(b.antes ? { antes: b.antes } : {}), ...(b.ref ? { ref: b.ref } : {}) }); }
+      if (b.accion === "minimo_empresa") extras.minimo_empresa = b.valores;
+      return json({ ok: true, ...extras, ...(registrado ? { registrado } : {}) });
+    }
+    if (req.method() === "POST" && u.includes("recurso-uso")) {
+      const b = JSON.parse(req.postData()); acciones.push(b);
+      const s = stock.find((x) => x.numero === b.numero);
+      if (b.accion === "transferir") s.tecnico_actual = b.tecnico_nuevo === "Oficina" ? "" : b.tecnico_nuevo; // (como si la aceptara al instante)
+      if (b.accion === "marcar_estado_fisico") s.estado_fisico = b.estado_fisico;
+      if (b.accion === "usar") { stock = stock.filter((x) => x !== s); inst.push({ numero: b.numero, empresa: s.empresa, cliente: b.cliente, numero_cliente: b.numero_cliente, direccion: b.direccion, estado_linea: "Activo", tecnico_instalador: b.tecnico }); }
+      return new Promise((r) => setTimeout(r, 150)).then(() => json({ ok: true }));
+    }
+    if (u.includes("coleccion=sims_tablero")) return json(extras);
+    if (u.includes("coleccion=sims_instaladas")) return json(inst);
+    if (u.includes("coleccion=sims")) return json(stock);
+    if (u.includes("recurso=sim&pendientes")) return json([]);
+    if (u.includes("recurso=sim")) return json([]);
+    if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan Pérez" }]);
+    if (u.includes("/api/servicios")) return json([{ numero_servicio: "9001", cliente: "Farmacia Central", numero_cliente: "777", direccion: "Córdoba 1", localidad: "Rosario", tarea: "Instalar comunicador GPRS" }, { numero_servicio: "9002", cliente: "Bar Oeste", direccion: "Pellegrini 900", tarea: "Revisar sirena" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => { ["simsVista", "tsimCols", "tsimClientes", "tsimPrefs", "adminMenuChico"].forEach((k) => localStorage.removeItem(k)); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabSimsBtn").click(); });
+  await page.waitForSelector(".tsim-sim");
+  const col = (q) => page.locator(`.tsim-col[data-q="${q}"]`);
+  // Mínimo por empresa: a Juan le falta Movistar.
+  assert.match(await col("Juan Pérez").locator(".tsim-cab").textContent(), /Le falta Movistar/);
+  // Servicios pendientes arriba: primero el que es de instalación.
+  assert.match(await page.textContent("#tsimServ"), /Servicios pendientes \(2\)/);
+  assert.match(await page.textContent("#tsimServ .tsim-servcard >> nth=0"), /Farmacia Central[\s\S]*Instalación \/ SIM/);
+  // Pegar números sobre la columna de Juan: pasa la que está en stock y avisa del resto.
+  await col("Juan Pérez").hover();
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.setData("text/plain", "341 555-0003\n0341 15 555-0099\n3416001122\n341 555-0002"); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true })); });
+  await page.locator("#tsimConfirmar.ver").waitFor();
+  const txt = await page.textContent("#tsimConfTxt");
+  assert.match(txt, /¿Pasar la SIM 341 555-0003 de Oficina a Juan Pérez\?|¿Pasar 1 SIM/);
+  assert.match(txt, /Pegaste 4 números: 1 ya la tiene · 1 instalada en clientes: 341 600-1122 \(Kiosco Norte\)[\s\S]*1 no está cargada: 341 555-0099/);
+  await page.click("#tsimConfSi");
+  // Mientras se guarda, la SIM vuela y aparece el cartelito.
+  await page.locator(".tsim-espera").waitFor();
+  assert.match(await page.textContent(".tsim-espera"), /Pasando la SIM a Juan Pérez/);
+  assert.ok(await page.locator(".tsim-vuelo").count() >= 1, "hay una SIM volando");
+  await page.waitForFunction(() => !document.querySelector(".tsim-espera") && !document.querySelector(".tsim-vuelo"));
+  assert.deepStrictEqual(acciones.filter((a) => a.accion === "transferir").map((a) => [a.numero, a.tecnico_nuevo]), [["3415550003", "Juan Pérez"]]);
+  assert.doesNotMatch(await col("Juan Pérez").locator(".tsim-cab").textContent(), /Le falta/);
+  assert.deepStrictEqual(tablero.find((t) => t.accion === "registrar" && t.que === "transferir").antes, [{ numero: "3415550003", quien: "Oficina", estado: "Disponible" }]);
+  // Atajos: al elegir aparecen los números de columna; «D» la marca defectuosa.
+  await col("Oficina").locator('.tsim-sim[data-n="3415550004"]').click();
+  assert.deepStrictEqual(await page.$$eval(".tsim-col .tsim-ava[data-num]", (a) => a.map((x) => x.dataset.num)), ["1", "2"]);
+  assert.ok(await page.locator("#simsTablero.con-eleccion").count());
+  await page.keyboard.press("d");
+  await page.waitForFunction(() => /341 555-0004/.test(document.querySelector('.tsim-col[data-q="__problema"]').textContent));
+  assert.deepStrictEqual(acciones.filter((a) => a.accion === "marcar_estado_fisico").map((a) => [a.numero, a.estado_fisico]), [["3415550004", "Defectuosa"]]);
+  // «2» la manda a la segunda columna (Juan)
+  await col("Oficina").locator('.tsim-sim[data-n="3415550001"]').click();
+  await page.keyboard.press("2");
+  await page.locator("#tsimConfirmar.ver").waitFor();
+  assert.match(await page.textContent("#tsimConfTxt"), /a Juan Pérez/);
+  await page.click("#tsimConfNo");
+  // «?» muestra los atajos
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  assert.match(await page.textContent(".tsim-form"), /O → pasarlas a la Oficina[\s\S]*D → marcar defectuosa/);
+  await page.click(".tsim-form .no");
+  // Soltar una SIM sobre el servicio la instala en ese cliente y abre su columna.
+  await page.dragAndDrop('.tsim-col[data-q="Oficina"] .tsim-sim[data-n="3415550001"]', "#tsimServ .tsim-servcard >> nth=0");
+  await page.locator(".tsim-form").waitFor();
+  assert.match(await page.textContent(".tsim-form h3"), /Instalar en Farmacia Central/);
+  await page.click(".tsim-form .si");
+  await page.locator('.tsim-col[data-q="cli:n777"] .tsim-sim[data-n="3415550001"]').waitFor();
+  const usar = acciones.find((a) => a.accion === "usar");
+  assert.deepStrictEqual([usar.numero, usar.cliente, usar.numero_cliente, usar.direccion], ["3415550001", "Farmacia Central", "777", "Córdoba 1, Rosario"]);
+  // Movimientos de hoy: deshacer la marca de defectuosa desde el panel.
+  await page.waitForFunction(() => !document.querySelector(".tsim-espera"));
+  await page.click("#tsimHoyBtn");
+  await page.locator("#tsimCajon.ver .tsim-hoy-item").first().waitFor();
+  const cajon = await page.textContent("#tsimCajonCuerpo");
+  assert.match(cajon, /Instaló 341 555-0001 en Farmacia Central[\s\S]*Marcó 341 555-0004 como defectuosa[\s\S]*Pasó 341 555-0003 de Oficina a Juan Pérez/);
+  assert.strictEqual(await page.locator(".tsim-hoy-deshacer").count(), 3);
+  await page.locator(".tsim-hoy-item", { hasText: "defectuosa" }).locator(".tsim-hoy-deshacer").click();
+  await page.click(".cartel-admin .cartel-si");
+  await page.waitForFunction(() => /341 555-0004/.test(document.querySelector('.tsim-col[data-q="Oficina"]').textContent));
+  assert.deepStrictEqual(acciones.filter((a) => a.accion === "marcar_estado_fisico").map((a) => a.estado_fisico), ["Defectuosa", "Disponible"]);
+  assert.ok(tablero.some((t) => t.que === "deshacer_estado" && t.ref === "id2"), "queda marcado como deshecho");
+  await page.locator(".tsim-hoy-item.deshecho").waitFor();
+  assert.strictEqual(await page.locator(".tsim-hoy-deshacer").count(), 2);
+  await page.click("#tsimCajonCerrar");
+  // Mínimo por empresa: se edita desde «por empresa».
+  await page.click("#tsimMinEmpBtn");
+  await page.fill('.tsim-form [data-campo="Claro"]', "3");
+  await page.click(".tsim-form .si");
+  await page.waitForFunction(() => /Le falta Claro/.test(document.querySelector('.tsim-col[data-q="Juan Pérez"] .tsim-cab').textContent));
+  assert.deepStrictEqual(tablero.find((t) => t.accion === "minimo_empresa").valores, { Claro: "3", Personal: "0", Movistar: "1" });
+  // Vista por empresa: una columna por compañía, cada tarjeta dice quién la tiene.
+  await page.selectOption("#tsimAgrupar", "empresa");
+  assert.deepStrictEqual(await page.$$eval(".tsim-col", (c) => c.map((x) => x.dataset.q)), ["emp:Claro", "emp:Personal", "emp:Movistar"]);
+  assert.match(await col("emp:Claro").locator(".tsim-cab").textContent(), /Claro[\s\S]*Oficina 1 · Juan 1/);
+  assert.match(await col("emp:Movistar").textContent(), /341 555-0003[\s\S]*Juan Pérez/);
+  assert.strictEqual(await page.locator('.tsim-col[data-q^="emp:"] .tsim-sim[draggable="true"]').count(), 0);
+  assert.strictEqual(await page.isVisible("#tsimServ"), false, "sin la fila de servicios");
+  await page.selectOption("#tsimAgrupar", "lugar");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("SIMs: en el tablero se busca un cliente, se abre su columna con sus SIMs, se instala arrastrando y se retira (motivo obligatorio)", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.setViewportSize({ width: 1600, height: 1000 });
@@ -6016,7 +6142,7 @@ test("SIMs: en el tablero se busca un cliente, se abre su columna con sus SIMs, 
   await page.click(".tsim-form .si");
   await page.waitForFunction(() => document.querySelector('.tsim-col[data-q="Juan Pérez"] .tsim-sim[data-n="3416001122"]'));
   assert.deepStrictEqual(acciones.filter((a) => a.accion === "retirar_de_registro").map((a) => [a.numero, a.tecnico]), [["3416001122", "Juan Pérez"]]);
-  await new Promise((r) => setTimeout(r, 200));
+  await page.waitForFunction(() => !document.querySelector(".tsim-espera")); await new Promise((r) => setTimeout(r, 200));
   assert.ok(tablero.some((t) => t.accion === "registrar" && t.que === "retirar" && /Panadería Sur: Se cambió de empresa/.test(t.detalle)));
   assert.ok(await page.locator('.tsim-col[data-q="Juan Pérez"] .tsim-sim[data-n="3416001122"] .tsim-movida').count(), "queda con la flechita");
   // Deshacer el retiro: se vuelve a instalar en el cliente
