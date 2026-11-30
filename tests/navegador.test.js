@@ -5944,6 +5944,39 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await ctx.close();
 });
 
+test("SIMs: en una lista larga, buscar un número y hacerle doble clic abre su historial sin que la lista se mueva", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const stock = Array.from({ length: 70 }, (_, i) => ({ numero: "34155" + String(10000 + i), empresa: ["Claro", "Personal", "Movistar"][i % 3], tecnico_actual: "", estado_fisico: "Disponible" }));
+  await page.route("**/api/**", (route) => {
+    const u = route.request().url(); const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=sims_tablero")) return json({ notas: {}, minimo: 2, log: [] });
+    if (u.includes("coleccion=sims_instaladas")) return json([]);
+    if (u.includes("coleccion=sims")) return json(stock);
+    if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan Pérez" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => { ["simsVista", "tsimCols", "tsimClientes", "tsimPrefs"].forEach((k) => localStorage.removeItem(k)); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabSimsBtn").click(); });
+  await page.waitForSelector(".tsim-sim");
+  await page.fill("#tsimBuscar", "10063");
+  const carta = page.locator('.tsim-sim[data-n="3415510063"]');
+  await page.waitForTimeout(100);
+  const lista = page.locator('.tsim-col[data-q="Oficina"] .tsim-lista');
+  const antes = await lista.evaluate((l) => l.scrollTop);
+  const yAntes = (await carta.boundingBox()).y;
+  await carta.click();
+  assert.strictEqual(await lista.evaluate((l) => l.scrollTop), antes, "la lista no vuelve arriba");
+  assert.ok(Math.abs((await carta.boundingBox()).y - yAntes) < 1, "la SIM queda en el mismo lugar");
+  assert.ok(await carta.evaluate((x) => x.classList.contains("elegida")));
+  await page.locator('.tsim-sim[data-n="3415510063"]').dblclick();
+  await page.locator("#tsimCajon.ver").waitFor();
+  assert.match(await page.textContent("#tsimCajonCab"), /341 551-0063/);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("SIMs: un cliente no aparece repetido aunque alguna SIM se haya instalado sin N° de cliente o con ceros adelante", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.setViewportSize({ width: 1500, height: 950 });

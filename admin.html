@@ -358,7 +358,7 @@
   .tsim-check { display:inline-flex; align-items:center; gap:6px; font-size:13px; margin:0; white-space:nowrap; }
   .tsim-check input[type=checkbox] { width:auto; margin:0; }
   .tsim-check input[type=number] { width:56px; margin:0; padding:6px 8px; }
-  .tsim-ayuda { font-size:12.5px; color:#6B7680; margin:2px 0 10px; }
+  .tsim-ayuda { font-size:12.5px; color:#6B7680; margin:2px 0 10px; line-height:1.45; min-height:2.9em; }
   .tsim-tablero { display:flex; gap:12px; overflow-x:auto; align-items:flex-start; padding:4px 2px 18px; }
   .tsim-col { flex:0 0 250px; background:#F7F8F4; border:1.5px solid #DADDD5; border-radius:16px; display:flex; flex-direction:column; max-height:72vh; transition:border-color .12s, background .12s, transform .12s; }
   .tsim-col.oficina { flex-basis:280px; }
@@ -6130,9 +6130,18 @@ function tsimRender() {
   const visibles = tsimColumnasOrdenadas().filter((id) => !tsimCols.ocultas.includes(id) && html[id]);
   const escondidas = tsimColumnasOrdenadas().filter((id) => tsimCols.ocultas.includes(id) && html[id]);
   tsimEl("tsimColsBtn").innerHTML = `▥ Columnas${escondidas.length ? ` <b>${escondidas.length} escondida${escondidas.length === 1 ? "" : "s"}</b>` : ""}`;
+  // Al redibujar, cada lista queda donde estaba (si no, una lista larga vuelve arriba y la SIM se "escapa" del mouse).
+  const scrolls = {}; cont.querySelectorAll(".tsim-col").forEach((c) => { const l = c.querySelector(".tsim-lista"); if (l) scrolls[c.dataset.q] = l.scrollTop; });
+  const scrollX = cont.scrollLeft;
   cont.innerHTML = visibles.length ? visibles.map((id) => html[id]).join("") : '<p class="status">Escondiste todas las columnas: mostralas desde «▥ Columnas».</p>';
+  cont.querySelectorAll(".tsim-col").forEach((c) => { const l = c.querySelector(".tsim-lista"); if (l && scrolls[c.dataset.q]) l.scrollTop = scrolls[c.dataset.q]; });
+  cont.scrollLeft = scrollX;
   tsimNumerarColumnas();
   tsimEnganchar();
+  tsimAyudaEleccion();
+}
+function tsimAyudaEleccion() {
+  if (tsim.agrupar === "empresa") return;
   const n = tsim.elegidas.size;
   tsimEl("tsimAyuda").innerHTML = n ? `<b>${n}</b> elegida${n > 1 ? "s" : ""} · arrastrá cualquiera para moverlas juntas, o clic derecho · <a href="#" id="tsimSoltar">soltar</a>` : `Arrastrá una SIM a otra columna para transferirla · <b>Ctrl</b>/<b>Shift</b> para elegir varias · <b>clic derecho</b> (o ⋯) para más opciones · doble clic: historial · arrastrá el <b>título</b> de una columna para cambiarla de lugar · <b>?</b> atajos de teclado`;
   const sol = tsimEl("tsimSoltar"); if (sol) sol.addEventListener("click", (e) => { e.preventDefault(); tsim.elegidas.clear(); tsimRender(); });
@@ -6418,9 +6427,12 @@ function tsimEnganchar() {
       } else if (e.ctrlKey || e.metaKey || tsim.elegidas.size) { if (tsim.elegidas.has(num)) tsim.elegidas.delete(num); else tsim.elegidas.add(num); }
       else { if (tsim.elegidas.has(num)) tsim.elegidas.delete(num); else { tsim.elegidas.clear(); tsim.elegidas.add(num); } }
       tsim.ultimaClick = num;
-      tsimRender();
+      // Solo se marcan las tarjetas (sin redibujar): así la lista no se mueve y el doble clic cae en la misma SIM.
+      cont.querySelectorAll(".tsim-sim").forEach((x) => x.classList.toggle("elegida", tsim.elegidas.has(x.dataset.n) && !x.classList.contains("fija") && !x.classList.contains("pend") && !x.classList.contains("inst")));
+      tsimNumerarColumnas();
+      tsimAyudaEleccion();
     });
-    el.addEventListener("dblclick", () => tsimHistorial(s));
+    el.addEventListener("dblclick", (e) => { if (!e.target.closest(".tsim-mas")) tsimHistorial(s); });
     el.addEventListener("contextmenu", (e) => { e.preventDefault(); tsimMenu(e.clientX, e.clientY, s, col); });
     el.addEventListener("dragstart", (e) => {
       if (!tsim.elegidas.has(num)) { tsim.elegidas.clear(); tsim.elegidas.add(num); }
@@ -7099,7 +7111,7 @@ tsimEl("tsimBuscar").addEventListener("input", (e) => {
   tsim.busqueda = e.target.value;
   tsimRender();
   const primera = tsimEl("tsimTablero").querySelector(".tsim-sim.coincide");
-  if (primera) primera.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  if (primera) primera.scrollIntoView({ block: "nearest", inline: "nearest" }); // al toque: si se desliza suave, el clic puede caer en otra SIM
 });
 tsimEl("tsimOrden").addEventListener("change", (e) => { tsim.orden = e.target.value; tsimGuardarPrefs(); tsimRender(); });
 tsimEl("tsimCompacta").addEventListener("change", (e) => { tsim.compacta = e.target.checked; tsimGuardarPrefs(); tsimRender(); });
