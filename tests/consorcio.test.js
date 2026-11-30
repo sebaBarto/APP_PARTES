@@ -456,8 +456,9 @@ test("tablero de SIMs: notas, mínimo, registro y avisos al técnico (solo admin
 
 test("credencial para el cliente: link con token, sin DNI completo, vence después de la visita, se anula y queda «visto»", async () => {
   const cv = require("../lib/credencial-visita");
-  const store = {};
-  const gh = { leer: async (r, d) => ({ data: store[r] ? JSON.parse(store[r]) : d, sha: null }), escribir: async (r, data) => { store[r] = JSON.stringify(data); return { ok: true }; } };
+  const store = {}, shas = {};
+  // Como GitHub: para pisar un archivo hay que mandar el sha que tiene ahora (si no, 409).
+  const gh = { leer: async (r, d) => ({ data: store[r] ? JSON.parse(store[r]) : d, sha: shas[r] }), escribir: async (r, data, sha, mensaje) => { assert.strictEqual(typeof mensaje, "string"); if (sha !== shas[r]) return { ok: false, status: 409 }; store[r] = JSON.stringify(data); shas[r] = "s" + Math.random(); return { ok: true, status: 200 }; } };
   const creds = [{ id: 1, nombre: "Juan Pérez", dni: "30.123.456", cargo: "Técnico", foto_base64: "data:image/jpeg;base64,AAA", telefono_contacto: "341 4400000", vigencia: "2099-12-31" }, { id: 2, nombre: "Luis Gómez", dni: "1" }];
   const deps = { leerCredenciales: async () => creds };
   const adm = (req, quien = { nombre: "Brenda", rol: "admin" }) => llamar((rq, rs) => cv.manejarAdmin(rq, rs, quien, gh, rq.body, deps), req);
