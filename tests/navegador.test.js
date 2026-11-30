@@ -5944,6 +5944,41 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await ctx.close();
 });
 
+test("SIMs: un cliente no aparece repetido aunque alguna SIM se haya instalado sin N° de cliente o con ceros adelante", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 1500, height: 950 });
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const inst = [
+    { numero: "3416001122", empresa: "Claro", cliente: "ZAMPALO", numero_cliente: "2050", direccion: "Oroño 10", estado_linea: "Activo" },
+    { numero: "3416001133", empresa: "Personal", cliente: "Zampalo ", numero_cliente: "", direccion: "", estado_linea: "Activo" },
+    { numero: "3416001144", empresa: "Movistar", cliente: "ZAMPALO", numero_cliente: "02050", estado_linea: "Activo" },
+  ];
+  await page.route("**/api/**", (route) => {
+    const u = route.request().url(); const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=sims_tablero")) return json({ notas: {}, minimo: 2, log: [] });
+    if (u.includes("coleccion=sims_instaladas")) return json(inst);
+    if (u.includes("coleccion=sims")) return json([{ numero: "3415550001", empresa: "Claro", tecnico_actual: "", estado_fisico: "Disponible" }]);
+    if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan Pérez" }]);
+    if (u.includes("coleccion=clientes")) return json([{ numero_cliente: "2050", nombre: "ZAMPALO", direccion: "Oroño 10", localidad: "Rosario" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  // Columnas abiertas de antes: la misma ZAMPALO dos veces (con N° y sin N°).
+  await page.evaluate(() => { localStorage.setItem("tsimClientes", JSON.stringify([{ key: "tzampalo", numero: "", nombre: "Zampalo", direccion: "" }, { key: "n2050", numero: "2050", nombre: "ZAMPALO", direccion: "Oroño 10" }])); ["simsVista", "tsimCols"].forEach((k) => localStorage.removeItem(k)); });
+  await page.reload();
+  await page.evaluate(() => { document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabSimsBtn").click(); });
+  await page.waitForSelector(".tsim-sim");
+  await page.waitForFunction(() => document.querySelectorAll('.tsim-col[data-q^="cli:"]').length === 1);
+  assert.strictEqual(await page.locator('.tsim-col[data-q="cli:n2050"] .tsim-sim').count(), 3, "las tres SIMs en la misma columna");
+  assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("tsimClientes")).map((c) => c.key)), ["n2050"]);
+  await page.fill("#tsimBuscar", "zamp");
+  await page.locator("#tsimSug.ver").waitFor();
+  assert.strictEqual(await page.locator("#tsimSug button").count(), 1, "una sola sugerencia");
+  assert.match(await page.textContent("#tsimSug"), /ZAMPALO[\s\S]*N° 2050[\s\S]*3 SIMs instaladas/);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("Credencial al cliente: desde Coordinación se arma el link, se abre WhatsApp con el mensaje y queda en «Enviadas»; el cliente ve la credencial", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.setViewportSize({ width: 1400, height: 950 });

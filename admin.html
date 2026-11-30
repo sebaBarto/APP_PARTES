@@ -6112,6 +6112,7 @@ function tsimRender() {
   const vigentes = new Set(simsStock.map((s) => s.numero));
   [...tsim.elegidas].forEach((n) => { if (!vigentes.has(n) || pendienteDe(n)) tsim.elegidas.delete(n); });
   tsimEl("tsimAgrupar").value = tsim.agrupar;
+  tsimDepurarClientes();
   tsimRenderServicios();
   if (tsim.agrupar === "empresa") { tsimRenderPorEmpresa(cont); return; }
   const minimo = tsim.extras.minimo;
@@ -6137,24 +6138,32 @@ function tsimRender() {
   const sol = tsimEl("tsimSoltar"); if (sol) sol.addEventListener("click", (e) => { e.preventDefault(); tsim.elegidas.clear(); tsimRender(); });
 }
 // ---------- Clientes: buscar, abrir su columna, instalar y retirar ----------
-const tsimClaveCli = (numero, nombre) => numero ? "n" + String(numero).trim() : "t" + tsimNormTxt(nombre).replace(/\s+/g, " ").trim();
+// N° de cliente sin espacios ni ceros adelante («01203» y «1203» son el mismo cliente).
+const tsimNumCli = (n) => String(n == null ? "" : n).trim().replace(/^0+(?=\d)/, "");
+const tsimNomCli = (n) => tsimNormTxt(n).replace(/[.,]/g, " ").replace(/\s+/g, " ").trim();
+const tsimClaveCli = (numero, nombre) => tsimNumCli(numero) ? "n" + tsimNumCli(numero) : "t" + tsimNomCli(nombre);
 function tsimInstaladasDe(c) {
-  const nom = tsimNormTxt(c.nombre).trim();
-  return (controlSims.instaladas || []).filter((i) => (c.numero && String(i.numero_cliente || "").trim() === c.numero) || ((!c.numero || !i.numero_cliente) && nom && tsimNormTxt(i.cliente).trim() === nom));
+  const nom = tsimNomCli(c.nombre), num = tsimNumCli(c.numero);
+  return (controlSims.instaladas || []).filter((i) => (num && tsimNumCli(i.numero_cliente) === num) || ((!num || !tsimNumCli(i.numero_cliente)) && nom && tsimNomCli(i.cliente) === nom));
 }
 function tsimBuscarClientes(texto) {
   const t = tsimNormTxt(texto).trim(), dig = texto.replace(/\D/g, "");
   if (t.length < 2) return [];
   const res = new Map();
-  const sumar = (numero, nombre, direccion) => { const key = tsimClaveCli(numero, nombre); if (!res.has(key) && nombre) res.set(key, { key, numero: numero ? String(numero).trim() : "", nombre: String(nombre), direccion: direccion || "" }); };
+  const sumar = (numero, nombre, direccion) => { const key = tsimClaveCli(numero, nombre); if (!res.has(key) && nombre) res.set(key, { key, numero: tsimNumCli(numero), nombre: String(nombre).trim(), direccion: direccion || "" }); };
+  const generales = clientesGeneralParaSims || [];
   (clientesGeneralParaSims || []).forEach((c) => { if (tsimNormTxt(c.nombre).includes(t) || (dig && String(c.numero_cliente || "") === dig)) sumar(c.numero_cliente, c.nombre, [c.direccion, c.localidad].filter(Boolean).join(", ")); });
   (controlSims.instaladas || []).forEach((i) => {
     if (tsimNormTxt(i.cliente).includes(t) || (dig.length >= 4 && digitosLineaAR(i.numero).includes(dig)) || (dig && String(i.numero_cliente || "") === dig)) {
-      const base = i.numero_cliente && (clientesGeneralParaSims || []).find((c) => String(c.numero_cliente) === String(i.numero_cliente));
-      sumar(i.numero_cliente, base ? base.nombre : i.cliente, base ? [base.direccion, base.localidad].filter(Boolean).join(", ") : i.direccion);
+      // Si la SIM se instaló sin N° de cliente, se busca el cliente por el nombre (si hay uno solo con ese nombre).
+      const porNombre = generales.filter((c) => tsimNomCli(c.nombre) === tsimNomCli(i.cliente));
+      const base = tsimNumCli(i.numero_cliente) ? generales.find((c) => tsimNumCli(c.numero_cliente) === tsimNumCli(i.numero_cliente)) : porNombre.length === 1 ? porNombre[0] : null;
+      sumar(base ? base.numero_cliente : i.numero_cliente, base ? base.nombre : i.cliente, base ? [base.direccion, base.localidad].filter(Boolean).join(", ") : i.direccion);
     }
   });
-  return [...res.values()].slice(0, 8);
+  // Mismo nombre, uno con N° y otro sin: es el mismo cliente (las SIMs sin N° ya se cuentan en el que tiene N°).
+  const conNumero = new Set([...res.values()].filter((c) => c.numero).map((c) => tsimNomCli(c.nombre)));
+  return [...res.values()].filter((c) => c.numero || !conNumero.has(tsimNomCli(c.nombre))).slice(0, 8);
 }
 function tsimSugerir() {
   const box = tsimEl("tsimSug");
@@ -6167,8 +6176,17 @@ function tsimSugerir() {
   box.classList.add("ver");
   box.querySelectorAll("button").forEach((b) => b.addEventListener("mousedown", (e) => { e.preventDefault(); tsimAbrirCliente(lista[Number(b.dataset.i)]); }));
 }
+// Columnas de clientes abiertas: una sola por cliente (antes podía quedar «ZAMPALO» con N° y otra sin N°).
+function tsimDepurarClientes() {
+  const antes = JSON.stringify(tsim.clientes);
+  const vistos = new Set(), conNumero = new Set(tsim.clientes.filter((c) => tsimNumCli(c.numero)).map((c) => tsimNomCli(c.nombre)));
+  tsim.clientes = tsim.clientes.map((c) => ({ ...c, numero: tsimNumCli(c.numero), key: tsimClaveCli(c.numero, c.nombre) }))
+    .filter((c) => (c.numero || !conNumero.has(tsimNomCli(c.nombre))) && !vistos.has(c.key) && vistos.add(c.key));
+  if (JSON.stringify(tsim.clientes) !== antes) tsimGuardarClientes();
+}
 function tsimAbrirCliente(c) {
   if (!tsim.clientes.some((x) => x.key === c.key)) tsim.clientes.unshift(c);
+  tsimDepurarClientes();
   tsimGuardarClientes();
   tsimEl("tsimSug").classList.remove("ver");
   tsimEl("tsimBuscar").value = ""; tsim.busqueda = "";
@@ -6969,7 +6987,7 @@ function tsimRenderServicios() {
       e.preventDefault(); card.classList.remove("sobre");
       const nums = String(e.dataTransfer.getData("text/plain") || "").split(",").filter((x) => x && !x.startsWith("inst:"));
       if (!nums.length) return;
-      const c = { key: tsimClaveCli(sv.numero_cliente, sv.cliente), numero: sv.numero_cliente ? String(sv.numero_cliente) : "", nombre: sv.cliente, direccion: [sv.direccion, sv.localidad].filter(Boolean).join(", ") };
+      const c = { key: tsimClaveCli(sv.numero_cliente, sv.cliente), numero: tsimNumCli(sv.numero_cliente), nombre: sv.cliente, direccion: [sv.direccion, sv.localidad].filter(Boolean).join(", ") };
       tsimInstalarEn(nums, c, { destinoVuelo: card, abrirColumna: true });
     });
   });
