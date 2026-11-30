@@ -6295,7 +6295,7 @@ function tsimMenuInstalada(x, y, i) {
   m.innerHTML = `<div class="cab"><b>${escapeHtmlAdmin(tsimFmt(i.numero))}</b><small>Instalada en ${escapeHtmlAdmin(i.cliente || "?")} · ${activa ? "Activa" : "Inactiva"}</small></div>
     ${tsimItem("🕘", "Ver historial de la SIM", "historial", "", "doble clic")}${tsimItem("📋", "Copiar número", "copiar")}
     ${tsimItem("↩️", "Retirar y pasar a…", "retirar")}
-    <hr>${tsimItem(activa ? "⏸" : "▶️", activa ? "Marcar inactiva" : "Marcar activa", "estado")}${tsimItem("✏️", "Corregir N° de abonado / dirección", "corregir")}`;
+    <hr>${tsimItem(activa ? "⏸" : "▶️", activa ? "Marcar inactiva" : "Marcar activa", "estado")}${tsimItem("🔢", "Corregir el número (mal tipeado)", "numero")}${tsimItem("✏️", "Corregir N° de abonado / dirección", "corregir")}`;
   tsimPosicionar(m, x, y);
   m.querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
     tsimCerrarMenus();
@@ -6304,6 +6304,7 @@ function tsimMenuInstalada(x, y, i) {
       if (a === "historial") return tsimHistorial({ ...i, __instalada: true });
       if (a === "copiar") return tsimCopiar([i.numero]);
       if (a === "retirar") return tsimRetirar(i, "Oficina");
+      if (a === "numero") return tsimCorregirNumero(i);
       if (a === "estado") {
         const nuevo = activa ? "Inactivo" : "Activo";
         await accionSimAdmin({ accion: "editar_instalada", numero: i.numero, tecnico: "Oficina", campos: { estado_linea: nuevo } });
@@ -6659,9 +6660,9 @@ function tsimMenu(x, y, s, col, solo) {
   tsimCerrarMenus();
   if (s.__instalada || col === "__instaladas") {
     const m = document.createElement("div"); m.className = "tsim-ctx";
-    m.innerHTML = `<div class="cab"><b>${escapeHtmlAdmin(tsimFmt(s.numero))}</b><small>Instalada en ${escapeHtmlAdmin(s.cliente || "?")}</small></div>${tsimItem("🕘", "Ver historial de la SIM", "historial")}${tsimItem("📋", "Copiar número", "copiar")}`;
+    m.innerHTML = `<div class="cab"><b>${escapeHtmlAdmin(tsimFmt(s.numero))}</b><small>Instalada en ${escapeHtmlAdmin(s.cliente || "?")}</small></div>${tsimItem("🕘", "Ver historial de la SIM", "historial")}${tsimItem("📋", "Copiar número", "copiar")}${tsimItem("🔢", "Corregir el número (mal tipeado)", "numero")}`;
     tsimPosicionar(m, x, y);
-    m.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { tsimCerrarMenus(); if (b.dataset.a === "historial") tsimHistorial(s); else tsimCopiar([s.numero]); }));
+    m.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { tsimCerrarMenus(); if (b.dataset.a === "historial") tsimHistorial(s); else if (b.dataset.a === "numero") tsimCorregirNumero(s); else tsimCopiar([s.numero]); }));
     return;
   }
   const p = pendienteDe(s.numero);
@@ -6682,6 +6683,7 @@ function tsimMenu(x, y, s, col, solo) {
       ${!p && !varias && estado === "Disponible" ? tsimItem("🏠", "Instalar en un cliente…", "instalar") : ""}
       ${p ? "" : `<hr>${estados.map((e) => tsimItem(icEst[e], txtEst[e], "e:" + e)).join("")}`}
       ${varias ? "" : tsimItem("📝", tsim.extras.notas[digitosLineaAR(s.numero)] ? "Editar nota" : "Agregar una nota", "nota")}
+      ${varias || p ? "" : tsimItem("🔢", "Corregir el número (mal tipeado)", "numero", "", "F2")}
       ${varias || p ? "" : tsimItem("✏️", "Corregir empresa", "empresa")}
       ${p ? "" : `<hr>${tsimItem("🗑️", varias ? `Dar de baja las ${grupo.length}…` : "Dar de baja…", "baja", "peligro", "Supr")}`}`;
   tsimPosicionar(m, x, y);
@@ -6736,11 +6738,49 @@ async function tsimAccion(b, s, grupo, p, m) {
       await cargarSimsAdmin(true);
       return avisoAdmin(`${tsimFmt(s.numero)} ahora es ${emp}.`, "ok");
     }
+    if (a === "numero") return tsimCorregirNumero(s);
     if (a === "baja") return tsimBaja(grupo);
   } catch (err) {
     avisoAdmin("No se pudo: " + (err.message || err), "err");
     await cargarSimsAdmin(true);
   }
+}
+// Corregir un número mal tipeado: se cambia en todos lados (stock o instalada) y conserva su historial.
+async function tsimCorregirNumero(s) {
+  const viejo = s.numero, kViejo = digitosLineaAR(viejo);
+  const dondeEsta = (k) => {
+    const st = simsStock.find((x) => digitosLineaAR(x.numero) === k);
+    if (st) return `ya está en el stock de ${quienTiene(st)}`;
+    const i = (controlSims.instaladas || []).find((x) => digitosLineaAR(x.numero) === k);
+    return i ? `ya está instalada en ${i.cliente || "un cliente"}` : "";
+  };
+  const d = await tsimFormulario(`Corregir el número ${tsimFmt(viejo)}`, "Escribí el número correcto (con característica, 10 números: 341 555-1234). Se corrige en todos lados y la SIM conserva su historial, su nota y dónde está.",
+    `<label>Número correcto</label><input type="text" class="field-input" data-campo="numero" inputmode="tel" autocomplete="off" value="${escapeHtmlAdmin(tsimFmt(viejo))}"><div class="tsim-num-prev" style="font-size:12.5px; color:#6B7680; margin-top:6px;"></div>`,
+    "Corregir", (f) => {
+      const k = digitosLineaAR(f.querySelector('[data-campo="numero"]').value);
+      if (k.length !== 10) return "El número tiene que tener 10 números (característica + número, sin 0 ni 15).";
+      if (k === kViejo) return "Es el mismo número: cambialo por el correcto.";
+      const otro = dondeEsta(k);
+      return otro ? `Ese número ${otro}: si está repetida, dá de baja la que sobra.` : "";
+    });
+  if (!d) return;
+  const nuevo = digitosLineaAR(d.numero);
+  const nota = tsim.extras.notas[kViejo];
+  const destino = simsStock.some((x) => x.numero === viejo) ? quienTiene(s) : null; // instaladas: la animación sube y se va
+  let r = null;
+  try {
+    await tsimConVuelo([viejo], destino, `Corrigiendo ${tsimFmt(viejo)} → ${tsimFmt(nuevo)}…`, async () => {
+      r = await accionSimAdmin({ accion: "corregir_numero", numero: viejo, numero_nuevo: nuevo, tecnico: "Oficina" });
+      const n2 = (r && r.numero) || nuevo;
+      tsim.elegidas.clear();
+      if (nota && nota.texto) { await tsimExtras({ accion: "nota", numero: n2, texto: nota.texto }).catch(() => {}); await tsimExtras({ accion: "nota", numero: viejo, texto: "" }).catch(() => {}); }
+      await tsimRefrescarInstaladas();
+    });
+  } catch (err) { return avisoAdmin("No se pudo corregir: " + mensajeErrorSim(err), "err"); }
+  tsimRegistrar("corregir_numero", [(r && r.numero) || nuevo], "", `antes ${tsimFmt(viejo)}`);
+  const carta = tsimCartaDe((r && r.numero) || nuevo);
+  if (carta) { carta.scrollIntoView({ block: "nearest", inline: "nearest" }); carta.classList.add("recien"); }
+  avisoAdmin(`Listo: ${tsimFmt(viejo)} ahora es ${tsimFmt(nuevo)}.`, "ok");
 }
 async function tsimCambiarEstado(grupo, est) {
   const cambia = grupo.filter((g) => (g.estado_fisico || "Disponible") !== est && !pendienteDe(g.numero));
@@ -6927,7 +6967,7 @@ function tsimNumerarColumnas() {
   document.querySelectorAll("#tsimTablero .tsim-col").forEach((c) => { const i = lista.indexOf(c.dataset.q); const ava = c.querySelector(".tsim-ava"); if (ava) { if (i >= 0) ava.dataset.num = i + 1; else delete ava.dataset.num; } });
   tsimEl("simsTablero").classList.toggle("con-eleccion", tsim.elegidas.size > 0);
 }
-const TSIM_ATAJOS = "Con una o varias SIMs elegidas:\n• O → pasarlas a la Oficina\n• 1 a 9 → pasarlas a esa columna (el número aparece sobre cada una)\n• D → marcar defectuosa · E → extraviada · L → disponible\n• H → historial · N → nota · C (o Ctrl+C) → copiar\n• Supr → menú (dar de baja, etc.) · Esc → soltar\n\nSiempre: «?» muestra esta ayuda. También podés pegar (Ctrl+V) números de líneas sobre una columna para pasárselas.";
+const TSIM_ATAJOS = "Con una o varias SIMs elegidas:\n• O → pasarlas a la Oficina\n• 1 a 9 → pasarlas a esa columna (el número aparece sobre cada una)\n• D → marcar defectuosa · E → extraviada · L → disponible\n• H → historial · N → nota · C (o Ctrl+C) → copiar · F2 → corregir el número\n• Supr → menú (dar de baja, etc.) · Esc → soltar\n\nSiempre: «?» muestra esta ayuda. También podés pegar (Ctrl+V) números de líneas sobre una columna para pasárselas.";
 function tsimMostrarAtajos() { tsimFormulario("Atajos de teclado del tablero", TSIM_ATAJOS, "", "Entendido"); }
 
 // ---------- Pegar números sobre una columna ----------
@@ -7134,6 +7174,7 @@ document.addEventListener("keydown", (e) => {
     if (k === "l") { e.preventDefault(); return tsimCambiarEstado(grupo, "Disponible"); }
     if (k === "c") { e.preventDefault(); return tsimCopiar(grupo.map((g) => g.numero)); }
     if (k === "h" && grupo.length === 1) { e.preventDefault(); return tsimHistorial(grupo[0]); }
+    if (e.key === "F2" && grupo.length === 1 && !pendienteDe(grupo[0].numero)) { e.preventDefault(); return tsimCorregirNumero(grupo[0]); }
     if (k === "n" && grupo.length === 1) { e.preventDefault(); const el = tsimCartaDe(grupo[0].numero); const r = el ? el.getBoundingClientRect() : { left: 200, top: 200 }; tsimMenu(r.left + 40, r.top + 20, grupo[0], ""); const b = document.querySelector('.tsim-ctx button[data-a="nota"]'); if (b) b.click(); return; }
   }
   if (e.key === "Escape" && tsimEl("simsTablero").classList.contains("tsim-full") && !tsim.elegidas.size && !document.querySelector(".tsim-ctx") && !tsimEl("tsimCajon").classList.contains("ver") && !tsimEl("tsimConfirmar").classList.contains("ver")) { tsimPantallaCompleta(false); return; }

@@ -5944,6 +5944,65 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await ctx.close();
 });
 
+test("SIMs: en el tablero se corrige un número mal tipeado (menú y F2), sin repetir uno que ya existe, y conserva la nota", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const stock = [
+    { numero: "3415550001", empresa: "Claro", tecnico_actual: "Juan Pérez", estado_fisico: "Disponible" },
+    { numero: "3415550002", empresa: "Personal", tecnico_actual: "", estado_fisico: "Disponible" },
+  ];
+  const inst = [{ numero: "3416001122", empresa: "Claro", cliente: "Kiosco Norte", numero_cliente: "555", estado_linea: "Activo" }];
+  const extras = { notas: { "3415550001": { texto: "Probada", por: "Seba" } }, minimo: 0, log: [] };
+  const acciones = [], tablero = [];
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url(); const json = (o, st = 200) => route.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) });
+    if (req.method() === "POST" && u.includes("sims_tablero")) { const b = JSON.parse(req.postData()); tablero.push(b); if (b.accion === "nota") { if (b.texto) extras.notas[b.numero] = { texto: b.texto }; else delete extras.notas[b.numero]; } return json({ ok: true, ...extras }); }
+    if (req.method() === "POST" && u.includes("recurso-uso")) {
+      const b = JSON.parse(req.postData()); acciones.push(b);
+      if (b.accion === "corregir_numero") { const x = stock.find((y) => y.numero === b.numero) || inst.find((y) => y.numero === b.numero); x.numero = b.numero_nuevo; return json({ ok: true, numero: b.numero_nuevo }); }
+      return json({ ok: true });
+    }
+    if (u.includes("coleccion=sims_tablero")) return json(extras);
+    if (u.includes("coleccion=sims_instaladas")) return json(inst);
+    if (u.includes("coleccion=sims")) return json(stock);
+    if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan Pérez" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => { ["simsVista", "tsimCols", "tsimClientes", "tsimPrefs"].forEach((k) => localStorage.removeItem(k)); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabSimsBtn").click(); });
+  await page.waitForSelector(".tsim-sim");
+  await page.locator('.tsim-sim[data-n="3415550001"]').click({ button: "right" });
+  await page.click('.tsim-ctx button[data-a="numero"]');
+  await page.locator(".tsim-form").waitFor();
+  assert.strictEqual(await page.inputValue('.tsim-form [data-campo="numero"]'), "341 555-0001");
+  // Repetido con otra SIM del stock, o con una instalada: no deja.
+  await page.fill('.tsim-form [data-campo="numero"]', "3415550002");
+  await page.click(".tsim-form .si");
+  assert.match(await page.textContent(".tsim-form .err"), /ya está en el stock de Oficina/);
+  await page.fill('.tsim-form [data-campo="numero"]', "0341 15 600-1122");
+  await page.click(".tsim-form .si");
+  assert.match(await page.textContent(".tsim-form .err"), /ya está instalada en Kiosco Norte/);
+  await page.fill('.tsim-form [data-campo="numero"]', "341 555 01");
+  await page.click(".tsim-form .si");
+  assert.match(await page.textContent(".tsim-form .err"), /10 números/);
+  await page.fill('.tsim-form [data-campo="numero"]', "0341 15 555-0010");
+  await page.click(".tsim-form .si");
+  await page.locator('.tsim-col[data-q="Juan Pérez"] .tsim-sim[data-n="3415550010"]').waitFor();
+  assert.deepStrictEqual(acciones.filter((a) => a.accion === "corregir_numero").map((a) => [a.numero, a.numero_nuevo]), [["3415550001", "3415550010"]]);
+  assert.deepStrictEqual(Object.keys(extras.notas), ["3415550010"], "la nota pasa al número nuevo");
+  await page.waitForFunction(() => !document.querySelector(".tsim-espera"));
+  assert.ok(tablero.some((t) => t.accion === "registrar" && t.que === "corregir_numero" && /antes 341 555-0001/.test(t.detalle)));
+  // F2 con una SIM elegida
+  await page.locator('.tsim-sim[data-n="3415550002"]').click();
+  await page.keyboard.press("F2");
+  await page.locator(".tsim-form").waitFor();
+  assert.match(await page.textContent(".tsim-form h3"), /Corregir el número 341 555-0002/);
+  await page.click(".tsim-form .no");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("SIMs: en una lista larga, buscar un número y hacerle doble clic abre su historial sin que la lista se mueva", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.setViewportSize({ width: 1400, height: 800 });
