@@ -5848,6 +5848,9 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(tablero.some((t) => t.accion === "avisar" && t.tecnico === "Pablo Sosa" && t.tipo === "transferidas" && t.cantidad === 2), "le avisa al celular");
   assert.ok(tablero.some((t) => t.accion === "registrar" && t.que === "transferir" && t.numeros.length === 2));
+  // Las que se movieron quedan con la flechita
+  assert.strictEqual(await page.locator('.tsim-col[data-q="Pablo Sosa"] .tsim-movida').count(), 2);
+  assert.match(await page.getAttribute('.tsim-col[data-q="Pablo Sosa"] .tsim-movida >> nth=0', "title"), /Movida hoy \d\d:\d\d de Oficina a Pablo Sosa/);
   // Deshacer: cancela las dos transferencias pendientes.
   await page.click("#tsimDeshacerBtn");
   await page.waitForFunction(() => !document.querySelector('.tsim-col[data-q="Pablo Sosa"] .tsim-sim'));
@@ -5913,6 +5916,16 @@ test("SIMs: tablero con una columna por lugar (técnicos sin SIMs incluidos), ar
   await page.selectOption("#tsimOrden", "recientes");
   assert.strictEqual(await page.inputValue("#tsimOrden"), "recientes");
   await page.selectOption("#tsimOrden", "numero");
+  // Pantalla completa: el tablero tapa todo; los menús siguen andando; Esc sale.
+  await page.click("#tsimFullBtn");
+  assert.ok(await page.evaluate(() => document.getElementById("simsTablero").classList.contains("tsim-full")));
+  const caja = await page.locator("#simsTablero").boundingBox();
+  assert.ok(caja.x === 0 && caja.width === 1600, "ocupa toda la ventana");
+  await page.locator('.tsim-col[data-q="Oficina"] .tsim-sim >> nth=0').click({ button: "right" });
+  assert.ok(await page.locator(".tsim-ctx").isVisible(), "el clic derecho se ve arriba del tablero");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  assert.ok(!(await page.evaluate(() => document.getElementById("simsTablero").classList.contains("tsim-full"))));
   // Menú lateral: se esconde (queda la tira de íconos) y se vuelve a mostrar.
   await page.click("#menuAchicarBtn");
   assert.ok(await page.evaluate(() => document.getElementById("mainCard").classList.contains("menu-chico")));
