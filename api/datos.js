@@ -2470,6 +2470,12 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     await require("../lib/equipos-clientes").manejar(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion);
     return;
   }
+  if (req.query && req.query.coleccion === "sims_tablero") {
+    // Tablero de SIMs del panel: notas, mínimo por técnico, registro y avisos al técnico.
+    if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    await require("../lib/sims-tablero").manejar(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion);
+    return;
+  }
   if (req.query && req.query.coleccion === "resenas") {
     // A qué clientes ya se les pidió una reseña de Google por WhatsApp.
     if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }

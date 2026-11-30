@@ -415,6 +415,34 @@ test("entrega de llaves: una persona retira varios pedidos con una sola firma (t
   assert.strictEqual((await llamarE({ method: "POST", body: { accion: "entregar", pedidos: [{ edificio: m12, id: gA.id }], recibio: "Ana", firma } })).status, 409);
 });
 
+test("tablero de SIMs: notas, mínimo, registro y avisos al técnico (solo admin)", async () => {
+  const tsim = require("../lib/sims-tablero");
+  const store = {};
+  const gh = { leer: async (r, d) => ({ data: store[r] ? JSON.parse(store[r]) : d, sha: store[r] ? "x" : null }), escribir: async (r, data) => { store[r] = JSON.stringify(data); return { ok: true }; } };
+  const avisos = [];
+  const deps = { enviarASeleccionados: async (n, a) => { avisos.push({ n, ...a }); } };
+  const llamarT = (req, quien = { nombre: "Brenda", rol: "admin" }) => llamar((rq, rs) => tsim.manejar(rq, rs, quien, gh, rq.body, deps), req);
+  assert.strictEqual((await llamarT({ method: "GET", query: {} }, { nombre: "Juan", rol: "tecnico" })).status, 403);
+  const vacio = (await llamarT({ method: "GET", query: {} })).data;
+  assert.deepStrictEqual([vacio.minimo, vacio.log.length], [2, 0]);
+  await llamarT({ method: "POST", body: { accion: "nota", numero: "341 555-0001", texto: "Probada" } });
+  assert.strictEqual(JSON.parse(store["sims-tablero.json"]).notas["3415550001"].texto, "Probada");
+  await llamarT({ method: "POST", body: { accion: "nota", numero: "3415550001", texto: "" } });
+  assert.strictEqual(JSON.parse(store["sims-tablero.json"]).notas["3415550001"], undefined, "vacía la borra");
+  assert.strictEqual((await llamarT({ method: "POST", body: { accion: "minimo", valor: 99 } })).status, 400);
+  await llamarT({ method: "POST", body: { accion: "minimo", valor: 3 } });
+  const ok = await llamarT({ method: "POST", body: { accion: "avisar", tecnico: "Pablo Sosa", tipo: "transferidas", cantidad: 2, numeros: ["3415550001", "3415550002"] } });
+  assert.strictEqual(ok.status, 200);
+  assert.deepStrictEqual(avisos[0].n, ["Pablo Sosa"]);
+  assert.match(avisos[0].cuerpo, /Brenda te pasó 2 SIMs\. Aceptalas en la APP/);
+  assert.strictEqual((await llamarT({ method: "POST", body: { accion: "avisar", tecnico: "Oficina", tipo: "recordar" } })).status, 400);
+  await llamarT({ method: "POST", body: { accion: "registrar", que: "transferir", numeros: ["3415550001"], destino: "Pablo Sosa" } });
+  const d = JSON.parse(store["sims-tablero.json"]);
+  assert.strictEqual(d.minimo, 3);
+  assert.deepStrictEqual(d.log.map((l) => l.accion), ["transferir", "aviso_transferidas", "nota_borrada", "nota"]);
+  assert.strictEqual(d.log[0].por, "Brenda");
+});
+
 test("reseñas pedidas: se anota quién, a qué parte y teléfono (sin 54/9), y se valida", async () => {
   const resenas = require("../lib/resenas");
   const store = {};
