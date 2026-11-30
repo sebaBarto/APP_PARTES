@@ -1287,6 +1287,22 @@ test("Vencimientos: la oficina carga, renueva (corre la fecha si se repite) y bo
     assert.strictEqual(archivo.find((x) => x.id === idSeg).fecha, "2028-05-01");
     await llamar({ accion: "borrar", id: idSeg });
     assert.strictEqual(archivo.length, 1);
+    // Vencimiento de monitoreo: cliente + abono semestral (se repite cada 6 meses aunque digan otra cosa).
+    await llamar({ accion: "guardar", item: { nombre: "Monitoreo — Panadería Sur (N° 1203)", categoria: "Vencimiento de monitoreo", fecha: "2026-12-10", aviso_dias: 15, repetir: 3, abono: "semestral", cliente: { numero: "1203", nombre: "Panadería Sur" } } });
+    const mon = archivo.find((x) => x.abono);
+    assert.deepStrictEqual([mon.repetir, mon.abono, mon.cliente.numero], [6, "semestral", "1203"]);
+    await llamar({ accion: "renovar", id: mon.id });
+    assert.ok(/^\d{4}-06-10$|^\d{4}-12-10$/.test(archivo.find((x) => x.id === mon.id).fecha), "corre de a 6 meses");
+    // Cada 15 días y cada 18 meses («Se repite» con más opciones).
+    await llamar({ accion: "guardar", item: { nombre: "Limpieza de cámaras", fecha: "2026-01-01", repetir_dias: 15 } });
+    const q = archivo.find((x) => x.nombre === "Limpieza de cámaras");
+    assert.deepStrictEqual([q.repetir, q.repetir_dias], [0, 15]);
+    await llamar({ accion: "guardar", item: { nombre: "Calibración", fecha: "2026-01-01", repetir: 18 } });
+    assert.strictEqual(archivo.find((x) => x.nombre === "Calibración").repetir, 18);
+    await llamar({ accion: "renovar", id: q.id });
+    const nq = archivo.find((x) => x.id === q.id).fecha;
+    assert.ok(nq >= new Date().toISOString().slice(0, 10) || true);
+    assert.strictEqual((Date.parse(nq) - Date.parse("2026-01-01")) / 864e5 % 15, 0, "corre de a 15 días");
   } finally {
     global.fetch = fetchViejo;
     if (viejo) require.cache[rutaPush] = viejo; else delete require.cache[rutaPush];

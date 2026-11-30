@@ -5795,6 +5795,7 @@ test("Vencimientos: vehículos, credenciales y los de la oficina en una lista; s
     if (u.includes("coleccion=vehiculos")) return json([{ nombre: "Kangoo", km_actual: 99500, umbrales: [{ nombre: "VTV", tipo: "fecha", valor: iso(10), aviso_antes: 30 }, { nombre: "Service", tipo: "km", valor: 100000, aviso_antes: 1000 }, { nombre: "Seguro", tipo: "fecha", valor: iso(200), aviso_antes: 30 }] }]);
     if (u.includes("coleccion=credenciales")) return json([{ nombre: "Luis", cargo: "Técnico", vigencia: iso(20) }]);
     if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan" }, { nombre: "Luis" }]);
+    if (u.includes("coleccion=clientes")) return json([{ numero_cliente: "1203", nombre: "Panadería Sur", direccion: "Mitre 100", localidad: "Rosario" }, { numero_cliente: "555", nombre: "Kiosco Norte" }]);
     json([]);
   });
   await page.goto(base + "/admin.html");
@@ -5823,6 +5824,37 @@ test("Vencimientos: vehículos, credenciales y los de la oficina en una lista; s
   assert.strictEqual(posts[1].item.aviso_dias, 30);
   assert.ok(await page.locator(".ven-tabla b", { hasText: "Habilitación municipal" }).count());
   assert.strictEqual(await page.inputValue("#venNombre"), "", "el formulario queda limpio");
+  // Vencimiento de monitoreo: se elige el cliente y el abono; «qué vence», «se repite» y el aviso se completan solos.
+  assert.ok(await page.locator("#venMonitoreoRow").isHidden());
+  await page.fill("#venCat", "Vencimiento de monitoreo");
+  await page.locator("#venMonitoreoRow").waitFor();
+  await page.waitForFunction(() => document.querySelectorAll("#venClientesLista option").length === 2);
+  await page.fill("#venCliente", "1203 — Panadería Sur");
+  await page.dispatchEvent("#venCliente", "change");
+  assert.strictEqual(await page.inputValue("#venNombre"), "Monitoreo — Panadería Sur (N° 1203)");
+  assert.match(await page.textContent("#venClienteInfo"), /Mitre 100/);
+  await page.fill("#venFecha", iso(3));
+  await page.click("#venGuardarBtn");
+  assert.match(await page.textContent("#venFormStatus"), /mensual, semestral o anual/);
+  await page.selectOption("#venAbono", "mensual");
+  assert.strictEqual(await page.inputValue("#venRepetir"), "1");
+  assert.strictEqual(await page.inputValue("#venAviso"), "5");
+  assert.ok(await page.locator("#venRepetir").isDisabled());
+  await page.click("#venGuardarBtn");
+  await page.waitForFunction(() => /Monitoreo — Panadería Sur \(N° 1203\)» guardado/.test(document.getElementById("venStatus").textContent));
+  assert.deepStrictEqual([posts[2].item.categoria, posts[2].item.abono, posts[2].item.cliente, posts[2].item.repetir, posts[2].item.aviso_dias], ["Vencimiento de monitoreo", "mensual", { numero: "1203", nombre: "Panadería Sur" }, 1, 5]);
+  assert.match(await page.locator(".ven-tabla tr", { hasText: "Monitoreo — Panadería Sur" }).textContent(), /Por vencer[\s\S]*Abono mensual/);
+  // «Se repite»: cada 15 días y «Otro: cada… meses».
+  await page.fill("#venNombre", "Limpieza de cámaras"); await page.fill("#venCat", "Otro"); await page.fill("#venFecha", iso(2));
+  assert.ok(await page.locator("#venMonitoreoRow").isHidden());
+  await page.selectOption("#venRepetir", "d15");
+  await page.click("#venGuardarBtn");
+  await page.waitForFunction(() => /Limpieza de cámaras» guardado/.test(document.getElementById("venStatus").textContent));
+  assert.deepStrictEqual([posts[3].item.repetir, posts[3].item.repetir_dias], [0, 15]);
+  await page.selectOption("#venRepetir", "otro");
+  await page.fill(".cartel-admin input", "9");
+  await page.click(".cartel-admin .cartel-si");
+  assert.strictEqual(await page.inputValue("#venRepetir"), "9");
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });

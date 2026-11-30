@@ -2189,7 +2189,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
 
     <div id="panelVencimientos" class="hidden">
       <h1>Vencimientos</h1>
-      <p class="subtitle">Todo lo que vence, en un solo lugar: lo de los vehículos (VTV, seguro, service por fecha), las credenciales de los técnicos y lo de la oficina que cargues acá (matafuegos, seguros, habilitaciones, calibraciones, licencias...). Lo que entra en el plazo de aviso aparece en Inicio y, si tiene responsable, le llega un aviso al celular.</p>
+      <p class="subtitle">Todo lo que vence, en un solo lugar: lo de los vehículos (VTV, seguro, service por fecha), las credenciales de los técnicos y lo de la oficina que cargues acá (vencimientos de monitoreo de clientes, matafuegos, seguros, habilitaciones, calibraciones, licencias...). Lo que entra en el plazo de aviso aparece en Inicio y, si tiene responsable, le llega un aviso al celular.</p>
       <div class="card">
         <div class="sims-resumen" id="venResumen" style="margin:0 0 10px;"></div>
         <div class="field-row" style="flex-wrap:wrap;align-items:flex-end;">
@@ -2208,10 +2208,15 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
           <div style="flex:1 1 160px;"><label>Categoría</label><input type="text" class="field-input" id="venCat" list="venCategoriasLista" placeholder="Ej. Matafuegos"></div>
           <div style="flex:1 1 150px;"><label>Vence el</label><input type="date" class="field-input" id="venFecha"></div>
         </div>
-        <datalist id="venCategoriasLista"><option>Matafuegos</option><option>Seguros</option><option>Habilitaciones y permisos</option><option>Herramientas y calibración</option><option>Licencias y abonos</option><option>Impuestos y pagos</option><option>Contratos</option><option>Otro</option></datalist>
+        <div class="field-row" id="venMonitoreoRow" style="display:none;flex-wrap:wrap;background:#F4F5F0;border-radius:10px;padding:8px 10px;margin:4px 0 8px;">
+          <div style="flex:2 1 240px;"><label>Cliente</label><input type="text" class="field-input" id="venCliente" list="venClientesLista" placeholder="Escribí el N° o el nombre y elegilo" autocomplete="off"><small id="venClienteInfo" style="color:#55595F;"></small></div>
+          <div style="flex:1 1 160px;"><label>Abono</label><select id="venAbono"><option value="">Elegí…</option><option value="mensual">Mensual</option><option value="semestral">Semestral</option><option value="anual">Anual</option></select></div>
+        </div>
+        <datalist id="venClientesLista"></datalist>
+        <datalist id="venCategoriasLista"><option>Vencimiento de monitoreo</option><option>Matafuegos</option><option>Seguros</option><option>Habilitaciones y permisos</option><option>Herramientas y calibración</option><option>Licencias y abonos</option><option>Impuestos y pagos</option><option>Contratos</option><option>Otro</option></datalist>
         <div class="field-row" style="flex-wrap:wrap;">
-          <div><label>Avisar con</label><select id="venAviso"><option value="7">7 días de anticipación</option><option value="15">15 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></div>
-          <div><label>Se repite</label><select id="venRepetir"><option value="0">No se repite</option><option value="1">Cada mes</option><option value="3">Cada 3 meses</option><option value="6">Cada 6 meses</option><option value="12">Cada año</option><option value="24">Cada 2 años</option><option value="60">Cada 5 años</option></select></div>
+          <div><label>Avisar con</label><select id="venAviso"><option value="1">1 día de anticipación</option><option value="3">3 días</option><option value="5">5 días</option><option value="7">7 días</option><option value="10">10 días</option><option value="15">15 días</option><option value="30" selected>30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></div>
+          <div><label>Se repite</label><select id="venRepetir"><option value="0">No se repite</option><option value="d7">Cada semana</option><option value="d15">Cada 15 días</option><option value="1">Cada mes</option><option value="2">Cada 2 meses</option><option value="3">Cada 3 meses</option><option value="4">Cada 4 meses</option><option value="6">Cada 6 meses</option><option value="12">Cada año</option><option value="18">Cada 18 meses</option><option value="24">Cada 2 años</option><option value="36">Cada 3 años</option><option value="48">Cada 4 años</option><option value="60">Cada 5 años</option><option value="120">Cada 10 años</option><option value="otro">Otro: cada… meses</option></select></div>
           <div style="flex:1 1 180px;"><label>Responsable (le llega el aviso)</label><select id="venResponsable"><option value="">Nadie: solo en el panel</option></select></div>
         </div>
         <div><label>Nota</label><input type="text" class="field-input" id="venNota" placeholder="Ej. Lo hace Extinguidores Rosario, tel. ..."></div>
@@ -8364,7 +8369,7 @@ function venEstado(fecha, avisoDias, hoy = new Date()) {
 }
 function venArmarFilas({ propios, vehs, creds }, hoy = new Date()) {
   const filas = [];
-  (propios || []).forEach((v) => filas.push({ origen: "oficina", id: v.id, nombre: v.nombre, categoria: v.categoria || "Otro", fecha: v.fecha, aviso_dias: v.aviso_dias, repetir: v.repetir, responsable: v.responsable || "", nota: v.nota || "", historial: v.historial || [], ...venEstado(v.fecha, v.aviso_dias, hoy) }));
+  (propios || []).forEach((v) => filas.push({ origen: "oficina", id: v.id, nombre: v.nombre, categoria: v.categoria || "Otro", fecha: v.fecha, aviso_dias: v.aviso_dias, repetir: v.repetir, repetir_dias: v.repetir_dias || 0, cliente: v.cliente || null, abono: v.abono || "", responsable: v.responsable || "", nota: v.nota || "", historial: v.historial || [], ...venEstado(v.fecha, v.aviso_dias, hoy) }));
   (vehs || []).forEach((veh) => (veh.umbrales || []).forEach((u) => {
     if (!u || !u.nombre || !u.valor) return;
     if (u.tipo === "fecha") filas.push({ origen: "vehiculo", nombre: `${u.nombre} — ${veh.nombre}`, categoria: "Vehículos", fecha: u.valor, aviso_dias: u.aviso_antes, responsable: "", nota: "", ...venEstado(u.valor, u.aviso_antes, hoy) });
@@ -8378,6 +8383,77 @@ function venArmarFilas({ propios, vehs, creds }, hoy = new Date()) {
   const orden = { vencido: 0, pronto: 1, ok: 2, sin: 3 };
   return filas.sort((a, b) => orden[a.nivel] - orden[b.nivel] || (a.dias == null ? 1e9 : a.dias) - (b.dias == null ? 1e9 : b.dias) || (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km) || a.nombre.localeCompare(b.nombre, "es"));
 }
+// «Se repite»: cada tantos meses (repetir) o cada tantos días (repetir_dias).
+function venRepiteTxt(f) {
+  if (f.repetir_dias) return f.repetir_dias === 7 ? "cada semana" : `cada ${f.repetir_dias} días`;
+  const m = Number(f.repetir) || 0;
+  if (!m) return "";
+  if (m === 1) return "cada mes";
+  if (m % 12 === 0) return m === 12 ? "cada año" : `cada ${m / 12} años`;
+  return `cada ${m} meses`;
+}
+const VEN_MONITOREO = "Vencimiento de monitoreo";
+const VEN_ABONO = { mensual: { meses: 1, aviso: 5, txt: "Abono mensual" }, semestral: { meses: 6, aviso: 15, txt: "Abono semestral" }, anual: { meses: 12, aviso: 30, txt: "Abono anual" } };
+const venEsMonitoreo = (cat) => String(cat || "").trim().toLowerCase() === VEN_MONITOREO.toLowerCase();
+let venClienteElegido = null;
+function venValorRepetir(f) { return f.repetir_dias ? "d" + f.repetir_dias : String(f.repetir || 0); }
+function venPonerRepetir(valor) {
+  const sel = document.getElementById("venRepetir");
+  if (![...sel.options].some((o) => o.value === valor)) {
+    const txt = venRepiteTxt(valor.startsWith("d") ? { repetir_dias: Number(valor.slice(1)) } : { repetir: Number(valor) });
+    sel.querySelector('option[value="otro"]').insertAdjacentHTML("beforebegin", `<option value="${escapeHtmlAdmin(valor)}">${escapeHtmlAdmin(txt.charAt(0).toUpperCase() + txt.slice(1))}</option>`);
+  }
+  sel.value = valor;
+}
+function venPonerAviso(dias) {
+  const aviso = document.getElementById("venAviso");
+  if (![...aviso.options].some((o) => o.value === String(dias))) aviso.insertAdjacentHTML("beforeend", `<option value="${Number(dias) || 0}">${Number(dias) || 0} días</option>`);
+  aviso.value = String(dias);
+}
+// Vencimiento de monitoreo: se elige un cliente y su abono (y se arma solo el «qué vence»).
+function venActualizarMonitoreo() {
+  const es = venEsMonitoreo(document.getElementById("venCat").value);
+  document.getElementById("venMonitoreoRow").style.display = es ? "flex" : "none";
+  const sel = document.getElementById("venRepetir");
+  sel.disabled = es && !!document.getElementById("venAbono").value;
+  if (es) venCargarClientesLista();
+}
+async function venCargarClientesLista() {
+  const dl = document.getElementById("venClientesLista");
+  if (dl.dataset.listo) return;
+  dl.dataset.listo = "1";
+  if (!clientesCacheAdmin.length) {
+    try {
+      const r = await fetch("/api/datos?coleccion=clientes", { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+      const d = await r.json();
+      if (r.ok && Array.isArray(d)) clientesCacheAdmin = d;
+    } catch (e) { dl.dataset.listo = ""; return; }
+  }
+  dl.innerHTML = clientesCacheAdmin.map((c) => `<option value="${escapeHtmlAdmin(`${c.numero_cliente || ""} — ${c.nombre || ""}`)}"></option>`).join("");
+}
+function venElegirCliente() {
+  const v = document.getElementById("venCliente").value.trim();
+  const info = document.getElementById("venClienteInfo");
+  const m = v.match(/^(\S+)\s+—\s+(.*)$/);
+  const c = m ? clientesCacheAdmin.find((x) => String(x.numero_cliente) === m[1]) : null;
+  venClienteElegido = c ? { numero: String(c.numero_cliente || ""), nombre: String(c.nombre || "") } : v ? { numero: "", nombre: v } : null;
+  info.textContent = c ? `${[c.direccion, c.localidad].filter(Boolean).join(", ")}` : v ? "No está en el listado de clientes: se guarda con ese nombre." : "";
+  const nom = document.getElementById("venNombre");
+  if (venClienteElegido && (!nom.value.trim() || /^Monitoreo — /.test(nom.value))) nom.value = `Monitoreo — ${venClienteElegido.nombre}${venClienteElegido.numero ? ` (N° ${venClienteElegido.numero})` : ""}`;
+}
+document.getElementById("venCat").addEventListener("input", venActualizarMonitoreo);
+document.getElementById("venCliente").addEventListener("change", venElegirCliente);
+document.getElementById("venAbono").addEventListener("change", () => {
+  const a = VEN_ABONO[document.getElementById("venAbono").value];
+  if (a) { venPonerRepetir(String(a.meses)); venPonerAviso(a.aviso); }
+  venActualizarMonitoreo();
+});
+document.getElementById("venRepetir").addEventListener("change", async (e) => {
+  if (e.target.value !== "otro") return;
+  const t = await pedirTextoAdmin("¿Cada cuántos meses se repite? (de 1 a 120)", "");
+  const n = Math.round(Number(String(t || "").replace(",", ".")));
+  venPonerRepetir(t !== null && n >= 1 && n <= 120 ? String(n) : "0");
+});
 function venCuando(f) {
   if (f.km != null) return f.km <= 0 ? `se pasó por ${Math.abs(f.km).toLocaleString("es-AR")} km` : `faltan ${f.km.toLocaleString("es-AR")} km`;
   if (f.dias == null) return "sin fecha";
@@ -8415,7 +8491,7 @@ function venRender() {
   const cont = document.getElementById("venLista");
   cont.innerHTML = !filas.length ? `<p class="status ok">${soloAtencion ? "No hay nada vencido ni por vencer." : "No hay vencimientos cargados."}</p>`
     : `<div class="sims-tabla-wrap"><table class="sims-tabla ven-tabla"><tbody>${filas.map((f, i) => `<tr>
-      <td style="white-space:normal;"><span class="ven-estado ${f.nivel}">${etiqueta[f.nivel]}</span> <b>${escapeHtmlAdmin(f.nombre)}</b><br><small>${escapeHtmlAdmin(venCuando(f))} · ${escapeHtmlAdmin(f.categoria)}${f.repetir ? ` · se repite cada ${f.repetir === 12 ? "año" : f.repetir + " meses"}` : ""}${f.responsable ? " · avisa a " + escapeHtmlAdmin(f.responsable) : ""}</small>${f.nota ? `<br><small class="ven-origen">${escapeHtmlAdmin(f.nota)}</small>` : ""}${origen[f.origen] ? `<br><small class="ven-origen">Se edita ${origen[f.origen]}</small>` : ""}</td>
+      <td style="white-space:normal;"><span class="ven-estado ${f.nivel}">${etiqueta[f.nivel]}</span> <b>${escapeHtmlAdmin(f.nombre)}</b><br><small>${escapeHtmlAdmin(venCuando(f))} · ${escapeHtmlAdmin(f.categoria)}${f.abono && VEN_ABONO[f.abono] ? ` · ${VEN_ABONO[f.abono].txt}` : venRepiteTxt(f) ? ` · se repite ${venRepiteTxt(f)}` : ""}${f.responsable ? " · avisa a " + escapeHtmlAdmin(f.responsable) : ""}</small>${f.nota ? `<br><small class="ven-origen">${escapeHtmlAdmin(f.nota)}</small>` : ""}${origen[f.origen] ? `<br><small class="ven-origen">Se edita ${origen[f.origen]}</small>` : ""}</td>
       <td class="ven-btns">${f.origen === "oficina" ? `<button type="button" class="ven-renovar" data-i="${i}">✓ Renovado</button><button type="button" class="btn-secondary-admin ven-editar" data-i="${i}">Editar</button><button type="button" class="btn-secondary-admin ven-borrar" data-i="${i}" style="color:#B3261E;">Borrar</button>` : `<button type="button" class="btn-secondary-admin ven-ir" data-tab="${f.origen === "vehiculo" ? "tabVehiculosBtn" : "tabCredencialesBtn"}">Ir a ${f.origen === "vehiculo" ? "Vehículos" : "Credenciales"}</button>`}</td></tr>`).join("")}</tbody></table></div>`;
   cont.querySelectorAll(".ven-ir").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.tab).click()));
   cont.querySelectorAll(".ven-editar").forEach((b) => b.addEventListener("click", () => venEditar(filas[Number(b.dataset.i)])));
@@ -8427,8 +8503,8 @@ function venRender() {
   cont.querySelectorAll(".ven-renovar").forEach((b) => b.addEventListener("click", async () => {
     const f = filas[Number(b.dataset.i)];
     let fecha = "";
-    if (f.repetir) {
-      if (!await confirmarAdmin(`¿Se renovó «${f.nombre}»? El próximo vencimiento pasa a ser ${f.repetir === 12 ? "dentro de un año" : `dentro de ${f.repetir} meses`} (desde el ${f.fecha.split("-").reverse().join("/")}).`, { aceptar: "Sí, renovado" })) return;
+    if (f.repetir || f.repetir_dias) {
+      if (!await confirmarAdmin(`¿Se renovó «${f.nombre}»? El próximo vencimiento se corre ${venRepiteTxt(f).replace(/^cada /, "")} (desde el ${f.fecha.split("-").reverse().join("/")}).`, { aceptar: "Sí, renovado" })) return;
     } else {
       const t = await pedirTextoAdmin(`¿Hasta cuándo quedó renovado «${f.nombre}»? (dd/mm/aaaa)`, "");
       if (t === null) return;
@@ -8463,6 +8539,11 @@ function venLimpiarForm() {
   document.getElementById("venAviso").value = "30";
   document.getElementById("venRepetir").value = "0";
   document.getElementById("venResponsable").value = "";
+  document.getElementById("venCliente").value = "";
+  document.getElementById("venClienteInfo").textContent = "";
+  document.getElementById("venAbono").value = "";
+  venClienteElegido = null;
+  venActualizarMonitoreo();
   document.getElementById("venFormTitulo").textContent = "Agregar un vencimiento de la oficina";
   document.getElementById("venCancelarBtn").classList.add("hidden");
 }
@@ -8471,10 +8552,13 @@ function venEditar(f) {
   document.getElementById("venNombre").value = f.nombre;
   document.getElementById("venCat").value = f.categoria;
   document.getElementById("venFecha").value = f.fecha;
-  const aviso = document.getElementById("venAviso");
-  if (![...aviso.options].some((o) => o.value === String(f.aviso_dias))) aviso.insertAdjacentHTML("beforeend", `<option value="${Number(f.aviso_dias) || 0}">${Number(f.aviso_dias) || 0} días</option>`);
-  aviso.value = String(f.aviso_dias);
-  document.getElementById("venRepetir").value = String(f.repetir || 0);
+  venPonerAviso(Number(f.aviso_dias) || 0);
+  venPonerRepetir(venValorRepetir(f));
+  venClienteElegido = f.cliente || null;
+  document.getElementById("venCliente").value = f.cliente ? (f.cliente.numero ? `${f.cliente.numero} — ${f.cliente.nombre}` : f.cliente.nombre) : "";
+  document.getElementById("venClienteInfo").textContent = "";
+  document.getElementById("venAbono").value = f.abono || "";
+  venActualizarMonitoreo();
   document.getElementById("venResponsable").value = f.responsable || "";
   document.getElementById("venNota").value = f.nota || "";
   document.getElementById("venFormTitulo").textContent = `Editar «${f.nombre}»`;
@@ -8487,7 +8571,16 @@ document.getElementById("venCategoria").addEventListener("change", venRender);
 document.getElementById("venGuardarBtn").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   const st = document.getElementById("venFormStatus");
-  const item = { id: document.getElementById("venId").value || undefined, nombre: document.getElementById("venNombre").value.trim(), categoria: document.getElementById("venCat").value.trim() || "Otro", fecha: document.getElementById("venFecha").value, aviso_dias: Number(document.getElementById("venAviso").value), repetir: Number(document.getElementById("venRepetir").value), responsable: document.getElementById("venResponsable").value, nota: document.getElementById("venNota").value.trim() };
+  const item = { id: document.getElementById("venId").value || undefined, nombre: document.getElementById("venNombre").value.trim(), categoria: document.getElementById("venCat").value.trim() || "Otro", fecha: document.getElementById("venFecha").value, aviso_dias: Number(document.getElementById("venAviso").value), ...(() => { const r = document.getElementById("venRepetir").value; return r.startsWith("d") ? { repetir: 0, repetir_dias: Number(r.slice(1)) } : { repetir: Number(r) || 0 }; })(), responsable: document.getElementById("venResponsable").value, nota: document.getElementById("venNota").value.trim() };
+  if (venEsMonitoreo(item.categoria)) {
+    item.categoria = VEN_MONITOREO;
+    venElegirCliente();
+    item.cliente = venClienteElegido;
+    item.abono = document.getElementById("venAbono").value;
+    if (!item.cliente) { st.className = "status err"; st.textContent = "Elegí el cliente del monitoreo."; return; }
+    if (!item.abono) { st.className = "status err"; st.textContent = "Elegí si el abono es mensual, semestral o anual."; return; }
+    if (!item.nombre) item.nombre = `Monitoreo — ${item.cliente.nombre}`;
+  }
   if (!item.nombre) { st.className = "status err"; st.textContent = "Escribí qué vence."; return; }
   if (!item.fecha) { st.className = "status err"; st.textContent = "Poné la fecha de vencimiento."; return; }
   st.textContent = "";
@@ -8497,7 +8590,7 @@ document.getElementById("venGuardarBtn").addEventListener("click", async (e) => 
 document.getElementById("venExcelBtn").addEventListener("click", () => {
   if (!venDatos) return;
   const etiqueta = { vencido: "Vencido", pronto: "Por vencer", ok: "Al día", sin: "Sin fecha" };
-  const filas = venArmarFilas(venDatos).map((f) => ({ Estado: etiqueta[f.nivel], "Qué vence": f.nombre, Categoría: f.categoria, Vence: f.fecha ? f.fecha.split("-").reverse().join("/") : "", Cuándo: venCuando(f), "Avisar (días antes)": f.aviso_dias || "", "Se repite (meses)": f.repetir || "", Responsable: f.responsable, Nota: f.nota, Origen: f.origen === "oficina" ? "Oficina" : f.origen === "vehiculo" ? "Vehículos" : "Credenciales" }));
+  const filas = venArmarFilas(venDatos).map((f) => ({ Estado: etiqueta[f.nivel], "Qué vence": f.nombre, Categoría: f.categoria, Vence: f.fecha ? f.fecha.split("-").reverse().join("/") : "", Cuándo: venCuando(f), "Avisar (días antes)": f.aviso_dias || "", "Se repite": venRepiteTxt(f), Cliente: f.cliente ? `${f.cliente.numero ? f.cliente.numero + " — " : ""}${f.cliente.nombre}` : "", Abono: f.abono ? VEN_ABONO[f.abono].txt : "", Responsable: f.responsable, Nota: f.nota, Origen: f.origen === "oficina" ? "Oficina" : f.origen === "vehiculo" ? "Vehículos" : "Credenciales" }));
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filas.length ? filas : [{ "Qué vence": "(nada)" }]), "Vencimientos");
   XLSX.writeFile(libro, `vencimientos_${new Date().toISOString().slice(0, 10)}.xlsx`);
