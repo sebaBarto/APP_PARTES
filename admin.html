@@ -472,6 +472,32 @@
   #tsimFullBtn.on { background:#101820; color:#F5A623; border-color:#101820; }
   html[data-tema="noche"] #simsTablero.tsim-full { background:#151410; }
   body.tsim-full-abierto { overflow:hidden; }
+  /* Clientes en el tablero */
+  .tsim-sug { position:absolute; left:0; right:0; top:calc(100% + 4px); background:#fff; border:1px solid #DADDD5; border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.15); z-index:9250; padding:6px; display:none; max-height:60vh; overflow-y:auto; }
+  .tsim-sug.ver { display:block; }
+  .tsim-sug .tit { font-size:11px; font-weight:700; color:#6B7680; text-transform:uppercase; letter-spacing:.06em; padding:4px 8px; }
+  .tsim-sug button { display:flex; width:100%; gap:10px; align-items:center; text-align:left; border:0; background:none; color:#101820; font-size:14px; padding:8px; border-radius:8px; box-shadow:none; margin:0; font-weight:500; }
+  .tsim-sug button:hover, .tsim-sug button.activo { background:#F4F5F0; }
+  .tsim-sug small { color:#6B7680; display:block; font-size:12px; }
+  .tsim-col.cliente { flex-basis:265px; background:#EEF4FA; border-color:#BCD3EA; }
+  .tsim-col.cliente .tsim-ava { background:#3A5A78; color:#fff; }
+  .tsim-col.cliente .tsim-cab { background:#F5F9FD; }
+  .tsim-col.cliente.sobre { background:#E3F0FF; border-color:#3A7BD5; }
+  .tsim-col.cliente.sobre .tsim-cab { background:#3A7BD5; color:#fff; }
+  .tsim-cerrar-cli { width:auto; background:none; border:0; color:#6B7680; font-size:17px; padding:2px 6px; border-radius:6px; box-shadow:none; margin:0; }
+  .tsim-cerrar-cli:hover { background:#E3EAF2; color:#101820; }
+  .tsim-sim.inst { cursor:grab; }
+  .tsim-sim.inst.inactiva { opacity:.72; }
+  .tsim-tag.i { background:#3A5A78; color:#fff; }
+  .tsim-form { position:fixed; inset:0; background:rgba(16,24,32,.45); z-index:9300; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .tsim-form > div { background:#fff; color:#101820; border-radius:16px; padding:18px; width:400px; max-width:100%; box-shadow:0 20px 50px rgba(0,0,0,.3); }
+  .tsim-form h3 { margin:0 0 6px; font-size:17px; }
+  .tsim-form p { margin:0 0 10px; font-size:13.5px; color:#55595F; }
+  .tsim-form label { display:block; font-size:12.5px; font-weight:600; margin:8px 0 4px; }
+  .tsim-form input, .tsim-form select { width:100%; box-sizing:border-box; margin:0; }
+  .tsim-form .err { color:#B3261E; font-size:12.5px; min-height:16px; margin-top:6px; }
+  .tsim-form .bot { display:flex; gap:8px; justify-content:flex-end; margin-top:10px; }
+  .tsim-form .bot button { width:auto; margin:0; }
   /* SIM recién movida: flechita sobre el chip. */
   .tsim-movida { position:absolute; left:2px; top:-7px; width:20px; height:20px; border-radius:50%; background:#F5A623; color:#101820; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; box-shadow:0 0 0 2px #fff; }
   .tsim-sim.recien { border-color:#F5A623; }
@@ -1659,7 +1685,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
 
       <div id="simsTablero" class="tsim">
         <div class="tsim-barra">
-          <label class="tsim-buscar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="tsimBuscar" type="search" placeholder="Buscar número (alcanzan los últimos dígitos) o cliente…" autocomplete="off"></label>
+          <label class="tsim-buscar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="tsimBuscar" type="search" placeholder="Buscar número o cliente (abre la columna del cliente)…" autocomplete="off"><div class="tsim-sug" id="tsimSug"></div></label>
           <div class="tsim-chips" id="tsimEmpresas"></div>
           <select id="tsimOrden" title="Orden de cada columna"><option value="numero">Orden: número</option><option value="empresa">Orden: empresa</option><option value="vieja">Orden: la más vieja primero</option><option value="recientes">Orden: último movimiento primero</option></select>
           <label class="tsim-check"><input type="checkbox" id="tsimCompacta"> Compacta</label>
@@ -5843,7 +5869,12 @@ const tsim = {
   elegidas: new Set(), busqueda: "", empresa: "", orden: "numero", compacta: false, instaladas: false,
   ultimaClick: null, propuesta: null, timerDeshacer: null,
   movidas: new Map(), // número -> { de, a, fecha, por } de lo que se movió en esta sesión
+  clientes: [], // columnas de clientes abiertas: { key, numero, nombre, direccion }
+  instalarPendiente: null, // SIMs a instalar en el próximo cliente que se elija
+  instArrastrada: null,
 };
+try { const c = JSON.parse(localStorage.getItem("tsimClientes") || "[]"); if (Array.isArray(c)) tsim.clientes = c.filter((x) => x && x.key).slice(0, 12); } catch (e) { /* nada */ }
+function tsimGuardarClientes() { try { localStorage.setItem("tsimClientes", JSON.stringify(tsim.clientes)); } catch (e) { /* nada */ } }
 // SIMs movidas en las últimas 24 h (desde el tablero, en esta compu o en otra): llevan la flechita.
 const TSIM_HORAS_MARCA = 24;
 function tsimMovida(num) {
@@ -5894,10 +5925,10 @@ function tsimAplicarFiltroCol(q, lista) {
 }
 function tsimGuardarCols() { try { localStorage.setItem("tsimCols", JSON.stringify(tsimCols)); } catch (e) { /* nada */ } }
 const TSIM_NOMBRE_COL = { __problema: "Con problema", __instaladas: "Instaladas en clientes" };
-const tsimNombreCol = (id) => TSIM_NOMBRE_COL[id] || id;
+const tsimNombreCol = (id) => TSIM_NOMBRE_COL[id] || (String(id).startsWith("cli:") ? ((tsim.clientes.find((c) => "cli:" + c.key === id) || {}).nombre || "Cliente") : id);
 // Todas las columnas posibles, en el orden elegido (las nuevas van al final).
 function tsimColumnasOrdenadas() {
-  const base = [...tsimLugares(), "__problema", ...(tsim.instaladas ? ["__instaladas"] : [])];
+  const base = [...tsim.clientes.map((c) => "cli:" + c.key), ...tsimLugares(), "__problema", ...(tsim.instaladas ? ["__instaladas"] : [])];
   const pos = (id) => { const i = tsimCols.orden.indexOf(id); return i < 0 ? 1e6 + base.indexOf(id) : i; };
   return base.slice().sort((a, b) => pos(a) - pos(b));
 }
@@ -6011,6 +6042,7 @@ function tsimRender() {
     const conBusqueda = tsim.busqueda.trim() ? inst.filter(tsimCoincide) : inst.slice().sort((a, b) => String(b.fecha_activacion || "").localeCompare(String(a.fecha_activacion || ""))).slice(0, 30);
     html.__instaladas = `<section class="tsim-col instaladas" data-q="__instaladas"><div class="tsim-cab" data-q="__instaladas" draggable="true" title="Arrastrá el título para cambiar el orden"><div class="tsim-ava">🏠</div><div class="tsim-cab-txt"><b>Instaladas en clientes</b><small>${tsim.busqueda.trim() ? `${conBusqueda.length} coinciden` : `Las 30 más nuevas de ${inst.length} · buscá para ver otras`}</small></div><div class="tsim-cuenta">${inst.length}</div><button type="button" class="tsim-colmenu" data-q="__instaladas" title="Opciones de la columna">⋯</button></div><div class="tsim-lista">${conBusqueda.length ? conBusqueda.slice(0, 200).map((s) => tsimTarjeta(s, "__instaladas")).join("") : '<div class="tsim-vacia">Ninguna coincide</div>'}</div></section>`;
   }
+  tsim.clientes.forEach((c) => { html["cli:" + c.key] = tsimHtmlCliente(c); });
   const visibles = tsimColumnasOrdenadas().filter((id) => !tsimCols.ocultas.includes(id) && html[id]);
   const escondidas = tsimColumnasOrdenadas().filter((id) => tsimCols.ocultas.includes(id) && html[id]);
   tsimEl("tsimColsBtn").innerHTML = `▥ Columnas${escondidas.length ? ` <b>${escondidas.length} escondida${escondidas.length === 1 ? "" : "s"}</b>` : ""}`;
@@ -6019,6 +6051,153 @@ function tsimRender() {
   const n = tsim.elegidas.size;
   tsimEl("tsimAyuda").innerHTML = n ? `<b>${n}</b> elegida${n > 1 ? "s" : ""} · arrastrá cualquiera para moverlas juntas, o clic derecho · <a href="#" id="tsimSoltar">soltar</a>` : `Arrastrá una SIM a otra columna para transferirla · <b>Ctrl</b>/<b>Shift</b> para elegir varias · <b>clic derecho</b> (o ⋯) para más opciones · doble clic: historial · arrastrá el <b>título</b> de una columna para cambiarla de lugar`;
   const sol = tsimEl("tsimSoltar"); if (sol) sol.addEventListener("click", (e) => { e.preventDefault(); tsim.elegidas.clear(); tsimRender(); });
+}
+// ---------- Clientes: buscar, abrir su columna, instalar y retirar ----------
+const tsimClaveCli = (numero, nombre) => numero ? "n" + String(numero).trim() : "t" + tsimNormTxt(nombre).replace(/\s+/g, " ").trim();
+function tsimInstaladasDe(c) {
+  const nom = tsimNormTxt(c.nombre).trim();
+  return (controlSims.instaladas || []).filter((i) => (c.numero && String(i.numero_cliente || "").trim() === c.numero) || ((!c.numero || !i.numero_cliente) && nom && tsimNormTxt(i.cliente).trim() === nom));
+}
+function tsimBuscarClientes(texto) {
+  const t = tsimNormTxt(texto).trim(), dig = texto.replace(/\D/g, "");
+  if (t.length < 2) return [];
+  const res = new Map();
+  const sumar = (numero, nombre, direccion) => { const key = tsimClaveCli(numero, nombre); if (!res.has(key) && nombre) res.set(key, { key, numero: numero ? String(numero).trim() : "", nombre: String(nombre), direccion: direccion || "" }); };
+  (clientesGeneralParaSims || []).forEach((c) => { if (tsimNormTxt(c.nombre).includes(t) || (dig && String(c.numero_cliente || "") === dig)) sumar(c.numero_cliente, c.nombre, [c.direccion, c.localidad].filter(Boolean).join(", ")); });
+  (controlSims.instaladas || []).forEach((i) => {
+    if (tsimNormTxt(i.cliente).includes(t) || (dig.length >= 4 && digitosLineaAR(i.numero).includes(dig)) || (dig && String(i.numero_cliente || "") === dig)) {
+      const base = i.numero_cliente && (clientesGeneralParaSims || []).find((c) => String(c.numero_cliente) === String(i.numero_cliente));
+      sumar(i.numero_cliente, base ? base.nombre : i.cliente, base ? [base.direccion, base.localidad].filter(Boolean).join(", ") : i.direccion);
+    }
+  });
+  return [...res.values()].slice(0, 8);
+}
+function tsimSugerir() {
+  const box = tsimEl("tsimSug");
+  const lista = tsimBuscarClientes(tsimEl("tsimBuscar").value);
+  if (!lista.length) { box.classList.remove("ver"); box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="tit">${tsim.instalarPendiente ? "¿En qué cliente la instalás?" : "Clientes"}</div>` + lista.map((c, i) => {
+    const n = tsimInstaladasDe(c).length;
+    return `<button type="button" data-i="${i}"><span style="font-size:20px;">🏠</span><span><b>${escapeHtmlAdmin(c.nombre)}</b><small>${c.numero ? "N° " + escapeHtmlAdmin(c.numero) + " · " : ""}${escapeHtmlAdmin(c.direccion || "")}${c.direccion ? " · " : ""}${n ? `${n} SIM${n > 1 ? "s" : ""} instalada${n > 1 ? "s" : ""}` : "sin SIMs"}</small></span></button>`;
+  }).join("");
+  box.classList.add("ver");
+  box.querySelectorAll("button").forEach((b) => b.addEventListener("mousedown", (e) => { e.preventDefault(); tsimAbrirCliente(lista[Number(b.dataset.i)]); }));
+}
+function tsimAbrirCliente(c) {
+  if (!tsim.clientes.some((x) => x.key === c.key)) tsim.clientes.unshift(c);
+  tsimGuardarClientes();
+  tsimEl("tsimSug").classList.remove("ver");
+  tsimEl("tsimBuscar").value = ""; tsim.busqueda = "";
+  tsimEl("tsimBuscar").placeholder = "Buscar número o cliente (abre la columna del cliente)…";
+  tsimRender();
+  const col = [...document.querySelectorAll("#tsimTablero .tsim-col")].find((x) => x.dataset.q === "cli:" + c.key);
+  if (col) { col.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); col.classList.add("sobre"); setTimeout(() => col.classList.remove("sobre"), 900); }
+  if (tsim.instalarPendiente) { const nums = tsim.instalarPendiente; tsim.instalarPendiente = null; tsimInstalarEn(nums, c); }
+}
+function tsimCerrarCliente(key) { tsim.clientes = tsim.clientes.filter((x) => x.key !== key); tsimGuardarClientes(); tsimRender(); }
+function tsimHtmlCliente(c) {
+  const todas = tsimInstaladasDe(c).map((i) => ({ ...i, __instalada: true }));
+  const q = "cli:" + c.key;
+  const lista = tsimAplicarFiltroCol(q, tsimOrdenar(todas.filter(tsimDeEmpresa)));
+  return `<section class="tsim-col cliente" data-q="${escapeHtmlAdmin(q)}"><div class="tsim-cab" data-q="${escapeHtmlAdmin(q)}" draggable="true" title="Arrastrá el título para cambiar el orden"><div class="tsim-ava">🏠</div><div class="tsim-cab-txt"><b title="${escapeHtmlAdmin(c.nombre)}">${escapeHtmlAdmin(c.nombre)}</b><small>${c.numero ? "N° " + escapeHtmlAdmin(c.numero) : "sin N° de cliente"}${c.direccion ? " · " + escapeHtmlAdmin(c.direccion) : ""}</small></div><div class="tsim-cuenta">${todas.length}</div>${tsimBotonFiltro(q)}<button type="button" class="tsim-cerrar-cli" data-key="${escapeHtmlAdmin(c.key)}" title="Cerrar la columna del cliente (no cambia nada)">✕</button></div>
+    ${tsimFranjaFiltro(q, lista.length, todas.length)}
+    <div class="tsim-lista">${lista.length ? lista.map((s) => tsimTarjeta(s, q)).join("") : todas.length ? '<div class="tsim-vacia">Ninguna con este filtro</div>' : '<div class="tsim-vacia">No tiene SIMs instaladas<br>Soltá acá una SIM para instalarla</div>'}</div></section>`;
+}
+// Cuadrito con campos (instalar / retirar / corregir). Devuelve el formulario o null si se canceló.
+function tsimFormulario(titulo, texto, campos, aceptar, validar) {
+  return new Promise((resolver) => {
+    const f = document.createElement("div"); f.className = "tsim-form";
+    f.innerHTML = `<div role="dialog" aria-modal="true"><h3></h3><p></p>${campos}<div class="err"></div><div class="bot"><button type="button" class="btn-secondary-admin no">Cancelar</button><button type="button" class="si">${escapeHtmlAdmin(aceptar)}</button></div></div>`;
+    f.querySelector("h3").textContent = titulo; f.querySelector("p").textContent = texto;
+    document.body.appendChild(f);
+    const cerrar = (v) => { f.remove(); resolver(v); };
+    f.querySelector(".no").addEventListener("click", () => cerrar(null));
+    f.addEventListener("click", (e) => { if (e.target === f) cerrar(null); });
+    f.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); cerrar(null); } });
+    f.querySelector(".si").addEventListener("click", () => { const err = validar ? validar(f) : ""; if (err) { f.querySelector(".err").textContent = err; return; } const datos = {}; f.querySelectorAll("[data-campo]").forEach((x) => { datos[x.dataset.campo] = x.value.trim(); }); cerrar(datos); });
+    const primero = f.querySelector("input, select"); if (primero) setTimeout(() => primero.focus(), 30);
+  });
+}
+async function tsimRefrescarInstaladas() { try { await asegurarDatosControlSims(); tsim.ultMov = ultimoMovimientoPorNumero(controlSims.historial || []); } catch (e) { /* nada */ } await cargarSimsAdmin(true); }
+function tsimDatosCliente(i) { return { cliente: i.cliente || "", direccion: i.direccion || "", numero_abonado: i.numero_abonado || "", numero_cliente: i.numero_cliente || "" }; }
+async function tsimInstalarEn(nums, c) {
+  const lista = nums.map((n) => simsStock.find((s) => s.numero === n)).filter((s) => s && !pendienteDe(s.numero) && (s.estado_fisico || "Disponible") === "Disponible");
+  if (!lista.length) return avisoAdmin("Esas SIMs no se pueden instalar (están en camino o con problema).", "err");
+  const de = [...new Set(lista.map(quienTiene))].join(", ");
+  const datos = await tsimFormulario(`Instalar en ${c.nombre}`, `${lista.length === 1 ? tsimFmt(lista[0].numero) : lista.length + " SIMs"}${c.numero ? " · N° " + c.numero : ""}${c.direccion ? " · " + c.direccion : ""}. Sale del stock de ${de} y queda en «SIMs instaladas» (instalada por ${de}).`,
+    `<label>N° de abonado (opcional)</label><input type="text" class="field-input" data-campo="abonado" placeholder="Ej.: 4410">`, "Instalar");
+  if (!datos) return;
+  const hechos = [], errores = [];
+  for (const s of lista) {
+    try {
+      await enviarAccionSimConRespaldo({ recurso: "sim", accion: "usar", numero: s.numero, tecnico: quienTiene(s), cliente: c.nombre, direccion: c.direccion || "", numero_abonado: datos.abonado || "", numero_cliente: c.numero || "" }, SERVICIOS_API_TOKEN);
+      hechos.push({ numero: s.numero, quien: quienTiene(s) });
+    } catch (err) { errores.push(`${tsimFmt(s.numero)}: ${err.message}`); }
+  }
+  tsim.elegidas.clear();
+  if (hechos.length) tsimRegistrar("instalar", hechos.map((h) => h.numero), c.nombre, c.numero ? "N° " + c.numero : "");
+  await tsimRefrescarInstaladas();
+  if (errores.length) avisoAdmin("No se pudieron instalar: " + errores.join(" · "), "err");
+  if (hechos.length) tsimOfrecerDeshacer(`${hechos.length === 1 ? "SIM instalada" : hechos.length + " SIMs instaladas"} en ${c.nombre}.`, async () => {
+    for (const h of hechos) await accionSimAdmin({ accion: "retirar_de_registro", numero: h.numero, tecnico: h.quien }).catch(() => {});
+    tsimRegistrar("deshacer_instalar", hechos.map((h) => h.numero), c.nombre, "");
+    await tsimRefrescarInstaladas();
+  });
+}
+async function tsimRetirar(i, destino) {
+  const opciones = tsimLugares().map((q) => `<option ${q === destino ? "selected" : ""}>${escapeHtmlAdmin(q)}</option>`).join("");
+  const datos = await tsimFormulario(`Retirar ${tsimFmt(i.numero)} de ${i.cliente || "el cliente"}`, "Sale de «SIMs instaladas» y vuelve al stock. Queda en el historial de la línea, con el motivo.",
+    `<label>Pasa a</label><select data-campo="destino">${opciones}</select><label>Motivo</label><input type="text" class="field-input" data-campo="motivo" placeholder="Ej.: se cambió de empresa / el cliente se dio de baja">`, "Retirar",
+    (f) => (f.querySelector('[data-campo="motivo"]').value.trim() ? "" : "Escribí el motivo del retiro."));
+  if (!datos) return;
+  const antes = tsimDatosCliente(i);
+  try {
+    await accionSimAdmin({ accion: "retirar_de_registro", numero: i.numero, tecnico: datos.destino });
+  } catch (err) { return avisoAdmin("No se pudo retirar: " + err.message, "err"); }
+  tsim.movidas.set(digitosLineaAR(i.numero), { de: antes.cliente, a: datos.destino, fecha: new Date().toISOString(), por: "" });
+  tsimRegistrar("retirar", [i.numero], datos.destino, `de ${antes.cliente}: ${datos.motivo}`);
+  await tsimRefrescarInstaladas();
+  tsimOfrecerDeshacer(`${tsimFmt(i.numero)} retirada de ${antes.cliente} → ${datos.destino}.`, async () => {
+    tsim.movidas.delete(digitosLineaAR(i.numero));
+    await enviarAccionSimConRespaldo({ recurso: "sim", accion: "usar", numero: i.numero, tecnico: datos.destino, ...antes }, SERVICIOS_API_TOKEN).catch((err) => avisoAdmin("No se pudo deshacer: " + err.message, "err"));
+    tsimRegistrar("deshacer_retirar", [i.numero], antes.cliente, "");
+    await tsimRefrescarInstaladas();
+  });
+}
+function tsimMenuInstalada(x, y, i) {
+  tsimCerrarMenus();
+  const activa = (i.estado_linea || "Activo") !== "Inactivo";
+  const m = document.createElement("div"); m.className = "tsim-ctx";
+  m.innerHTML = `<div class="cab"><b>${escapeHtmlAdmin(tsimFmt(i.numero))}</b><small>Instalada en ${escapeHtmlAdmin(i.cliente || "?")} · ${activa ? "Activa" : "Inactiva"}</small></div>
+    ${tsimItem("🕘", "Ver historial de la SIM", "historial", "", "doble clic")}${tsimItem("📋", "Copiar número", "copiar")}
+    ${tsimItem("↩️", "Retirar y pasar a…", "retirar")}
+    <hr>${tsimItem(activa ? "⏸" : "▶️", activa ? "Marcar inactiva" : "Marcar activa", "estado")}${tsimItem("✏️", "Corregir N° de abonado / dirección", "corregir")}`;
+  tsimPosicionar(m, x, y);
+  m.querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
+    tsimCerrarMenus();
+    const a = b.dataset.a;
+    try {
+      if (a === "historial") return tsimHistorial({ ...i, __instalada: true });
+      if (a === "copiar") return tsimCopiar([i.numero]);
+      if (a === "retirar") return tsimRetirar(i, "Oficina");
+      if (a === "estado") {
+        const nuevo = activa ? "Inactivo" : "Activo";
+        await accionSimAdmin({ accion: "editar_instalada", numero: i.numero, tecnico: "Oficina", campos: { estado_linea: nuevo } });
+        await tsimRefrescarInstaladas();
+        return tsimOfrecerDeshacer(`${tsimFmt(i.numero)}: ${nuevo === "Activo" ? "activa" : "inactiva"}.`, async () => { await accionSimAdmin({ accion: "editar_instalada", numero: i.numero, tecnico: "Oficina", campos: { estado_linea: activa ? "Activo" : "Inactivo" } }).catch(() => {}); await tsimRefrescarInstaladas(); });
+      }
+      if (a === "corregir") {
+        const d = await tsimFormulario(`Corregir ${tsimFmt(i.numero)}`, `Instalada en ${i.cliente || "?"}.`, `<label>N° de abonado</label><input type="text" class="field-input" data-campo="numero_abonado" value="${escapeHtmlAdmin(i.numero_abonado || "")}"><label>Dirección</label><input type="text" class="field-input" data-campo="direccion" value="${escapeHtmlAdmin(i.direccion || "")}">`, "Guardar");
+        if (!d) return;
+        const campos = {};
+        ["numero_abonado", "direccion"].forEach((k) => { if (d[k] !== String(i[k] || "")) campos[k] = d[k]; });
+        if (!Object.keys(campos).length) return;
+        await accionSimAdmin({ accion: "editar_instalada", numero: i.numero, tecnico: "Oficina", campos });
+        await tsimRefrescarInstaladas();
+        return avisoAdmin(`${tsimFmt(i.numero)} corregida.`, "ok");
+      }
+    } catch (err) { avisoAdmin("No se pudo: " + err.message, "err"); }
+  }));
 }
 function tsimBotonFiltro(q) {
   return `<button type="button" class="tsim-filtro-btn ${tsimFiltroActivo(q) ? "on" : ""}" data-q="${escapeHtmlAdmin(q)}" title="Filtrar esta columna"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>`;
@@ -6068,7 +6247,7 @@ function tsimHtmlLugar(q, minimo) {
   }
 }
 function tsimTarjeta(s, col) {
-  const instalada = col === "__instaladas";
+  const instalada = col === "__instaladas" || String(col).startsWith("cli:");
   const p = instalada ? null : (s.__llega || pendienteDe(s.numero));
   const llega = !!s.__llega, sale = !!p && !llega;
   const mala = !instalada && (s.estado_fisico || "Disponible") !== "Disponible";
@@ -6077,27 +6256,37 @@ function tsimTarjeta(s, col) {
   const dias = instalada ? null : tsimDias(s);
   const vieja = !instalada && !p && !mala && col !== "Oficina" && dias != null && dias > 120;
   const atrasada = p && tsimPendAtrasada(p);
-  const fija = instalada || llega;
-  const mov = instalada ? null : tsimMovida(s.numero);
+  const fija = llega;
+  const mov = col === "__instaladas" ? null : tsimMovida(s.numero);
   let meta = escapeHtmlAdmin(s.empresa || "");
-  if (instalada) meta += ` · ${escapeHtmlAdmin(s.cliente || "?")}`;
+  if (instalada) meta += col === "__instaladas" ? ` · ${escapeHtmlAdmin(s.cliente || "?")}` : `${s.fecha_activacion ? " · desde " + escapeHtmlAdmin(fechaAR(s.fecha_activacion)) : ""}${s.tecnico_instalador ? " · " + escapeHtmlAdmin(s.tecnico_instalador) : ""}${s.numero_abonado ? " · abonado " + escapeHtmlAdmin(s.numero_abonado) : ""}`;
   else if (llega) meta += ` · viene de ${escapeHtmlAdmin(p.tecnico_origen)}, falta que la acepte`;
   else if (sale) meta += ` · en camino a ${escapeHtmlAdmin(p.tecnico_destino)}`;
   else if (mala) meta += ` · la tenía ${escapeHtmlAdmin(quienTiene(s))}`;
   if (atrasada) meta += ` · <span class="tsim-alerta">hace ${tsimDiasDesde(p.fecha)} día${tsimDiasDesde(p.fecha) === 1 ? "" : "s"}</span>`;
   if (vieja) meta += ` · <span class="tsim-vieja">la tiene hace ${dias} días</span>`;
   if (mov && !llega && !sale) meta += ` · <span class="tsim-recien-txt">↪ ${mov.de ? "de " + escapeHtmlAdmin(mov.de) + ", " : ""}${escapeHtmlAdmin(tsimCuandoCorto(mov.fecha))}</span>`;
-  const cls = ["tsim-sim", mov ? "recien" : "", tsim.elegidas.has(s.numero) && !fija ? "elegida" : "", p ? "pend" : "", atrasada ? "atrasada" : "", mala ? "mala" : "", fija ? "fija" : "", tsim.busqueda.trim() ? (coincide ? "coincide" : "atenuada") : ""].filter(Boolean).join(" ");
-  const tag = llega ? `<span class="tsim-tag ${atrasada ? "r" : ""}">Por aceptar</span>` : sale ? `<span class="tsim-tag">Enviada</span>` : mala ? `<span class="tsim-tag m">${escapeHtmlAdmin(s.estado_fisico)}</span>` : "";
+  const cls = ["tsim-sim", instalada ? "inst" : "", instalada && (s.estado_linea || "Activo") === "Inactivo" ? "inactiva" : "", mov ? "recien" : "", tsim.elegidas.has(s.numero) && !fija ? "elegida" : "", p ? "pend" : "", atrasada ? "atrasada" : "", mala ? "mala" : "", fija ? "fija" : "", tsim.busqueda.trim() ? (coincide ? "coincide" : "atenuada") : ""].filter(Boolean).join(" ");
+  const tag = instalada ? `<span class="tsim-tag i">${(s.estado_linea || "Activo") === "Inactivo" ? "Inactiva" : "Instalada"}</span>` : llega ? `<span class="tsim-tag ${atrasada ? "r" : ""}">Por aceptar</span>` : sale ? `<span class="tsim-tag">Enviada</span>` : mala ? `<span class="tsim-tag m">${escapeHtmlAdmin(s.estado_fisico)}</span>` : "";
   return `<div class="${cls}" draggable="${!fija && !p}" data-n="${escapeHtmlAdmin(s.numero)}" data-col="${escapeHtmlAdmin(col)}" ${nota ? `title="Nota: ${escapeHtmlAdmin(nota.texto)}"` : ""}>${tsimChip(s.empresa)}${mov ? `<span class="tsim-movida" title="${escapeHtmlAdmin(`Movida ${tsimCuandoCorto(mov.fecha)}${mov.de ? " de " + mov.de : ""}${mov.a ? " a " + mov.a : ""}${mov.por ? " (" + mov.por + ")" : ""}`)}">➜</span>` : ""}<div style="min-width:0;"><div class="tsim-num">${tsimResaltar(s.numero)}</div><div class="tsim-meta">${meta}</div></div><button type="button" class="tsim-mas" title="Opciones" data-n="${escapeHtmlAdmin(s.numero)}">⋯</button>${tag}${nota ? '<span class="tsim-notita">📝 nota</span>' : ""}</div>`;
 }
 function tsimSimDe(num, col) {
-  if (col === "__instaladas") return (controlSims.instaladas || []).find((x) => x.numero === num) ? { ...(controlSims.instaladas || []).find((x) => x.numero === num), __instalada: true } : null;
+  if (col === "__instaladas" || String(col).startsWith("cli:")) return (controlSims.instaladas || []).find((x) => x.numero === num) ? { ...(controlSims.instaladas || []).find((x) => x.numero === num), __instalada: true } : null;
   return simsStock.find((x) => x.numero === num) || null;
 }
 function tsimEnganchar() {
   const cont = tsimEl("tsimTablero");
-  cont.querySelectorAll(".tsim-sim").forEach((el) => {
+  cont.querySelectorAll(".tsim-sim.inst").forEach((el) => {
+    const i = tsimSimDe(el.dataset.n, el.dataset.col);
+    if (!i) return;
+    el.addEventListener("dblclick", () => tsimHistorial(i));
+    el.addEventListener("contextmenu", (e) => { e.preventDefault(); tsimMenuInstalada(e.clientX, e.clientY, i); });
+    el.querySelector(".tsim-mas").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); tsimMenuInstalada(r.left, r.bottom + 4, i); });
+    el.addEventListener("dragstart", (e) => { tsim.instArrastrada = i; e.dataTransfer.setData("text/plain", "inst:" + i.numero); e.dataTransfer.effectAllowed = "move"; requestAnimationFrame(() => el.classList.add("arrastrando")); });
+    el.addEventListener("dragend", () => { tsim.instArrastrada = null; el.classList.remove("arrastrando"); });
+  });
+  cont.querySelectorAll(".tsim-cerrar-cli").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); tsimCerrarCliente(b.dataset.key); }));
+  cont.querySelectorAll(".tsim-sim:not(.inst)").forEach((el) => {
     const num = el.dataset.n, col = el.dataset.col;
     const s = tsimSimDe(num, col);
     if (!s) return;
@@ -6127,7 +6316,7 @@ function tsimEnganchar() {
     });
     el.addEventListener("dragend", () => cont.querySelectorAll(".arrastrando").forEach((x) => x.classList.remove("arrastrando")));
   });
-  cont.querySelectorAll(".tsim-mas").forEach((b) => b.addEventListener("click", (e) => {
+  cont.querySelectorAll(".tsim-sim:not(.inst) .tsim-mas").forEach((b) => b.addEventListener("click", (e) => {
     e.stopPropagation();
     const el = b.closest(".tsim-sim"), s = tsimSimDe(b.dataset.n, el.dataset.col);
     const r = b.getBoundingClientRect();
@@ -6136,7 +6325,7 @@ function tsimEnganchar() {
   // Columnas: se arrastran por el título para cambiarlas de lugar.
   cont.querySelectorAll('.tsim-cab[draggable="true"]').forEach((cab) => {
     cab.addEventListener("dragstart", (e) => {
-      if (e.target.closest(".tsim-colmenu, .tsim-filtro-btn")) { e.preventDefault(); return; }
+      if (e.target.closest(".tsim-colmenu, .tsim-filtro-btn, .tsim-cerrar-cli")) { e.preventDefault(); return; }
       tsim.colArrastrada = cab.dataset.q;
       e.dataTransfer.setData("application/x-tsim-col", cab.dataset.q);
       e.dataTransfer.effectAllowed = "move";
@@ -6155,7 +6344,7 @@ function tsimEnganchar() {
         col.classList.toggle("ins-despues", d); col.classList.toggle("ins-antes", !d);
         return;
       }
-      if (q === "__instaladas") return;
+      if (q === "__instaladas" || (tsim.instArrastrada && (q.startsWith("cli:") || q === "__problema"))) return;
       e.preventDefault(); col.classList.add("sobre");
     });
     col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("sobre", "ins-antes", "ins-despues"); });
@@ -6167,6 +6356,8 @@ function tsimEnganchar() {
         return;
       }
       if (q === "__instaladas") return;
+      if (tsim.instArrastrada) { const i = tsim.instArrastrada; tsim.instArrastrada = null; if (!q.startsWith("cli:") && q !== "__problema") tsimRetirar(i, q); return; }
+      if (q.startsWith("cli:")) { const c = tsim.clientes.find((x) => "cli:" + x.key === q); const nums = String(e.dataTransfer.getData("text/plain") || "").split(",").filter((x) => x && !x.startsWith("inst:")); if (c && nums.length) tsimInstalarEn(nums, c); return; }
       const nums = String(e.dataTransfer.getData("text/plain") || "").split(",").filter(Boolean);
       if (q === "__problema") { const s = simsStock.find((x) => x.numero === nums[0]); if (s) tsimMenu(e.clientX, e.clientY, s, "", "estado"); return; }
       tsimProponer(nums, q);
@@ -6393,12 +6584,15 @@ async function tsimBaja(grupo) {
   else tsimOfrecerDeshacer(`${grupo.length === 1 ? "SIM dada" : grupo.length + " SIMs dadas"} de baja (${motivo.trim()}).`, null);
 }
 // Instalar: el mismo panel de siempre, en la vista de tabla con esa línea.
+// Instalar desde el menú: se elige el cliente en el buscador (se abre su columna y se confirma).
 function tsimInstalar(s) {
-  tsimVista("tabla");
-  simsBuscarAdmin.value = s.numero;
-  dibujarTablaSims();
-  const fila = [...document.querySelectorAll("#simsTabla tbody tr.sim-fila-tabla")].find((f) => f.querySelector(".sim-num-link") && f.querySelector(".sim-num-link").textContent.includes(s.numero));
-  if (fila) { abrirPanelFilaSim(fila, s, "instalar"); fila.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  tsim.instalarPendiente = [s.numero];
+  const inp = tsimEl("tsimBuscar");
+  inp.value = ""; tsim.busqueda = "";
+  inp.placeholder = `¿En qué cliente instalás ${tsimFmt(s.numero)}? Escribí el nombre o el N°…`;
+  inp.scrollIntoView({ behavior: "smooth", block: "center" });
+  inp.focus();
+  avisoAdmin("Escribí el cliente arriba y elegilo de la lista.", "ok");
 }
 
 // ---------- Menú de la columna ----------
@@ -6474,7 +6668,7 @@ async function tsimHistorial(s) {
   const k = digitosLineaAR(s.numero), nota = tsim.extras.notas[k], dias = s.__instalada ? null : tsimDias(s);
   const clientes = tsimClientesDe(s.numero);
   const delTablero = (tsim.extras.log || []).filter((l) => (l.numeros || []).includes(k)).slice(0, 15);
-  const QUE = { transferir: "Pasada", deshacer_transferencia: "Deshizo el pase", cancelar_transferencia: "Canceló la transferencia", estado: "Cambió el estado", empresa: "Corrigió la empresa", baja: "Dio de baja", nota: "Nota", nota_borrada: "Borró la nota", aviso_transferidas: "Aviso al técnico", aviso_recordar: "Recordatorio al técnico", aviso_devolver: "Pidió que la devuelva" };
+  const QUE = { transferir: "Pasada", deshacer_transferencia: "Deshizo el pase", cancelar_transferencia: "Canceló la transferencia", estado: "Cambió el estado", empresa: "Corrigió la empresa", baja: "Dio de baja", nota: "Nota", nota_borrada: "Borró la nota", aviso_transferidas: "Aviso al técnico", aviso_recordar: "Recordatorio al técnico", aviso_devolver: "Pidió que la devuelva", instalar: "Instalada en", retirar: "Retirada del cliente y pasada", deshacer_instalar: "Deshizo la instalación en", deshacer_retirar: "Deshizo el retiro, volvió a" };
   cuerpo.innerHTML = `
     <div class="tsim-dato"><span>Dónde está</span><b>${s.__instalada ? "Instalada en " + escapeHtmlAdmin(s.cliente || "?") : escapeHtmlAdmin(quienTiene(s))}</b></div>
     ${s.__instalada ? "" : `<div class="tsim-dato"><span>Estado</span><b>${escapeHtmlAdmin(s.estado_fisico || "Disponible")}</b></div>`}
@@ -6492,7 +6686,7 @@ async function tsimHistorial(s) {
 tsimEl("tsimColsBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   tsimCerrarMenus();
-  const todas = tsimColumnasOrdenadas();
+  const todas = tsimColumnasOrdenadas().filter((id) => !id.startsWith("cli:"));
   const m = document.createElement("div"); m.className = "tsim-ctx";
   m.innerHTML = `<div class="cab"><b style="font-family:inherit;">Columnas del tablero</b><small>Tildá las que querés ver. Para cambiar el orden, arrastrá el título de la columna.</small></div>
     ${todas.map((id) => `<label style="display:flex;gap:10px;align-items:center;padding:6px 10px;margin:0;font-size:14px;cursor:pointer;"><input type="checkbox" data-id="${escapeHtmlAdmin(id)}" ${tsimCols.ocultas.includes(id) ? "" : "checked"} style="width:auto;margin:0;"> ${escapeHtmlAdmin(tsimNombreCol(id))}</label>`).join("")}
@@ -6509,6 +6703,17 @@ tsimEl("tsimColsBtn").addEventListener("click", (e) => {
     if (b.dataset.a === "todas") tsimCols.ocultas = []; else if (b.dataset.a === "filtros") tsimCols.filtros = {}; else tsimCols.orden = [];
     tsimGuardarCols(); tsimRender();
   }));
+});
+
+tsimEl("tsimBuscar").addEventListener("blur", () => setTimeout(() => tsimEl("tsimSug").classList.remove("ver"), 150));
+tsimEl("tsimBuscar").addEventListener("focus", tsimSugerir);
+tsimEl("tsimBuscar").addEventListener("keydown", (e) => {
+  const box = tsimEl("tsimSug"), bs = [...box.querySelectorAll("button")];
+  if (!box.classList.contains("ver") || !bs.length) { if (e.key === "Escape" && tsim.instalarPendiente) { tsim.instalarPendiente = null; e.target.placeholder = "Buscar número o cliente (abre la columna del cliente)…"; } return; }
+  const i = bs.findIndex((b) => b.classList.contains("activo"));
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); bs.forEach((b) => b.classList.remove("activo")); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].classList.add("activo"); }
+  else if (e.key === "Enter") { e.preventDefault(); (bs[i] || bs[0]).dispatchEvent(new MouseEvent("mousedown")); }
+  else if (e.key === "Escape") { box.classList.remove("ver"); }
 });
 
 // ---------- Pantalla completa ----------
@@ -6543,6 +6748,8 @@ function tsimVista(v) {
 tsimEl("simsVistaTablero").addEventListener("click", () => tsimVista("tablero"));
 tsimEl("simsVistaTabla").addEventListener("click", () => tsimVista("tabla"));
 tsimEl("tsimBuscar").addEventListener("input", (e) => {
+  tsimSugerir();
+  if (tsim.instalarPendiente) return; // buscando el cliente donde instalar
   tsim.busqueda = e.target.value;
   tsimRender();
   const primera = tsimEl("tsimTablero").querySelector(".tsim-sim.coincide");
