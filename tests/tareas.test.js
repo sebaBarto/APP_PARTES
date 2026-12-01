@@ -188,3 +188,19 @@ test("Automáticas: el resumen de la mañana sale una vez por día y solo a quie
   await A.revisarAutomaticas(op);
   assert.deepStrictEqual(avisos, [["Norma", "1 abierta · 1 vencida"]]);
 });
+
+test("Automáticas: abrir el tablero crea el post-it de presupuesto aunque nadie abra Servicios pendientes", async () => {
+  const gh = ghFalso({ "tareas.json": { reglas: reglasOn({ stock: { on: false }, venc: { on: false }, sims: { on: false }, emerg: { on: false } }) } });
+  const servicios = [{ numero_servicio: "9001", cliente: "Kiosco Pepe", tarea: "Cambiar teclado", tipo: "Serv. Téc. Oficina" }, { numero_servicio: "9002", cliente: "Otro", tipo: "Serv. Técnico" }];
+  const op = { gh, backend: null, forzar: true, leerTecnicos: async () => TECS, leerServicios: async () => servicios };
+  let r = await A.revisarAutomaticas(op);
+  assert.strictEqual(r.nuevas, 1);
+  const t = gh.db().tareas.find((x) => x.auto && x.auto.regla === "presupuesto");
+  assert.strictEqual(t.tablero, "presupuesto");
+  assert.deepStrictEqual(t.asignados, ["Marcos Pellegrini"]);
+  r = await A.revisarAutomaticas(op);
+  assert.strictEqual(r.nuevas, 0, "no se repite");
+  // Si Drive falla, no rompe el resto
+  const r2 = await A.revisarAutomaticas({ ...op, leerServicios: async () => { throw new Error("sin Drive"); } });
+  assert.ok(!r2.error);
+});
