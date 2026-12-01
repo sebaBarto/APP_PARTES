@@ -3495,7 +3495,8 @@ html[data-inicio="nuevo"]:is([data-theme="day"],[data-theme="contraste"]) :is(#s
 .tareas-tile-badge { position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #C0392B; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .tareas-tile-badge[hidden] { display: none; }
 /* Tablero de tareas: en la APP ocupa todo el ancho y tiene fondo claro propio */
-#screen-tareas #tareasRaizApp { background: #ECEBE7; border-radius: 16px; padding: 12px 10px; color: #191816; }
+#screen-tareas #tareasRaizApp { padding: 4px 0 8px; }
+html:is([data-theme="day"],[data-theme="contraste"]) #screen-tareas #tareasRaizApp { color: #191816; }
 html[data-inicio="nuevo"] :is(#screen-home, #screen-servicios-menu, #screen-dashboards-menu, #screen-vehiculos, #screen-herramientas) .tile-croquis { --ic: #F07AA3; }
 html[data-inicio="nuevo"]:is([data-theme="day"],[data-theme="contraste"]) :is(#screen-home, #screen-servicios-menu, #screen-dashboards-menu, #screen-vehiculos, #screen-herramientas) .tile-croquis { --ic: #B02358; }
 .cq-oculto { display: none !important; }

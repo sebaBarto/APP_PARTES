@@ -1192,6 +1192,10 @@ html[data-tema="noche"] :is([style*="color:#F5A623"], [style*="color: #F5A623"])
 html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: #101820"]) { background: var(--amber) !important; color: #141311 !important; border-color: var(--amber) !important; }
 </style>
 <link rel="stylesheet" href="tareas.css">
+<style>
+/* Con la pestaña Tareas abierta, el panel usa todo el ancho de la pantalla (las 5 columnas respiran). */
+@media (min-width: 900px) { body:has(#panelTareas:not(.hidden)) .wrap { max-width: 1760px; } }
+</style>
 </head>
 <body>
 <datalist id="simInstalarClientesLista"></datalist>

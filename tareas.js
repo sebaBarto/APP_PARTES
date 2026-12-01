@@ -115,14 +115,12 @@
   // ---------- dibujo ----------
   function estructura() {
     raiz.classList.add("tk");
-    raiz.innerHTML = `<div class="tk-tit"><span class="tk-sub">Arrastrá las notas entre columnas</span> <span data-q="mover"></span></div>
-      <div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
+    raiz.innerHTML = `<div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
       <div class="toolbar"><div class="chips" data-r="filtros"></div><input type="search" class="search" data-r="buscar" placeholder="Buscar tarea, cliente…">
         <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button></div>
       <div class="people" data-r="people"></div><div class="colnav" data-r="colnav"></div><div class="board" data-r="board"></div>`;
     board = raiz.querySelector('[data-r="board"]');
     raiz.querySelector('[data-r="buscar"]').addEventListener("input", (e) => { texto = e.target.value; render(); });
-    raiz.querySelector('[data-q="mover"]').innerHTML = q("mover");
     board.addEventListener("pointerdown", alApretar);
     raiz.addEventListener("click", alClick);
   }
@@ -153,14 +151,14 @@
     }).join("") + `<span style="align-self:center">${q("filtros")}</span>`;
     $r("people").innerHTML = (B.tipo === "privado" ? "" : `<span class="lbl">Asignadas a:</span>` + B.miembros.map((p) =>
       `<button type="button" class="pfilter ${persona === p ? "on" : ""}" data-p="${esc(p)}" title="${esc(p)}">${av(p)}</button>`).join(""))
-      + `<span class="sp-auto"></span><button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button>`;
+      + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button>`;
     const vis = visibles();
     $r("colnav").innerHTML = COLS.map((c) => `<button type="button" data-go="${c.id}"><span class="dot" style="background:${c.c}"></span>${c.t} <span style="color:var(--steel)">${vis.filter((t) => t.estado === c.id).length}</span></button>`).join("");
     board.innerHTML = COLS.map((c) => {
       const ts = vis.filter((t) => t.estado === c.id).sort((a, b) => a.orden - b.orden || (a.creada || 0) - (b.creada || 0));
       return `<section class="col ${c.id === "terminada" ? "col-term" : ""}" data-col="${c.id}">
         <div class="col-head"><span class="dot" style="background:${c.c}"></span><span class="t">${c.t}</span><span class="c">${ts.length}</span>
-          ${c.id === "pendiente" ? `<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${c.hint}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
+          ${c.id === "pendiente" ? `${q("mover")}<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${c.hint}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
         <div class="list">${ts.map(card).join("") || `<div class="empty">${c.id === "realizada" ? "Nada para controlar" : "Soltá una tarea acá"}</div>`}</div>
         ${c.id === "terminada" ? `<div class="col-foot">Se archivan solas a los 7 días</div>` : ""}
       </section>`;
@@ -171,7 +169,7 @@
     const tot = (t.checklist || []).length, ok = (t.checklist || []).filter((x) => x.ok).length;
     return `<article class="task pr-${t.prioridad}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
       <span class="pin ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
-      <span class="tag" style="background:${et[0]};color:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Serv. de oficina" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
+      <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Serv. de oficina" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
       <p class="ttl">${esc(t.titulo)}</p>
       ${t.cliente ? `<div class="cli">🏢 ${esc(cliTexto(t.cliente))}</div>` : ""}
       <div class="meta">
@@ -331,6 +329,7 @@
     const p = e.target.closest("[data-p]"); if (p) { persona = persona === p.dataset.p ? "" : p.dataset.p; render(); return; }
     const g = e.target.closest("[data-go]"); if (g) { const c = board.querySelector(`[data-col="${g.dataset.go}"]`); board.scrollTo({ left: c.offsetLeft - 10, behavior: "smooth" }); return; }
     if (e.target.closest("[data-areas]")) { editarAreas(); return; }
+    if (e.target.closest("[data-reglas]")) { editarReglas(); return; }
     if (e.target.closest("[data-avatar]")) { editarAvatar(); return; }
     const tb = e.target.closest("[data-tab]");
     if (tb) {
@@ -735,6 +734,64 @@
     $("#aN").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
   }
 
+  // ---------- ⚡ tareas automáticas (solo administradores) ----------
+  const ICONOS_REGLA = { presupuesto: "🧾", stock: "📦", venc: "📅", sims: "📶", emerg: "🚨", resumen: "☀️" };
+  const DETALLE_REGLA = {
+    presupuesto: "Cuando entra un «Serv. Téc. Oficina» en los servicios pendientes, crea el post-it para presupuestar.",
+    stock: "Artículos del depósito por debajo del mínimo (Stock › Pedidos): una tarea por proveedor. Se tildan solos al marcarlos como pedidos.",
+    venc: "Lo que entra en aviso o vence en Vencimientos. Va al responsable si usa el tablero; si no, a quien elijas. Se cierra sola al renovarlo.",
+    sims: "Avisos de SIMs que dejan los instaladores y SIMs que figuran en stock y en un cliente a la vez. Se cierra sola al resolverse.",
+    emerg: "Emergencias cargadas que nadie marcó como pasadas después de las horas que elijas. Se cierra sola al marcarla.",
+    resumen: "Notificación cada mañana (lun. a sáb., entre las 8 y las 9) a cada uno con sus tareas: abiertas, que vencen hoy, vencidas y para controlar.",
+  };
+  function editarReglas() {
+    const w = JSON.parse(JSON.stringify(D.reglas));
+    const compartidos = D.tableros.filter((b) => b.tipo === "compartido");
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal" style="max-width:660px"><div class="m-head"><input value="Tareas automáticas" disabled style="border:none;color:var(--ink)">${q("auto")}<button type="button" class="x" id="rX">×</button></div>
+      <div style="padding:0 18px 8px"><div class="small-note" style="margin-bottom:12px">La APP SAT carga sola estas tareas a partir de lo que ya pasa en la app. Quedan marcadas con ⚡ y se pueden editar.
+        Revisa sola cada vez que alguien abre el tablero (como mucho cada 10 minutos) y tres veces por día.${D.autoUltima ? ` Última vez que cargó algo: ${cuando(D.autoUltima)}.` : ""}</div><div id="rL"></div></div>
+      <div class="m-foot"><span class="small-note">Al prender una regla, la primera vez carga todo lo que ya esté pendiente.</span><span class="sp"></span><button type="button" class="btn2" id="rC">Cancelar</button><button type="button" class="btn-ok" id="rOk">Guardar</button></div></div>`;
+    capas.appendChild(capa); const $ = (x) => capa.querySelector(x);
+    const pinta = () => {
+      $("#rL").innerHTML = Object.entries(w).map(([k, r]) => `<div class="regla ${r.on ? "" : "off"}"><div class="regla-h"><span class="ri">${ICONOS_REGLA[k] || "⚡"}</span>
+          <div style="flex:1"><b>${esc((D.reglasNombres || {})[k] || k)}</b><div class="small-note" style="margin:0">${DETALLE_REGLA[k] || ""}</div></div>
+          <label class="sw2"><input type="checkbox" data-on="${k}" ${r.on ? "checked" : ""}><span></span></label></div>
+        <div class="regla-b">
+          ${"tablero" in r ? `<label>Tablero<select data-k="${k}" data-f="tablero">${compartidos.map((b) => `<option value="${esc(b.id)}" ${b.id === r.tablero ? "selected" : ""}>${esc(b.emoji)} ${esc(b.nombre)}</option>`).join("")}</select></label>` : ""}
+          ${"asignado" in r ? `<label>Asignar a<select data-k="${k}" data-f="asignado"><option value="">— elegí —</option>${D.participantes.map((m) => `<option ${m === r.asignado ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>` : ""}
+          ${"horas" in r ? `<label>Horas sin pasar<input type="number" min="1" max="72" data-k="${k}" data-f="horas" value="${r.horas}"></label>` : ""}
+          <button type="button" class="btn2 probar" data-probar="${k}">${k === "resumen" ? "▶ Mandarlo ahora" : "▶ Revisar ahora"}</button>
+        </div></div>`).join("");
+    };
+    pinta();
+    capa.addEventListener("change", (e) => {
+      const on = e.target.dataset.on; if (on) { w[on].on = e.target.checked; pinta(); return; }
+      const k = e.target.dataset.k, f = e.target.dataset.f; if (k) w[k][f] = e.target.type === "number" ? +e.target.value : e.target.value;
+    });
+    const guardarReglas = async () => {
+      const falta = Object.entries(w).find(([k, r]) => r.on && "asignado" in r && !r.asignado && k !== "venc");
+      if (falta) { toast(`Elegí a quién se le asigna «${esc((D.reglasNombres || {})[falta[0]] || falta[0])}»`); return false; }
+      await accion({ accion: "reglas", reglas: w }); return true;
+    };
+    capa.addEventListener("click", async (e) => {
+      if (e.target === capa || e.target.closest("#rX") || e.target.closest("#rC")) return capa.remove();
+      const pr = e.target.closest("[data-probar]");
+      if (pr) {
+        pr.disabled = true; pr.textContent = "Revisando…";
+        try {
+          if (!(await guardarReglas())) { pr.disabled = false; pr.textContent = "▶ Revisar ahora"; return; }
+          const d = await accion({ accion: "revisar_auto", regla: pr.dataset.probar }, { anim: true });
+          const r = d.resultado || {};
+          capa.remove();
+          toast(pr.dataset.probar === "resumen" ? (r.resumen ? `☀️ Se mandó el resumen a ${r.resumen} persona(s)` : "Hoy ya se mandó el resumen (o nadie tiene tareas)") : r.nuevas ? `⚡ Se cargaron <b>${r.nuevas}</b> tarea(s) nueva(s)` : r.cambios ? "⚡ Se actualizaron tareas automáticas" : "No hay nada nuevo para cargar");
+        } catch (err) { pr.disabled = false; pr.textContent = "▶ Revisar ahora"; }
+        return;
+      }
+      if (e.target.closest("#rOk")) { try { if (await guardarReglas()) { capa.remove(); toast("Tareas automáticas guardadas"); } } catch (err) { /* ya avisó */ } }
+    });
+  }
+
   // ---------- mi avatar ----------
   function editarAvatar() {
     const EMO = ["🙂", "😎", "🤓", "🦊", "🐱", "🐶", "🦉", "🐼", "🌻", "⚡", "🔧", "🎧", "☕", "🚀", "🌵", "🧉"];
@@ -796,6 +853,8 @@
       h: `<div class="hs s-adj"><div class="nb"></div><span class="clip">📎</span><div class="th"></div><span class="cnt">📎 1</span></div>` },
     cliente: { t: "Vincular un cliente", d: "Buscá por nombre o número de cliente. Con Ver ficha tenés dirección y teléfono sin salir de la tarea.",
       h: `<div class="hs s-cli"><div class="nb"><span class="cc">🏢 Rioja 1450</span></div><div class="fi"><b>Rioja 1450</b><span style="top:26px;width:80px"></span><span style="top:38px;width:60px"></span><span style="top:50px;width:86px"></span><span style="top:68px;width:70px"></span><span style="top:80px;width:50px"></span></div><div class="cur"></div></div>` },
+    auto: { t: "Tareas automáticas ⚡", d: "La APP SAT carga sola tareas desde los servicios de oficina, Stock, Vencimientos, SIMs y Emergencias. Quedan marcadas y se pueden editar; muchas se cierran solas cuando se resuelve el origen.",
+      h: `<div class="hs s-auto"><div class="bot">APP</div><div class="c"></div><div class="nb"><span class="tg">⚡ Stock</span><span class="ln l1"></span><span class="ln l2"></span><span class="ln l3"></span><span class="cb">Cargada por la APP SAT</span></div></div>` },
     avatar: { t: "Tu avatar", d: "Subí una foto o elegí un dibujito con color. Se ve en tus tareas, comentarios y en los avisos de los demás.",
       h: `<div class="hs s-av"><div class="ci a1">SE</div><div class="ci a2">🦊</div><div class="ci a3"></div><span class="lb">Iniciales → dibujito → foto</span></div>` },
   };
