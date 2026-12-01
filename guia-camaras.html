@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de tus cámaras — SAT</title>
+<link rel="icon" href="/icons/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #121114; --head: #26252B; --paper: #F5F3EE; --card: #fff;
+    --text: #16151A; --text-2: #4A4842; --muted: #6B6860; --line: #E4E0D6; --line-2: #ECE9E1;
+    --amber: #F6B828; --amber-dark: #7A5300; --amber-soft: #FFF3D1;
+    --ok: #0F6E63; --ok-soft: #E2F1EE; --rojo: #B42318; --rojo-soft: #FDE7E4; --azul: #2348C8; --azul-soft: #E4ECFF;
+    --cond: 'Barlow Semi Condensed', 'Barlow', sans-serif; --mono: 'IBM Plex Mono', monospace;
+    --sh: 0 1px 2px rgba(18,17,20,.05), 0 12px 28px -18px rgba(18,17,20,.4);
+    --hex: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Barlow', system-ui, sans-serif; background: var(--paper); color: var(--text); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  .barra { background: var(--head); color: #fff; }
+  .barra-in { max-width: 1100px; margin: 0 auto; padding: 12px 18px; display: flex; align-items: center; gap: 12px; }
+  .barra img { height: 28px; } .barra .sep { width: 1px; height: 20px; background: #4A4950; }
+  .barra .sec { font-family: var(--cond); font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; font-size: 12.5px; color: #B9B6AC; }
+  .hero { background: var(--head); color: #fff; padding: 8px 18px 70px; position: relative; overflow: hidden; }
+  .hero::after { content: ""; position: absolute; right: -80px; top: -80px; width: 320px; height: 320px; background: radial-gradient(circle, rgba(246,184,40,.2), rgba(246,184,40,0) 70%); }
+  .hero-in { max-width: 1100px; margin: 0 auto; position: relative; z-index: 1; }
+  .eyebrow { font-family: var(--cond); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; font-size: 13px; color: var(--amber); }
+  .hero h1 { font-family: var(--cond); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(32px, 7vw, 46px); line-height: .96; margin: 8px 0 10px; }
+  .hero h1 em { color: var(--amber); }
+  .hero p { margin: 0; color: #C9C6BC; max-width: 560px; }
+  .selector { display: inline-flex; margin-top: 18px; background: rgba(255,255,255,.08); border-radius: 999px; padding: 4px; gap: 4px; }
+  .selector button { border: 0; background: none; color: #D9D6CC; padding: 9px 16px; border-radius: 999px; font-weight: 700; font-size: 14.5px; }
+  .selector button.on { background: var(--amber); color: var(--ink); }
+  .selector.marca { margin: 0 0 14px; display: flex; width: max-content; }
+  .selector.marca button { font-family: var(--cond); font-size: 16px; letter-spacing: .6px; padding: 7px 20px; }
+  .selector.marca button.on { background: #fff; }
+  .cuerpo { max-width: 1100px; margin: -48px auto 0; padding: 0 14px 40px; display: grid; gap: 16px; position: relative; z-index: 2; }
+  @media (min-width: 900px) { .cuerpo { grid-template-columns: 420px 1fr; align-items: start; } .visor { position: sticky; top: 14px; } }
+  /* ---------- visor con el teclado ---------- */
+  .visor { background: #1C1B20; border-radius: 24px; padding: 18px 18px 16px; box-shadow: 0 30px 60px -28px rgba(0,0,0,.7); color: #fff; }
+  .visor-tit { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .visor-tit b { font-family: var(--cond); font-size: 20px; }
+  .visor-tit small { color: #9C998F; font-size: 12.5px; }
+  .tk-wrap { position: relative; max-width: 330px; margin: 0 auto; }
+  .dedo { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: rgba(246,184,40,.45); border: 2px solid var(--amber); pointer-events: none; opacity: 0; transition: left .35s cubic-bezier(.2,.8,.2,1), top .35s cubic-bezier(.2,.8,.2,1), opacity .2s; z-index: 3; }
+  .subt { margin: 16px 0 0; min-height: 64px; background: rgba(255,255,255,.06); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
+  .subt .n { width: 30px; height: 30px; clip-path: var(--hex); background: var(--amber); color: var(--ink); display: grid; place-items: center; font-family: var(--cond); font-weight: 800; flex: none; }
+  .subt p { margin: 0; font-size: 15px; }
+  .controles { display: flex; gap: 8px; margin-top: 12px; }
+  .controles button { flex: 1; border: 1px solid #3A3940; background: none; color: #D9D6CC; border-radius: 12px; padding: 9px; font-weight: 600; font-size: 14px; }
+  .controles button.prim { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+  /* ---------- lista de funciones ---------- */
+  .grupo-tit { font-family: var(--cond); font-weight: 700; font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); margin: 6px 4px 0; }
+  .funciones { display: grid; gap: 10px; }
+  .fun { background: var(--card); border-radius: 18px; box-shadow: var(--sh); border: 2px solid transparent; transition: border-color .2s; overflow: hidden; }
+  .fun.activa { border-color: var(--amber); }
+  .fun-cab { width: 100%; border: 0; background: none; text-align: left; padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+  .fun-cab .hx { width: 42px; height: 42px; clip-path: var(--hex); background: var(--ink); color: var(--amber); display: grid; place-items: center; flex: none; }
+  .fun-cab .hx svg { width: 21px; height: 21px; }
+  .fun-cab b { display: block; font-size: 16.5px; }
+  .fun-cab small { display: block; color: var(--muted); font-size: 13.5px; }
+  .fun-cab .play { margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--amber-soft); color: var(--amber-dark); display: grid; place-items: center; }
+  .fun-cab .play svg { width: 15px; height: 15px; }
+  .fun.activa .play { background: var(--amber); color: var(--ink); }
+  .pasos { display: none; list-style: none; margin: 0; padding: 0 16px 16px 70px; counter-reset: p; }
+  .fun.activa .pasos { display: block; }
+  .pasos li { position: relative; padding: 6px 0 6px 0; font-size: 15px; color: var(--text-2); counter-increment: p; transition: color .2s; }
+  .pasos li::before { content: counter(p); position: absolute; left: -30px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--line-2); color: var(--muted); display: grid; place-items: center; font-size: 12px; font-weight: 700; transition: background .2s, color .2s; }
+  .pasos li.ahora { color: var(--text); font-weight: 600; } .pasos li.ahora::before { background: var(--amber); color: var(--ink); }
+  .pasos li.hecho::before { background: var(--ok); color: #fff; content: "✓"; }
+  .k { display: inline-block; font-family: var(--cond); font-weight: 700; font-size: 13px; letter-spacing: .4px; background: var(--ink); color: #fff; border-radius: 6px; padding: 1px 7px; margin: 0 1px; }
+  .k.num { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .nota { margin: 0 16px 14px 70px; padding: 9px 12px; border-radius: 10px; background: var(--amber-soft); color: #5C4000; font-size: 13.5px; display: none; }
+  .fun.activa .nota { display: block; }
+  .problemas { display: none; margin: 0 16px 16px 70px; grid-template-columns: 1fr; gap: 6px; }
+  .fun.activa .problemas { display: grid; }
+  .problemas div { display: flex; gap: 10px; align-items: center; font-size: 14px; background: var(--paper); border-radius: 10px; padding: 6px 10px; }
+  .intro-fun { display: none; margin: 0 16px 10px 70px; padding: 10px 12px; border-radius: 12px; background: var(--paper); color: var(--text-2); font-size: 14.5px; line-height: 1.5; border-left: 3px solid var(--amber); }
+  .fun.activa .intro-fun { display: block; }
+  .problemas span small { display: block; color: var(--muted); font-size: 12.5px; }
+  .problemas b.larga { width: auto; clip-path: none; border-radius: 6px; padding: 0 6px; font-size: 11px; }
+  .problemas b { font-family: var(--cond); font-size: 15px; width: 26px; height: 26px; clip-path: var(--hex); background: var(--ink); color: var(--amber); display: grid; place-items: center; flex: none; }
+  .aviso { background: var(--card); border-radius: 18px; padding: 16px; box-shadow: var(--sh); display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; color: var(--text-2); }
+  .aviso svg { width: 22px; height: 22px; color: var(--amber-dark); flex: none; margin-top: 2px; }
+  .ayuda-sat { background: var(--ink); color: #fff; border-radius: 18px; padding: 16px; display: flex; gap: 14px; align-items: center; }
+  .ayuda-sat img { height: 26px; } .ayuda-sat b { display: block; } .ayuda-sat small { color: #B9B6AC; }
+  .ayuda-sat a { margin-left: auto; background: #1FA855; color: #fff; text-decoration: none; font-weight: 700; padding: 9px 14px; border-radius: 12px; font-size: 14px; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+  /* ---------- celular ---------- */
+  .tel { width: 100%; max-width: 290px; margin: 0 auto; aspect-ratio: 9 / 18.5; background: #0B0B0D; border-radius: 38px; padding: 11px; box-shadow: inset 0 0 0 2px #2E2D33, 0 24px 40px -20px rgba(0,0,0,.8); position: relative; }
+  .tel::before { content: ""; position: absolute; top: 18px; left: 50%; width: 70px; height: 18px; margin-left: -35px; background: #0B0B0D; border-radius: 12px; z-index: 6; }
+  .pant { position: relative; width: 100%; height: 100%; border-radius: 29px; overflow: hidden; background: #F4F5F7; color: #1B1D22; font-size: 12px; line-height: 1.3; }
+  .estado-tel { height: 34px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 22px 4px; font-size: 11px; font-weight: 700; color: #1B1D22; position: relative; z-index: 5; }
+  .scr { position: absolute; inset: 34px 0 0; display: flex; flex-direction: column; opacity: 0; transform: translateX(14px); transition: opacity .25s, transform .25s; pointer-events: none; }
+  .scr.on { opacity: 1; transform: none; }
+  .ap-top { display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-weight: 700; font-size: 14px; }
+  .ap-top .atras { width: 18px; color: #6A6F78; }
+  .ap-top .der { margin-left: auto; color: var(--app); font-size: 18px; }
+  .t { position: relative; }
+  .t.marca::after { content: ""; position: absolute; inset: -4px; border-radius: 12px; border: 2.5px solid var(--amber); animation: marca 1s ease-out infinite; pointer-events: none; }
+  @keyframes marca { 0% { opacity: 1; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.1); } }
+  .t.toque { filter: brightness(.9); transform: scale(.97); transition: transform .08s; }
+  /* login */
+  .lg { padding: 18px 18px 0; display: grid; gap: 10px; }
+  .lg-logo { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+  .lg-logo i { width: 40px; height: 40px; border-radius: 11px; background: var(--app); display: grid; place-items: center; color: #fff; }
+  .lg-logo i svg { width: 22px; height: 22px; }
+  .lg-logo b { font-size: 18px; } .lg-logo small { display: block; color: #6A6F78; font-size: 11px; font-weight: 500; }
+  .campo { background: #fff; border: 1px solid #DDE0E5; border-radius: 10px; padding: 8px 10px; min-height: 40px; }
+  .campo small { display: block; font-size: 10px; color: #8A8F98; }
+  .campo span { font-size: 13px; font-weight: 600; min-height: 16px; display: block; }
+  .campo span.vacio { color: #B5B9C0; font-weight: 500; }
+  .campo.region span::after { content: " ›"; color: #8A8F98; }
+  .campo.foco { border-color: var(--app); box-shadow: 0 0 0 2px color-mix(in srgb, var(--app) 25%, transparent); }
+  .btn-ap { background: var(--app); color: #fff; border-radius: 22px; text-align: center; font-weight: 700; padding: 11px; font-size: 13.5px; margin-top: 4px; }
+  .lg-olv { text-align: center; color: var(--app); font-size: 11.5px; font-weight: 600; }
+  /* inicio */
+  .lista { padding: 4px 12px; display: grid; gap: 10px; overflow: hidden; flex: 1; }
+  .equipo { background: #fff; border-radius: 14px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .equipo-cab { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .equipo-cab .ok { width: 7px; height: 7px; border-radius: 50%; background: #22B04B; }
+  .equipo-cab .ver { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; background: var(--app); color: #fff; display: grid; place-items: center; font-size: 11px; }
+  .miniaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mini { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; position: relative; }
+  .mini small { position: absolute; left: 5px; bottom: 3px; color: #fff; font-size: 9.5px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .nav-ap { margin-top: auto; display: flex; justify-content: space-around; background: #fff; border-top: 1px solid #E3E5E9; padding: 7px 0 14px; font-size: 10px; color: #8A8F98; }
+  .nav-ap span { display: grid; justify-items: center; gap: 2px; } .nav-ap span.on { color: var(--app); font-weight: 700; }
+  .nav-ap svg { width: 18px; height: 18px; }
+  /* video */
+  .video { position: relative; aspect-ratio: 16 / 10; background: #222; overflow: hidden; }
+  .video .esc, .mini .esc { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .video .chip { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; display: flex; gap: 5px; align-items: center; }
+  .video .chip i { width: 6px; height: 6px; border-radius: 50%; background: #FF3B42; }
+  .video .chip.rep i { background: #3DA5FF; }
+  .video .hora { position: absolute; right: 8px; top: 8px; color: #fff; font-family: var(--mono); font-size: 9.5px; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  .video .rec { position: absolute; left: 8px; bottom: 8px; background: #E5262E; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; display: none; }
+  .video .rec.on { display: block; animation: parp 1s steps(1) infinite; }
+  @keyframes parp { 50% { opacity: .55; } }
+  .barra-hd { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-size: 11px; color: #6A6F78; }
+  .calidad { border: 1px solid #CBD0D7; border-radius: 6px; padding: 2px 8px; font-weight: 700; color: #1B1D22; }
+  .herr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 10px; background: #fff; }
+  .herr span { display: grid; justify-items: center; gap: 4px; font-size: 9.5px; color: #4A4F57; text-align: center; padding: 6px 0; border-radius: 10px; }
+  .herr svg { width: 22px; height: 22px; color: #3A3F47; }
+  .herr span.activo svg { color: #E5262E; } .herr span.activo { color: #E5262E; font-weight: 700; }
+  .canales { display: flex; gap: 6px; padding: 8px 10px; overflow: hidden; }
+  .canales .mini { width: 31%; flex: none; border: 2px solid transparent; }
+  .canales .mini.sel { border-color: var(--app); }
+  /* línea de tiempo */
+  .fecha-ap { display: flex; justify-content: center; padding: 8px; }
+  .fecha-ap span { border: 1px solid #CBD0D7; border-radius: 16px; padding: 4px 12px; font-weight: 700; font-size: 11.5px; background: #fff; }
+  .linea { position: relative; height: 54px; background: #fff; border-top: 1px solid #E3E5E9; border-bottom: 1px solid #E3E5E9; overflow: hidden; }
+  .pista { position: absolute; top: 0; bottom: 0; left: 50%; width: 900px; transition: transform 1.6s cubic-bezier(.4,0,.2,1); }
+  .pista .seg { position: absolute; top: 16px; height: 16px; background: color-mix(in srgb, var(--app) 55%, #fff); border-radius: 3px; }
+  .pista .ev { position: absolute; top: 16px; height: 16px; background: #F0A81E; border-radius: 3px; }
+  .pista .h { position: absolute; top: 36px; font-size: 9px; color: #8A8F98; transform: translateX(-50%); }
+  .pista .tick { position: absolute; top: 34px; width: 1px; height: 4px; background: #B5B9C0; }
+  .pista .clip { position: absolute; top: 12px; height: 24px; border: 2px solid #E5262E; border-radius: 4px; background: rgba(229,38,46,.12); display: none; }
+  .cursor { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #E5262E; }
+  .cursor::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: #E5262E; }
+  .linea-ayuda { text-align: center; font-size: 10px; color: #8A8F98; padding: 4px; }
+  /* calendario */
+  .capa { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 4; }
+  .capa.on { opacity: 1; }
+  .hoja { background: #fff; width: 100%; border-radius: 18px 18px 0 0; padding: 12px 12px 18px; }
+  .hoja b { display: block; text-align: center; font-size: 13px; margin-bottom: 8px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 11px; }
+  .cal span { padding: 6px 0 9px; border-radius: 8px; position: relative; }
+  .cal span.dsem { color: #8A8F98; font-size: 9.5px; padding: 2px 0; }
+  .cal span.con::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--app); }
+  .cal span.sel { background: var(--app); color: #fff; } .cal span.sel::after { background: #fff; }
+  .cal span.fuera { color: #C9CCD2; }
+  /* álbum */
+  .album { padding: 8px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .album .mini { position: relative; }
+  .album .mini em { position: absolute; right: 5px; bottom: 3px; color: #fff; font-style: normal; font-size: 9.5px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .album .mini .play { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: rgba(0,0,0,.45); display: grid; place-items: center; color: #fff; font-size: 9px; }
+  .album .mini.sel { outline: 3px solid var(--app); }
+  .menu-yo { padding: 6px 12px; display: grid; gap: 8px; }
+  .menu-yo span { background: #fff; border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .menu-yo span::after { content: "›"; margin-left: auto; color: #9AA0A8; font-size: 16px; }
+  .menu-yo i { width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--app) 14%, #fff); color: var(--app); display: grid; place-items: center; font-style: normal; }
+  .menu-yo .perfil { background: none; box-shadow: none; padding: 4px 0 10px; }
+  .menu-yo .perfil::after { display: none; }
+  .menu-yo .perfil i { width: 40px; height: 40px; border-radius: 50%; background: var(--app); color: #fff; font-size: 16px; }
+  .barra-acc { margin-top: auto; display: flex; justify-content: space-around; background: #fff; border-top: 1px solid #E3E5E9; padding: 10px 0 16px; font-size: 10px; color: #4A4F57; }
+  .barra-acc span { display: grid; justify-items: center; gap: 3px; } .barra-acc svg { width: 20px; height: 20px; }
+  .toast { position: absolute; left: 50%; bottom: 70px; transform: translate(-50%, 10px); background: rgba(20,22,26,.88); color: #fff; font-size: 11.5px; font-weight: 600; padding: 7px 14px; border-radius: 18px; white-space: nowrap; opacity: 0; transition: opacity .2s, transform .2s; z-index: 7; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  /* escena de la cámara */
+  .esc .persona { animation: camina 9s linear infinite; }
+  @keyframes camina { 0% { transform: translateX(-30px); } 100% { transform: translateX(330px); } }
+  .esc .hoja-arbol { animation: viento 3s ease-in-out infinite alternate; transform-origin: 250px 120px; }
+  @keyframes viento { to { transform: rotate(2deg); } }
+  .apps-sel { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .apps-sel button { border: 0; background: rgba(255,255,255,.08); color: #D9D6CC; border-radius: 999px; padding: 8px 16px; font-family: var(--cond); font-weight: 700; font-size: 16px; letter-spacing: .4px; }
+  .apps-sel button small { font-family: 'Barlow', sans-serif; font-weight: 500; font-size: 11.5px; opacity: .7; margin-left: 4px; letter-spacing: 0; }
+  .apps-sel button.on { background: #fff; color: var(--ink); }
+
+</style>
+</head>
+<body>
+<header class="barra"><div class="barra-in"><img src="/icons/logo.png" alt="SAT"><span class="sep"></span><span class="sec">Guía de uso</span></div></header>
+<section class="hero"><div class="hero-in">
+  <div class="apps-sel" role="tablist">
+    <button class="on" data-app="hik" role="tab">Hik-Connect<small>Hikvision</small></button>
+    <button data-app="dmss" role="tab">DMSS<small>Dahua</small></button>
+    <button data-app="imou" role="tab">Imou Life</button>
+    <button data-app="ezviz" role="tab">EZVIZ</button>
+  </div>
+  <span class="eyebrow" id="eyeApp">App Hik-Connect</span>
+  <h1>Tus cámaras <em>en el celular</em></h1>
+  <p>Elegí la app que usás y tocá una función: el celular te muestra qué tocar, paso por paso.</p>
+</div></section>
+<main class="cuerpo">
+  <section class="visor" aria-label="Animación de la app">
+    <div class="visor-tit"><b id="vTit">Entrar a la app</b><small id="vApp">Hik-Connect</small></div>
+    <div class="tk-wrap" id="tkWrap">
+      <div class="tel"><div class="pant" id="pant"></div></div>
+      <span class="dedo" id="dedo"></span>
+    </div>
+    <div class="subt"><span class="n" id="sNum">1</span><p id="sTxt">Tocá una función de la lista.</p></div>
+    <div class="controles"><button id="bAnt">◀ Paso</button><button class="prim" id="bPlay">Repetir</button><button id="bSig">Paso ▶</button></div>
+  </section>
+  <section><div class="funciones" id="funciones"></div></section>
+</main>
+<script>
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const SVG = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC = {
+    cam: SVG('<path d="M3 7h12a2 2 0 0 1 2 2v1l4-2v8l-4-2v1a2 2 0 0 1-2 2H3z"/>'),
+    entrar: SVG('<path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/>'),
+    vivo: SVG('<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>'),
+    rep: SVG('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
+    bajar: SVG('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+    play: SVG('<path d="M7 4l13 8-13 8z"/>'),
+    foto: SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+    grabar: SVG('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/><circle cx="9.5" cy="12" r="2" fill="currentColor"/>'),
+    tijera: SVG('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6L20 18M8.6 16.4L20 6"/>'),
+    hablar: SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    vel: SVG('<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/>'),
+    pausa: SVG('<path d="M8 5v14M16 5v14"/>', 2.6),
+    casa: SVG('<path d="M3 11l9-7 9 7M5 10v10h14V10"/>'),
+    msj: SVG('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>'),
+    yo: SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+    compartir: SVG('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+    basura: SVG('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+    atras: SVG('<path d="M15 5l-7 7 7 7"/>', 2.4),
+  };
+  // ---------- apps ----------
+  const APPS = {
+    hik: { nombre: "Hik-Connect", marca: "Hikvision", color: "#D3242C", yo: "Yo", album: "Imágenes y videos", rep: "Reproducción", guardar: "Guardar", sub: "Equipos Hikvision" },
+    dmss: { nombre: "DMSS", marca: "Dahua", color: "#1F6FE0", yo: "Yo", album: "Mis archivos", rep: "Reproducción", guardar: "Descargar", sub: "Equipos Dahua", recorte: true },
+    imou: { nombre: "Imou Life", marca: "Imou", color: "#EE6A1F", yo: "Yo", album: "Álbum", rep: "", guardar: "Guardar", sub: "Cámaras Imou", repEnVivo: true },
+    ezviz: { nombre: "EZVIZ", marca: "EZVIZ", color: "#139FC0", yo: "Yo", album: "Mi álbum", rep: "", guardar: "Guardar", sub: "Cámaras EZVIZ", repEnVivo: true },
+  };
+  // ---------- funciones de cada app ----------
+  function FUNS(A, k) {
+    const login = { id: "ingresar", ico: "entrar", tit: "Entrar a la app", sub: "Con tu usuario y contraseña",
+      intro: k === "dmss" ? "Si te dejamos las cámaras cargadas en el celular sin cuenta, al abrir DMSS ya las ves en Inicio y podés saltear esto." : "",
+      pasos: [
+        { t: `Abrí la app <b>${A.nombre}</b> en tu celular. Si no la tenés, bajala gratis de Play Store o App Store.`, scr: "login" },
+        { t: `Revisá que <b>País/Región</b> diga <b>Argentina</b>. Si figura otro país no vas a ver tus cámaras: tocalo y cambialo.`, tap: "region" },
+        { t: `Escribí tu usuario: el mail o el teléfono de la cuenta que te dejamos configurada.`, tap: "usuario", type: ["usuario", "cliente@mail.com"] },
+        { t: `Escribí tu contraseña.`, tap: "clave", type: ["clave", "••••••••"] },
+        { t: `Tocá <b>Iniciar sesión</b>.`, tap: "ingresar", despues: "home" },
+        { t: `Listo: en <b>Inicio</b> aparece tu equipo con todas tus cámaras.`, scr: "home", marca: "equipo" },
+      ],
+      nota: `¿No te acordás la contraseña? Tocá <b>¿Olvidaste la contraseña?</b> y seguí los pasos con tu mail, o escribinos. No compartas tu usuario: si un familiar quiere ver las cámaras, se las compartimos a su propia cuenta.` };
+    const vivo = { id: "vivo", ico: "vivo", tit: "Ver en vivo", sub: "Lo que pasa ahora",
+      pasos: [
+        k === "dmss"
+          ? { t: `En <b>Inicio</b>, tocá <b>▶</b> al lado del equipo para ver todas las cámaras juntas, o tocá una para verla sola.`, scr: "home", tap: "ver", despues: "live" }
+          : { t: `En <b>Inicio</b>, tocá la imagen de la cámara que querés ver.`, scr: "home", tap: "cam1", despues: "live" },
+        { t: `Estás viendo en vivo: arriba dice <b>En vivo</b> con la hora de ahora.`, scr: "live", marca: "chipVivo" },
+        { t: `Para pasar a otra cámara, tocala en la tira de abajo.`, tap: "ch2", set: { canal: 2 } },
+        { t: `Si se ve cortado o lento, tocá la calidad y elegí una más baja: carga más rápido y gasta menos datos.`, tap: "calidad", set: { calidad: "Fluido" } },
+        { t: `Girá el celular para verla en pantalla completa.`, marca: "video" },
+      ],
+      nota: `Si dice <b>Sin conexión</b> o <b>fuera de línea</b>, fijate que el grabador tenga luz e internet. Si sigue igual, escribinos.` };
+    const rep = { id: "grabacion", ico: "rep", tit: "Ver una grabación anterior", sub: "Buscar por día y hora",
+      pasos: [
+        A.repEnVivo
+          ? { t: `Abrí la cámara: debajo del video está la <b>línea de tiempo</b> con todo lo grabado.`, scr: "live", despues: "play", marca: "video" }
+          : { t: `Abrí la cámara en vivo y tocá <b>${A.rep}</b>.`, scr: "live", tap: "tRep", despues: "play" },
+        { t: `Tocá la fecha para elegir el día.`, scr: "play", tap: "fecha", capa: true },
+        { t: `Elegí el día: los que tienen un punto tienen grabación.`, tap: "dia", capa: false, set: { fecha: "Sáb 28/11" } },
+        { t: `Deslizá la línea de tiempo con el dedo hasta la hora que buscás. Las partes pintadas tienen grabación; las naranjas, movimiento.`, seek: 14.5 },
+        { t: `El video arranca desde esa hora. Tocá <b>⏸</b> para pausarlo.`, tap: "tPausa" },
+      ],
+      nota: `Las grabaciones quedan en el disco del grabador y las más viejas se borran solas cuando se llena: cuántos días guarda depende del disco y de la cantidad de cámaras.` };
+    const final = [
+      { t: `Volvé a <b>Inicio</b> y entrá a <b>${A.yo}</b>.`, scr: "home", tap: "navYo", despues: "yo" },
+      { t: `Tocá <b>${A.album}</b>: ahí está tu video.`, tap: "album", despues: "album" },
+      k === "dmss"
+        ? { t: `Mantené apretado el video para elegirlo.`, tap: "clip1", sel: true, larga: true }
+        : { t: `Tocá el video para elegirlo.`, tap: "clip1", sel: true },
+      { t: `Tocá <b>${A.guardar}</b>: queda en la galería de tu celular y lo podés mandar por WhatsApp.`, tap: "guardar", toast: "Guardado en la galería ✓" },
+    ];
+    const desc = { id: "guardar", ico: "bajar", tit: "Guardar un video en el celular", sub: "Para mandarlo o tenerlo",
+      pasos: A.recorte ? [
+        { t: `Buscá el momento en la grabación (mirá «Ver una grabación anterior»).`, scr: "play", seek0: 14.5 },
+        { t: `Tocá la tijera (<b>Recortar</b>): marca dónde empieza el video.`, tap: "tGrabar", clip: "ini" },
+        { t: `Deslizá la línea hasta donde querés que termine.`, seek: 14.6, clip: "fin" },
+        { t: `Tocá <b>Aceptar</b>: el recorte se guarda en la app.`, tap: "okClip", clip: "ok", toast: "Recorte guardado ✓" },
+        ...final,
+      ] : [
+        { t: `Buscá el momento en la grabación (mirá «Ver una grabación anterior»).`, scr: "play", seek0: 14.5 },
+        { t: `Tocá <b>Grabar</b>: se pone en rojo y empieza a contar.`, tap: "tGrabar", rec: true },
+        { t: `Dejá que se reproduzca la parte que querés guardar.`, espera: 2600 },
+        { t: `Tocá <b>Grabar</b> otra vez para cortar.`, tap: "tGrabar", rec: false, toast: k === "ezviz" ? "Guardado en Mi álbum y en la galería ✓" : "Video guardado ✓" },
+        ...(k === "ezviz" ? [{ t: `Listo: queda en <b>Mi álbum</b> de la app y también en la galería de tu celular.`, scr: "home", tap: "navYo", despues: "yo" }, { t: `Para verlo en la app, entrá a <b>${A.album}</b>.`, tap: "album", despues: "album" }] : final),
+      ],
+      nota: { hik: `En Android, Hik-Connect además guarda una copia en el álbum «Hik-Connect» de la galería. En algunas versiones, los clips de eventos tienen un botón de descarga directo.`,
+        dmss: `También podés tocar <b>Grabar</b> mientras mirás (en vivo o una grabación): ese video queda en el mismo lugar, en <b>${A.album}</b>.`,
+        imou: `La app guarda lo que grabás mientras mirás: no tiene un botón para bajar un día entero. Para períodos largos, pedinos que lo bajemos del grabador.`,
+        ezviz: `Algunos modelos (o con el servicio de nube) tienen un botón <b>Descargar</b> sobre el clip, abajo a la derecha.` }[k] };
+    return [login, vivo, rep, desc];
+  }
+
+  // ---------- escena de la cámara ----------
+  function escena(noche) {
+    return `<svg class="esc" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="${noche ? "#3A4452" : "#9FC4DE"}"/><rect y="118" width="320" height="82" fill="${noche ? "#4C5A44" : "#7FA65B"}"/><rect x="18" y="60" width="130" height="70" fill="${noche ? "#8A867C" : "#E6DFD0"}"/><path d="M10 64l73-40 73 40z" fill="${noche ? "#5E3E33" : "#A95D45"}"/><rect x="40" y="82" width="26" height="22" fill="${noche ? "#E9C46A" : "#6E8FA8"}"/><rect x="96" y="88" width="24" height="42" fill="#5B4636"/><rect x="170" y="112" width="140" height="6" fill="#8C8577"/><g fill="#8C8577">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${172 + i * 20}" y="92" width="4" height="26"/>`).join("")}</g><g class="hoja-arbol"><rect x="246" y="96" width="8" height="34" fill="#6B4F3A"/><circle cx="250" cy="86" r="26" fill="${noche ? "#2F4A33" : "#4F8A43"}"/></g><g class="persona"><circle cx="0" cy="128" r="7" fill="#2B2A30"/><rect x="-7" y="136" width="14" height="24" rx="5" fill="#2E5C9E"/><rect x="-6" y="158" width="5" height="16" fill="#2B2A30"/><rect x="1" y="158" width="5" height="16" fill="#2B2A30"/></g></svg>`;
+  }
+  const mini = (txt, id, noche) => `<span class="mini t" data-t="${id}" style="background:#222">${escena(noche)}<small>${txt}</small></span>`;
+  // ---------- pantallas ----------
+  function armarPantallas(A, k) {
+    const nav = (on) => `<div class="nav-ap"><span class="t ${on === "inicio" ? "on" : ""}" data-t="navInicio">${IC.casa}Inicio</span><span class="t" data-t="navMsj">${IC.msj}Mensajes</span><span class="t ${on === "yo" ? "on" : ""}" data-t="navYo">${IC.yo}${A.yo}</span></div>`;
+    const pistaSegs = () => {
+      const px = (h) => h * 37.5; let s = "";
+      [[0, 6.8], [7.1, 13.9], [14.0, 19.2], [19.5, 24]].forEach(([a, b]) => { s += `<span class="seg" style="left:${px(a)}px;width:${px(b - a)}px"></span>`; });
+      [[8.2, 8.5], [14.45, 14.7], [18.1, 18.3]].forEach(([a, b]) => { s += `<span class="ev" style="left:${px(a)}px;width:${px(b - a)}px"></span>`; });
+      for (let h = 0; h <= 24; h += 2) s += `<span class="tick" style="left:${px(h)}px"></span><span class="h" style="left:${px(h)}px">${String(h).padStart(2, "0")}:00</span>`;
+      return s + `<span class="clip" id="clipBox"></span>`;
+    };
+    const herrVivo = `<div class="herr">${A.repEnVivo ? `<span class="t" data-t="tHablar">${IC.hablar}Hablar</span>` : `<span class="t" data-t="tRep">${IC.rep}${A.rep}</span>`}<span class="t" data-t="tCap">${IC.foto}Captura</span><span class="t" data-t="tGrabarVivo">${IC.grabar}Grabar</span><span class="t" data-t="tMas">${IC.compartir}Compartir</span></div>`;
+    const herrRep = `<div class="herr"><span class="t" data-t="tCap2">${IC.foto}Captura</span><span class="t" data-t="tGrabar" id="tGrabar">${A.recorte ? IC.tijera + "Recortar" : IC.grabar + "Grabar"}</span><span class="t" data-t="tVel">${IC.vel}Velocidad</span><span class="t" data-t="tPausa">${IC.pausa}Pausa</span></div>`;
+    $("#pant").innerHTML = `<div class="estado-tel"><span id="relojTel">17:32</span><span>●●● 4G ▮</span></div>
+    <section class="scr" data-scr="login"><div class="lg">
+      <div class="lg-logo"><i>${IC.cam}</i><span><b>${A.nombre}</b><small>${A.sub}</small></span></div>
+      <div class="campo region t" data-t="region"><small>País/Región</small><span>Argentina</span></div>
+      <div class="campo t" data-t="usuario"><small>Usuario (mail o teléfono)</small><span class="vacio" data-campo="usuario">Ingresá tu usuario</span></div>
+      <div class="campo t" data-t="clave"><small>Contraseña</small><span class="vacio" data-campo="clave">Ingresá tu contraseña</span></div>
+      <div class="btn-ap t" data-t="ingresar">Iniciar sesión</div>
+      <div class="lg-olv">¿Olvidaste la contraseña?</div></div></section>
+    <section class="scr" data-scr="home"><div class="ap-top">Inicio<span class="der">＋</span></div>
+      <div class="lista"><div class="equipo t" data-t="equipo"><div class="equipo-cab"><i class="ok"></i>Cámaras de casa<span class="ver t" data-t="ver">▶</span></div>
+      <div class="miniaturas">${mini("Patio", "cam1")}${mini("Entrada", "cam2")}${mini("Garage", "cam3", 1)}${mini("Fondo", "cam4")}</div></div></div>${nav("inicio")}</section>
+    <section class="scr" data-scr="live"><div class="ap-top"><span class="atras">${IC.atras}</span><span id="liveTit">Patio</span></div>
+      <div class="video t" data-t="video">${escena()}<span class="chip t" data-t="chipVivo"><i></i>EN VIVO</span><span class="hora" id="horaVivo"></span></div>
+      <div class="barra-hd"><span>Cámaras de casa</span><span class="calidad t" data-t="calidad" id="calidad">HD</span></div>
+      ${herrVivo}<div class="canales">${["Patio", "Entrada", "Garage"].map((n, i) => mini(n, "ch" + (i + 1), i === 2).replace('class="mini t"', `class="mini t${i === 0 ? " sel" : ""}"`)).join("")}</div></section>
+    <section class="scr" data-scr="play"><div class="ap-top"><span class="atras">${IC.atras}</span><span>Patio</span><span class="der" style="font-size:12px" id="okClipWrap"></span></div>
+      <div class="video t" data-t="video2">${escena()}<span class="chip rep" id="chipRep"><i></i>${A.repEnVivo ? "GRABACIÓN" : "REPRODUCCIÓN"}</span><span class="hora" id="horaRep"></span><span class="rec" id="rec">● REC 00:00</span></div>
+      <div class="fecha-ap"><span class="t" data-t="fecha" id="fechaTxt">Hoy 01/12 ▾</span></div>
+      <div class="linea t" data-t="linea"><div class="pista" id="pista">${pistaSegs()}</div><span class="cursor"></span></div>
+      <div class="linea-ayuda">Deslizá para ir hacia atrás o adelante</div>
+      ${herrRep}</section>
+    <section class="scr" data-scr="yo"><div class="ap-top">${A.yo}</div><div class="menu-yo">
+      <span class="perfil"><i>${IC.yo}</i><span>cliente@mail.com<br><small style="color:#8A8F98;font-weight:500">Cuenta</small></span></span>
+      <span class="t" data-t="album"><i>${IC.foto}</i>${A.album}</span><span><i>${IC.compartir}</i>Compartir dispositivos</span><span><i>⚙</i>Configuración</span></div>${nav("yo")}</section>
+    <section class="scr" data-scr="album"><div class="ap-top"><span class="atras">${IC.atras}</span>${A.album}</div>
+      <div class="album"><span class="mini t" data-t="clip1" style="background:#222">${escena()}<span class="play">▶</span><em>00:42</em></span><span class="mini" style="background:#222">${escena(1)}<em>00:15</em></span></div>
+      <div class="barra-acc"><span class="t" data-t="guardar">${IC.bajar}${A.guardar}</span><span>${IC.compartir}Compartir</span><span>${IC.basura}Borrar</span></div></section>
+    <div class="capa" id="capaCal"><div class="hoja"><b>Noviembre 2026</b><div class="cal">${["L", "M", "M", "J", "V", "S", "D"].map((d) => `<span class="dsem">${d}</span>`).join("")}${[26, 27, 28, 29, 30, 31].map((d) => `<span class="fuera">${d}</span>`).join("")}${Array.from({ length: 30 }, (_, i) => i + 1).map((d) => `<span class="${d >= 2 ? "con" : ""} ${d === 28 ? "t" : ""}" ${d === 28 ? 'data-t="dia"' : ""}>${d}</span>`).join("")}</div></div></div>
+    <span class="toast" id="toast"></span>`;
+    document.documentElement.style.setProperty("--app", A.color);
+  }
+
+  // ---------- motor ----------
+  let appK = "hik", A = APPS.hik, FUN = [], actual = null, paso = 0, timers = [], seg = 0, intRec = null;
+  const espera = (ms) => new Promise((r) => timers.push(setTimeout(r, ms)));
+  const el = (id) => $(`#pant [data-t="${id}"]`);
+  function limpiar() { timers.forEach(clearTimeout); timers = []; clearInterval(intRec); }
+  const PXH = 37.5;
+  function irHora(h, animar = true) {
+    const p = $("#pista"); if (!p) return;
+    p.style.transition = animar ? "" : "none";
+    p.style.transform = `translateX(${-h * PXH}px)`;
+    horaRep = h;
+  }
+  let horaRep = 17.5, fechaRep = "01-12-2026";
+  function pantalla(n) {
+    $$("#pant .scr").forEach((s) => s.classList.toggle("on", s.dataset.scr === n));
+  }
+  function base() {
+    armarPantallas(A, appK); pantalla("login"); irHora(17.5, false); fechaRep = "01-12-2026";
+    $$("#pant .t").forEach((t) => t.classList.remove("marca", "toque"));
+  }
+  async function tocar(id, larga) {
+    const t = el(id); if (!t) return;
+    const d = $("#dedo"), r = t.getBoundingClientRect(), c = $("#tkWrap").getBoundingClientRect();
+    d.style.left = (r.left - c.left + r.width / 2 - 17) + "px"; d.style.top = (r.top - c.top + r.height / 2 - 17) + "px"; d.style.opacity = 1;
+    await espera(380); t.classList.add("toque"); await espera(larga ? 900 : 220); t.classList.remove("toque"); await espera(120);
+  }
+  async function deslizar(h) {
+    const l = el("linea"), d = $("#dedo"); if (!l) return;
+    const r = l.getBoundingClientRect(), c = $("#tkWrap").getBoundingClientRect();
+    const y = r.top - c.top + r.height / 2 - 17, x0 = r.left - c.left + r.width * .35, x1 = r.left - c.left + r.width * .8;
+    const haciaAtras = h < horaRep;
+    d.style.transition = "none"; d.style.left = (haciaAtras ? x0 : x1) + "px"; d.style.top = y + "px"; d.style.opacity = 1;
+    await espera(60); d.style.transition = "left 1.6s cubic-bezier(.4,0,.2,1), top .35s, opacity .2s"; d.style.left = (haciaAtras ? x1 : x0) + "px";
+    irHora(h); await espera(1700); d.style.transition = "";
+  }
+  async function escribir(campo, txt) {
+    const s = $(`#pant [data-campo="${campo}"]`); s.classList.remove("vacio"); s.textContent = "";
+    el(campo).classList.add("foco");
+    for (const ch of txt) { s.textContent += ch; await espera(70); }
+    el(campo).classList.remove("foco");
+  }
+  function hhmmss(h) { const t = Math.round(h * 3600); return [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, "0")).join(":"); }
+  function relojes() {
+    const ahora = new Date(); const hv = 17.5 + (Date.now() / 1000 % 600) / 3600;
+    const hv2 = $("#horaVivo"); if (hv2) hv2.textContent = "01-12-2026 " + hhmmss(hv);
+    const hr = $("#horaRep"); if (hr) hr.textContent = fechaRep + " " + hhmmss(horaRep + (Date.now() / 1000 % 60) / 3600);
+  }
+  setInterval(relojes, 500);
+  function toast(txt) { const t = $("#toast"); t.textContent = txt; t.classList.add("on"); timers.push(setTimeout(() => t.classList.remove("on"), 2200)); }
+  function aplicar(p) {
+    if (p.set) {
+      if (p.set.canal) { $$('#pant .canales .mini').forEach((m, i) => m.classList.toggle("sel", i === p.set.canal - 1)); $("#liveTit").textContent = ["Patio", "Entrada", "Garage"][p.set.canal - 1]; }
+      if (p.set.calidad) $("#calidad").textContent = p.set.calidad;
+      if (p.set.fecha) { $("#fechaTxt").textContent = p.set.fecha + " ▾"; fechaRep = "28-11-2026"; }
+    }
+    if ("capa" in p) $("#capaCal").classList.toggle("on", !!p.capa);
+    if (p.seek0) irHora(p.seek0, false);
+    if ("rec" in p) {
+      const r = $("#rec"), b = el("tGrabar");
+      clearInterval(intRec);
+      if (p.rec) { seg = 0; r.classList.add("on"); b.classList.add("activo"); intRec = setInterval(() => { seg++; r.textContent = "● REC 00:" + String(seg).padStart(2, "0"); }, 1000); }
+      else { r.classList.remove("on"); b.classList.remove("activo"); }
+    }
+    if (p.clip) {
+      const c = $("#clipBox"), ok = $("#okClipWrap");
+      if (p.clip === "ini") { c.style.display = "block"; c.style.left = (horaRep * PXH) + "px"; c.style.width = "2px"; c.dataset.ini = horaRep; ok.innerHTML = `<span class="t" data-t="okClip" style="background:var(--app);color:#fff;border-radius:12px;padding:3px 10px;font-weight:700">Aceptar</span>`; el("tGrabar").classList.add("activo"); }
+      if (p.clip === "fin") { c.style.width = ((horaRep - Number(c.dataset.ini)) * PXH) + "px"; }
+      if (p.clip === "ok") { c.style.display = "none"; ok.innerHTML = ""; el("tGrabar").classList.remove("activo"); }
+    }
+    if (p.sel) el("clip1").classList.add("sel");
+  }
+  async function correrPaso(f, i) {
+    const p = f.pasos[i];
+    $("#sNum").textContent = i + 1; $("#sTxt").innerHTML = p.t;
+    $$(`.fun[data-id="${f.id}"] .pasos li`).forEach((li, k) => { li.classList.toggle("ahora", k === i); li.classList.toggle("hecho", k < i); });
+    $$("#pant .t.marca").forEach((t) => t.classList.remove("marca"));
+    if (p.scr) pantalla(p.scr);
+    if (p.seek0) irHora(p.seek0, false);
+    await espera(250);
+    if (p.tap) await tocar(p.tap, p.larga);
+    if (p.type) await escribir(p.type[0], p.type[1]);
+    if (p.seek) await deslizar(p.seek);
+    if (p.clip === "fin") { /* se estira después de deslizar */ }
+    $("#dedo").style.opacity = 0;
+    aplicar(p);
+    if (p.marca) el(p.marca)?.classList.add("marca");
+    if (p.toast) toast(p.toast);
+    if (p.espera) await espera(p.espera);
+    if (p.despues) { await espera(350); pantalla(p.despues); }
+  }
+  // Estado al empezar un paso del medio: se aplican los anteriores sin animar.
+  function adelantar(f, hasta) {
+    for (let i = 0; i < hasta; i++) {
+      const p = f.pasos[i];
+      if (p.scr) pantalla(p.scr);
+      if (p.type) { const s = $(`#pant [data-campo="${p.type[0]}"]`); s.classList.remove("vacio"); s.textContent = p.type[1]; }
+      if (p.seek) irHora(p.seek, false);
+      aplicar({ ...p, rec: undefined, ...("rec" in p && !p.rec ? { rec: false } : {}) });
+      if (p.despues) pantalla(p.despues);
+    }
+  }
+  async function reproducir(desde = 0) {
+    limpiar(); const f = actual; if (!f) return;
+    base(); paso = desde;
+    // Cada función arranca en la pantalla que le corresponde.
+    pantalla(f.pasos[0].scr || "home");
+    adelantar(f, desde);
+    for (let i = desde; i < f.pasos.length; i++) {
+      if (actual !== f) return;
+      paso = i; await correrPaso(f, i); await espera(1400);
+    }
+    $$(`.fun[data-id="${f.id}"] .pasos li`).forEach((li) => { li.classList.remove("ahora"); li.classList.add("hecho"); });
+    await espera(2400);
+    if (actual === f) reproducir(0);
+  }
+  // ---------- lista ----------
+  function renderLista() {
+    const lista = $("#funciones"); lista.innerHTML = "";
+    FUN.forEach((f) => {
+      lista.insertAdjacentHTML("beforeend", `<article class="fun" data-id="${f.id}">
+        <button class="fun-cab"><span class="hx">${IC[f.ico]}</span><span><b>${f.tit}</b><small>${f.sub}</small></span><span class="play">${IC.play}</span></button>
+        ${f.intro ? `<p class="intro-fun">${f.intro}</p>` : ""}
+        <ol class="pasos">${f.pasos.map((p) => `<li>${p.t}</li>`).join("")}</ol>
+        ${f.nota ? `<p class="nota">${f.nota}</p>` : ""}</article>`);
+    });
+    lista.insertAdjacentHTML("beforeend", `<div class="aviso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.01"/></svg><span>Las apps se actualizan seguido: los nombres y la ubicación de los botones pueden cambiar un poco según la versión y si usás Android o iPhone. Si algo no te aparece igual, escribinos.</span></div>
+      <div class="ayuda-sat"><img src="/icons/logo.png" alt="SAT"><span><b>¿Dudas con tus cámaras?</b><small>Te ayudamos por WhatsApp</small></span><a href="https://api.whatsapp.com/send?phone=5493413782085&text=${encodeURIComponent("Hola SAT, tengo una consulta sobre mis cámaras (" + A.nombre + ").")}" target="_blank" rel="noopener">WhatsApp</a></div>`);
+  }
+  function elegir(id) {
+    actual = FUN.find((f) => f.id === id) || FUN[0];
+    $$(".fun").forEach((e) => e.classList.toggle("activa", e.dataset.id === actual.id));
+    $("#vTit").textContent = actual.tit;
+    reproducir(0);
+  }
+  function setApp(k, f) {
+    appK = APPS[k] ? k : "hik"; A = APPS[appK]; FUN = FUNS(A, appK);
+    $$("[data-app]").forEach((b) => b.classList.toggle("on", b.dataset.app === appK));
+    $("#eyeApp").textContent = "App " + A.nombre + " · " + A.marca;
+    $("#vApp").textContent = A.nombre;
+    document.title = `Guía de ${A.nombre} — SAT`;
+    const previo = actual && actual.id; actual = null;
+    renderLista(); base();
+    elegir(f || previo || "ingresar");
+    try { history.replaceState(null, "", "?app=" + appK); } catch (e) {}
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-app]"); if (a) return setApp(a.dataset.app);
+    const f = e.target.closest(".fun-cab"); if (f) { const id = f.parentNode.dataset.id; if (actual && actual.id === id) reproducir(0); else elegir(id); if (innerWidth < 900) $(".visor").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  $("#bPlay").onclick = () => reproducir(0);
+  $("#bSig").onclick = () => { if (actual) reproducir(Math.min(actual.pasos.length - 1, paso + 1)); };
+  $("#bAnt").onclick = () => { if (actual) reproducir(Math.max(0, paso - 1)); };
+  const q = new URLSearchParams(location.search);
+  setApp(q.get("app") || "hik", q.get("f"));
+
+</script>
+</body>
+</html>
