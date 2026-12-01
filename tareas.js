@@ -14,16 +14,21 @@
   "use strict";
   const API = "/api/datos?coleccion=tareas";
   const BOT = "APP SAT";
-  const COLS = [
-    { id: "pendiente", t: "Pendiente", c: "#A9A397" },
-    { id: "proceso", t: "En proceso", c: "#2E86DE" },
-    { id: "espera", t: "En espera", c: "#E8741E", hint: "de un tercero" },
-    { id: "realizada", t: "Realizada", c: "#6B9E10", hint: "a controlar" },
-    { id: "terminada", t: "Terminada", c: "#2E7D32" },
+  // Colores para las columnas (el fondo y el post-it salen de tareas.css, por data-color).
+  const COLORES_COL = { amarillo: "#C99A06", azul: "#2E86DE", naranja: "#E8741E", lima: "#6B9E10", verde: "#2E7D32", rosa: "#D6336C", violeta: "#7B4B94", celeste: "#17A2A0", gris: "#8F8A7E" };
+  const COLS_DEF = [
+    { id: "pendiente", t: "Pendiente", color: "amarillo", hint: "" },
+    { id: "proceso", t: "En proceso", color: "azul", hint: "" },
+    { id: "espera", t: "En espera", color: "naranja", hint: "de un tercero" },
+    { id: "realizada", t: "Realizada", color: "lima", hint: "a controlar" },
+    { id: "terminada", t: "Terminada", color: "verde", hint: "" },
   ];
+  const MAX_COLS = 8;
+  // Columnas del tablero (cada tablero puede tener las suyas).
+  const colsDe = (B) => ((B && Array.isArray(B.columnas) && B.columnas.length >= 2) ? B.columnas : COLS_DEF)
+    .map((c) => ({ ...c, c: COLORES_COL[c.color] || COLORES_COL.gris }));
   const PALETA = [["#EDE7F3", "#7B4B94"], ["#FFF3D1", "#7A5600"], ["#FBE4E1", "#A8322A"], ["#E2EFFA", "#1F6DB5"], ["#DDF3F2", "#127F7D"], ["#E6ECEF", "#47606C"], ["#E7F3DC", "#4C7A12"], ["#FCE6EF", "#B0285A"], ["#FDEBDC", "#B4561A"]];
   const COLORES_PERSONA = ["#7B4B94", "#2E86DE", "#17A2A0", "#D6336C", "#E8741E", "#5C7A8A", "#2E7D32", "#C48409", "#6C63C4", "#B5586F", "#191816"];
-  const NOMBRE_COL = Object.fromEntries(COLS.map((c) => [c.id, c.t]));
 
   let opciones = {};
   let D = null; // lo último que mandó el servidor
@@ -144,7 +149,8 @@
     $r("tinfo").innerHTML = (B.tipo === "privado"
       ? `🔒 <span><b>Privado</b> — solo lo ves vos.</span>`
       : `👥 <span>${B.todos ? "Lo ve <b>toda la oficina</b>" : `Compartido con <b>${esc(B.miembros.filter((m) => m !== yo()).join(", ") || "nadie más")}</b>`}${B.creador ? ` · creado por ${B.creador === yo() ? "vos" : esc(B.creador)}` : ""}</span>`)
-      + `<button type="button" class="btn-areas" data-conftab="1">⚙ ${B.configura ? "Configurar tablero" : "Ver tablero"}</button>`;
+      + `<button type="button" class="btn-areas" data-conftab="1">⚙ ${B.configura ? "Configurar tablero" : "Ver tablero"}</button>`
+      + (B.configura ? `<button type="button" class="btn-areas" data-columnas="1">▦ Columnas</button>` : "");
     $r("filtros").innerHTML = FILTROS.map((f) => {
       const n = D.tareas.filter((t) => t.tablero === tableroActual && f.f(t)).length;
       return `<button type="button" class="chip ${filtro === f.id ? "on" : ""} ${f.alert && n ? "alert" : ""}" data-f="${f.id}">${f.t}${f.id === "todas" ? "" : ` <span class="n">${n}</span>`}</button>`;
@@ -153,12 +159,14 @@
       `<button type="button" class="pfilter ${persona === p ? "on" : ""}" data-p="${esc(p)}" title="${esc(p)}">${av(p)}</button>`).join(""))
       + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button>`;
     const vis = visibles();
-    $r("colnav").innerHTML = COLS.map((c) => `<button type="button" data-go="${c.id}"><span class="dot" style="background:${c.c}"></span>${c.t} <span style="color:var(--steel)">${vis.filter((t) => t.estado === c.id).length}</span></button>`).join("");
+    const COLS = colsDe(B);
+    board.style.setProperty("--ncol", COLS.length);
+    $r("colnav").innerHTML = COLS.map((c) => `<button type="button" data-go="${esc(c.id)}"><span class="dot" style="background:${c.c}"></span>${esc(c.t)} <span style="color:var(--steel)">${vis.filter((t) => t.estado === c.id).length}</span></button>`).join("");
     board.innerHTML = COLS.map((c) => {
       const ts = vis.filter((t) => t.estado === c.id).sort((a, b) => a.orden - b.orden || (a.creada || 0) - (b.creada || 0));
-      return `<section class="col ${c.id === "terminada" ? "col-term" : ""}" data-col="${c.id}">
-        <div class="col-head"><span class="dot" style="background:${c.c}"></span><span class="t">${c.t}</span><span class="c">${ts.length}</span>
-          ${c.id === "pendiente" ? `${q("mover")}<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${c.hint}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
+      return `<section class="col ${c.id === "terminada" ? "col-term" : ""}" data-col="${esc(c.id)}" data-color="${esc(c.color)}">
+        <div class="col-head"><span class="dot" style="background:${c.c}"></span><span class="t">${esc(c.t)}</span><span class="c">${ts.length}</span>
+          ${c.id === "pendiente" ? `${q("mover")}<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
         <div class="list">${ts.map(card).join("") || `<div class="empty">${c.id === "realizada" ? "Nada para controlar" : "Soltá una tarea acá"}</div>`}</div>
         ${c.id === "terminada" ? `<div class="col-foot">Se archivan solas a los 7 días</div>` : ""}
       </section>`;
@@ -329,6 +337,7 @@
     const p = e.target.closest("[data-p]"); if (p) { persona = persona === p.dataset.p ? "" : p.dataset.p; render(); return; }
     const g = e.target.closest("[data-go]"); if (g) { const c = board.querySelector(`[data-col="${g.dataset.go}"]`); board.scrollTo({ left: c.offsetLeft - 10, behavior: "smooth" }); return; }
     if (e.target.closest("[data-areas]")) { editarAreas(); return; }
+    if (e.target.closest("[data-columnas]")) { editarColumnas(actual()); return; }
     if (e.target.closest("[data-reglas]")) { editarReglas(); return; }
     if (e.target.closest("[data-avatar]")) { editarAvatar(); return; }
     const tb = e.target.closest("[data-tab]");
@@ -457,7 +466,10 @@
     const $ = (s) => capa.querySelector(s);
     const miembrosDe = () => (tab(d.tablero) || { miembros: [yo()] }).miembros;
 
-    const pintaE = () => { $("#mE").innerHTML = COLS.map((c) => `<button type="button" class="${d.estado === c.id ? "on" : ""}" data-e="${c.id}"><span class="dot" style="background:${c.c}"></span>${c.t}</button>`).join(""); };
+    const pintaE = () => {
+      const cs = colsDe(tab(d.tablero)); if (!cs.some((c) => c.id === d.estado)) d.estado = cs[0].id;
+      $("#mE").innerHTML = cs.map((c) => `<button type="button" class="${d.estado === c.id ? "on" : ""}" data-e="${esc(c.id)}"><span class="dot" style="background:${c.c}"></span>${esc(c.t)}</button>`).join("");
+    };
     const pintaA = () => {
       const B = tab(d.tablero); const priv = B && B.tipo === "privado";
       $("#mAsec").style.display = priv ? "none" : ""; if (priv) d.asignados = [yo()];
@@ -511,7 +523,7 @@
       const r = miembrosDe().filter((n) => n !== yo() && n.toLowerCase().startsWith(v));
       sugCo.innerHTML = r.map((n) => `<button type="button" data-men="${esc(n)}">${av(n, "sm")} ${esc(n)}</button>`).join("");
     });
-    $("#mTb").addEventListener("change", (e) => { d.tablero = e.target.value; pintaA(); });
+    $("#mTb").addEventListener("change", (e) => { d.tablero = e.target.value; pintaA(); pintaE(); });
 
     const agregarPaso = () => { const v = $("#mCi").value.trim(); if (!v) return; d.checklist.push({ t: v, ok: false }); $("#mCi").value = ""; pintaC(); $("#mCi").focus(); };
     const agregarCom = async () => {
@@ -732,6 +744,68 @@
       }
     });
     $("#aN").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
+  }
+
+  // ---------- columnas del tablero ----------
+  function editarColumnas(B) {
+    if (!B) return;
+    let w = colsDe(B).map((c) => ({ id: c.id, t: c.t, color: c.color, hint: c.hint || "" }));
+    let restablecer = false;
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal" style="max-width:560px"><div class="m-head"><input value="Columnas de ${esc(B.nombre)}" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="cX">×</button></div>
+      <div style="padding:4px 18px 10px"><div class="small-note" style="margin-bottom:12px">Renombralas, cambiales el color, ordenalas con las flechas o sumá nuevas (hasta ${MAX_COLS}). La primera es donde entran las tareas nuevas y la última la de terminadas (se archivan a los 7 días). Si sacás una columna, sus tareas vuelven a la primera.</div>
+        <div id="cL" class="cols-ed"></div>
+        <div class="addrow"><button type="button" id="cAdd">+ Agregar columna</button><span class="sp"></span><button type="button" class="btn2" id="cRes">Volver a las de siempre</button></div></div>
+      <div class="m-foot"><span class="sp"></span><button type="button" class="btn2" id="cC">Cancelar</button><button type="button" class="btn-ok" id="cOk">Guardar</button></div></div>`;
+    capas.appendChild(capa);
+    const $ = (x) => capa.querySelector(x);
+    const pinta = () => {
+      const n = w.length;
+      $("#cL").innerHTML = w.map((c, i) => {
+        const fija = c.id === "pendiente" ? "Entran las nuevas" : c.id === "terminada" ? "Terminadas" : c.id === "realizada" ? "Avisa para controlar" : "";
+        const uso = D.tareas.filter((t) => t.tablero === B.id && t.estado === c.id).length;
+        const medio = i > 0 && i < n - 1;
+        return `<div class="col-ed" data-color="${c.color}">
+          <div class="col-ed-top"><span class="dot" style="background:${COLORES_COL[c.color]}"></span>
+            <input type="text" data-in="${i}" value="${esc(c.t)}" maxlength="24" aria-label="Nombre de la columna">
+            ${fija ? `<span class="fija">${fija}</span>` : ""}<span class="uso">${uso}</span>
+            <button type="button" class="mini-b" data-up="${i}" ${medio && i > 1 ? "" : "disabled"} aria-label="Subir">◀</button>
+            <button type="button" class="mini-b" data-dn="${i}" ${medio && i < n - 2 ? "" : "disabled"} aria-label="Bajar">▶</button>
+            <button type="button" class="x" data-rm="${i}" ${medio ? "" : "disabled style='opacity:.25;cursor:not-allowed'"} title="${medio ? (uso ? `Sacar (sus ${uso} tarea(s) vuelven a ${esc(w[0].t)})` : "Sacar") : "Esta columna no se puede sacar"}" aria-label="Sacar">×</button></div>
+          <div class="col-ed-colores">${Object.keys(COLORES_COL).map((k) => `<button type="button" class="sw ${c.color === k ? "on" : ""}" data-col="${i}" data-k="${k}" style="background:${COLORES_COL[k]}" title="${k}" aria-label="Color ${k}"></button>`).join("")}
+            <input type="text" class="hint-in" data-hint="${i}" value="${esc(c.hint)}" maxlength="24" placeholder="aclaración (opcional)"></div></div>`;
+      }).join("");
+      $("#cAdd").disabled = w.length >= MAX_COLS;
+    };
+    pinta();
+    capa.addEventListener("input", (e) => {
+      const i = e.target.dataset.in; if (i != null) { w[+i].t = e.target.value; restablecer = false; }
+      const h = e.target.dataset.hint; if (h != null) { w[+h].hint = e.target.value; restablecer = false; }
+    });
+    capa.addEventListener("click", async (e) => {
+      const sw = e.target.closest("[data-k]"); if (sw) { w[+sw.dataset.col].color = sw.dataset.k; restablecer = false; pinta(); return; }
+      const up = e.target.closest("[data-up]"); if (up && !up.disabled) { const i = +up.dataset.up; [w[i - 1], w[i]] = [w[i], w[i - 1]]; restablecer = false; pinta(); return; }
+      const dn = e.target.closest("[data-dn]"); if (dn && !dn.disabled) { const i = +dn.dataset.dn; [w[i + 1], w[i]] = [w[i], w[i + 1]]; restablecer = false; pinta(); return; }
+      const rm = e.target.closest("[data-rm]"); if (rm && !rm.disabled) { w.splice(+rm.dataset.rm, 1); restablecer = false; pinta(); return; }
+      if (e.target.closest("#cAdd")) {
+        if (w.length >= MAX_COLS) return;
+        const usados = new Set(w.map((c) => c.color)); const libre = Object.keys(COLORES_COL).find((k) => !usados.has(k)) || "gris";
+        w.splice(w.length - 1, 0, { id: "c_" + Date.now().toString(36), t: "Nueva columna", color: libre, hint: "" }); restablecer = false; pinta();
+        const ins = capa.querySelectorAll("[data-in]"); const el = ins[ins.length - 2]; if (el) { el.focus(); el.select(); }
+        return;
+      }
+      if (e.target.closest("#cRes")) { w = COLS_DEF.map((c) => ({ ...c })); restablecer = true; pinta(); return; }
+      if (e.target === capa || e.target.closest("#cX") || e.target.closest("#cC")) return capa.remove();
+      if (e.target.closest("#cOk")) {
+        if (w.some((c) => !c.t.trim())) return toast("Hay una columna sin nombre");
+        const se = w.map((c) => c.id); const pierden = D.tareas.filter((t) => t.tablero === B.id && !se.includes(t.estado)).length;
+        if (pierden && !confirm(`${pierden} tarea(s) quedan sin columna y vuelven a «${w[0].t.trim()}». ¿Seguimos?`)) return;
+        try {
+          await accion(restablecer ? { accion: "columnas", id: B.id, restablecer: true } : { accion: "columnas", id: B.id, columnas: w.map((c) => ({ ...c, t: c.t.trim(), hint: c.hint.trim() })) });
+          capa.remove(); toast("Columnas actualizadas");
+        } catch (err) { /* ya avisó */ }
+      }
+    });
   }
 
   // ---------- ⚡ tareas automáticas (solo administradores) ----------
