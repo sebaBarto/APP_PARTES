@@ -787,7 +787,7 @@
           if (pr.dataset.probar === "presupuesto" && r.diag && !r.nuevas) {
             const g = r.diag;
             const msg = g.error ? `No pude leer los servicios: <b>${esc(g.error)}</b>`
-              : `Leí <b>${g.leidos}</b> servicio(s) pendiente(s), <b>${g.deOficina}</b> de oficina (ya tienen su post-it).<br><small>Tipos: ${g.tipos.map(([k, n]) => esc(k) + " (" + n + ")").join(" · ") || "ninguno"}</small>`;
+              : `Leí <b>${g.leidos}</b> servicio(s) pendiente(s), <b>${g.deOficina}</b> de oficina (ya tienen su post-it).<br><small>Columna de tipo: <b>${esc(g.columnaTipo || "no la encontré")}</b> · Tipos: ${g.tipos.map(([k, n]) => esc(k) + " (" + n + ")").join(" · ") || "ninguno"}${g.columnaTipo ? "" : "<br>Columnas del archivo «" + esc(g.archivo) + "»: " + (g.columnas || []).map(esc).join(", ")}</small>`;
             toast(msg, 12000);
             return;
           }
