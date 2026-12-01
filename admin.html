@@ -1386,6 +1386,8 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       </div>
       <label>Cobrador asignado (opcional)</label>
       <select id="mapCobrador"></select>
+      <label>Tipo de servicio (opcional — los «servicio técnico de oficina» crean solos su tarea en el tablero Presupuesto)</label>
+      <select id="mapTipo"></select>
 
       <p class="subtitle" style="margin-top:14px;">Vista previa (primeras filas):</p>
       <table id="previewTable"><thead></thead><tbody></tbody></table>
@@ -3752,6 +3754,7 @@ const mapSelects = {
   numero_cliente: document.getElementById("mapNumeroCliente"),
   numero_abonado: document.getElementById("mapNumeroAbonado"),
   cobrador: document.getElementById("mapCobrador"),
+  tipo: document.getElementById("mapTipo"),
 };
 
 // Cada persona entra con su usuario y su clave de la app (así el registro de
@@ -16610,7 +16613,7 @@ function setupMapping() {
   const savedMap = JSON.parse(localStorage.getItem(MAP_KEY) || "{}");
   Object.entries(mapSelects).forEach(([field, select]) => {
     select.innerHTML = "";
-    if (field === "localidad" || field === "telefono" || field === "fecha_ingreso") {
+    if (field === "localidad" || field === "telefono" || field === "fecha_ingreso" || field === "tipo") {
       const emptyOpt = document.createElement("option");
       emptyOpt.value = "";
       emptyOpt.textContent = "(sin usar)";
@@ -16645,7 +16648,7 @@ function renderPreview() {
   const map = currentMapping();
   localStorage.setItem(MAP_KEY, JSON.stringify(map));
 
-  const cols = ["numero_servicio", "cliente", "direccion", "localidad", "telefono", "fecha_ingreso", "tarea", "numero_cliente", "numero_abonado", "cobrador"];
+  const cols = ["numero_servicio", "cliente", "direccion", "localidad", "telefono", "fecha_ingreso", "tarea", "numero_cliente", "numero_abonado", "cobrador", "tipo"];
   previewTable.querySelector("thead").innerHTML =
     "<tr>" + cols.map((c) => `<th>${c}</th>`).join("") + "</tr>";
 
@@ -16677,6 +16680,7 @@ uploadBtn.addEventListener("click", async () => {
     if (map.numero_cliente) item.numero_cliente = String(row[map.numero_cliente] ?? "").trim();
     if (map.numero_abonado) item.numero_abonado = String(row[map.numero_abonado] ?? "").trim();
     if (map.cobrador) item.cobrador = String(row[map.cobrador] ?? "").trim();
+    if (map.tipo) item.tipo = String(row[map.tipo] ?? "").trim();
     return item;
   }).filter((item) => item.numero_servicio || item.cliente);
 

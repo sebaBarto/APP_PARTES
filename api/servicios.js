@@ -25,6 +25,20 @@ const XLSX = require("xlsx");
 const { getAccessToken } = require("../lib/google-auth");
 const { parsearServiciosPendientes } = require("../lib/servicios-pendientes-parser");
 
+// Cada servicio técnico de oficina que entra crea solo su post-it en el
+// tablero «Presupuesto» de Tareas (ver lib/tareas.js). Tiene tope de tiempo:
+// si GitHub tarda, la lista de servicios igual se devuelve.
+async function tareasDePresupuestoAutomaticas(servicios) {
+  try {
+    const { sincronizarServicios } = require("../lib/tareas");
+    const { enviarASeleccionados } = require("../lib/push-sender");
+    await Promise.race([
+      sincronizarServicios(servicios, { push: (n, a) => enviarASeleccionados(n, a) }),
+      new Promise((r) => setTimeout(r, 4000)),
+    ]);
+  } catch (e) { /* nunca frena la lista de servicios */ }
+}
+
 async function leerDesdeDrive() {
   const folderId = process.env.SERVICIOS_DRIVE_FOLDER_ID;
   if (!folderId) return null; // no configurado — el llamador cae al respaldo
@@ -123,6 +137,7 @@ module.exports = require("../lib/auditoria").conAuditoria("servicios", async (re
       if (desdeDrive !== null) {
         res.setHeader("X-Servicios-Fuente", "drive");
         guardarRespaldoGitHub(desdeDrive).catch(() => {});
+        await tareasDePresupuestoAutomaticas(desdeDrive);
         res.status(200).json(desdeDrive);
         return;
       }
@@ -184,6 +199,7 @@ module.exports = require("../lib/auditoria").conAuditoria("servicios", async (re
         return;
       }
 
+      await tareasDePresupuestoAutomaticas(body);
       res.status(200).json({ ok: true, count: body.length });
     } catch (err) {
       res.status(500).json({ error: "Error interno al guardar los datos" });
