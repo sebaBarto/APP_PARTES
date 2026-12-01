@@ -751,6 +751,16 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // Tareas automáticas (ver lib/tareas-auto.js). A la mañana (solo=tareas) también
+  // manda el resumen del día a cada uno; en las otras corridas solo revisa.
+  const tareasAuto = (resumen) => require("../lib/tareas-auto").revisarAutomaticas({ forzar: true, resumen, push: (n, a) => enviarASeleccionados(n, a) }).catch((e) => ({ error: e.message }));
+  // La corrida de la mañana (cron de las 11 UTC = entre las 8 y las 9 en Argentina) es solo de Tareas.
+  const horaAr = new Date(Date.now() - 3 * 3600e3).getUTCHours();
+  if ((req.query && req.query.solo === "tareas") || horaAr < 9) {
+    res.status(200).json({ ok: true, tareas: await tareasAuto(true) });
+    return;
+  }
+
   try {
     const ghHeaders = {
       Authorization: `Bearer ${process.env.GITHUB_DATA_TOKEN}`,
@@ -780,8 +790,9 @@ module.exports = async (req, res) => {
     try { const C = require("../lib/campana-llaves"); campanasLlaves = await C.chequearCampanas(C.ghDirecto(), Date.now()); } catch (e) { campanasLlaves = "error: " + e.message; }
 
     await guardarJSON(ghHeaders, ESTADO_PATH, estado, shaEstado);
+    const tareasAutomaticas = await tareasAuto(false);
 
-    res.status(200).json({ ok: true, guardia_notificada: tecnicoDeGuardia || null, recordatorio_en_calle: tecnicosRecordados || null, felicitacion_semanal: ganadoresSemana || null, recordatorio_devolver: recordadosDevolver || null, resumen_semanal: resumenSemanal || null, instalaciones_avisadas: instalacionesAvisadas || null, propuestas_3d: propuestasAvisadas, vencimientos: vencimientosAvisados, stock_envios: enviosStock, stock_cuadre: cuadreStock, campanas_llaves: campanasLlaves });
+    res.status(200).json({ ok: true, tareas_automaticas: tareasAutomaticas, guardia_notificada: tecnicoDeGuardia || null, recordatorio_en_calle: tecnicosRecordados || null, felicitacion_semanal: ganadoresSemana || null, recordatorio_devolver: recordadosDevolver || null, resumen_semanal: resumenSemanal || null, instalaciones_avisadas: instalacionesAvisadas || null, propuestas_3d: propuestasAvisadas, vencimientos: vencimientosAvisados, stock_envios: enviosStock, stock_cuadre: cuadreStock, campanas_llaves: campanasLlaves });
   } catch (err) {
     res.status(500).json({ error: "Error interno en el cron diario", detail: String(err.message || err) });
   }

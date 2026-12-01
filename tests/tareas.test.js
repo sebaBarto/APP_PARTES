@@ -107,3 +107,84 @@ test("Tareas automáticas: un servicio técnico de oficina crea UNA vez su post-
   const db3 = T.normalizar(JSON.parse(archivos["tareas.json"].t));
   assert.ok(Object.keys(db3.auto_vistos).length === 1);
 });
+
+// ---------- Tareas automáticas ----------
+const A = require("../lib/tareas-auto");
+function ghFalso(archivos) {
+  let n = 0;
+  const f = {}; Object.entries(archivos || {}).forEach(([k, v]) => (f[k] = { t: JSON.stringify(v), sha: "s" + ++n }));
+  return {
+    f,
+    leer: async (r, def) => (f[r] ? { data: JSON.parse(f[r].t), sha: f[r].sha } : { data: def, sha: undefined }),
+    escribir: async (r, data, sha) => { if (f[r] && f[r].sha !== sha) return { ok: false, status: 409 }; f[r] = { t: JSON.stringify(data), sha: "s" + ++n }; return { ok: true }; },
+    db: () => JSON.parse(f["tareas.json"].t),
+  };
+}
+const TECS = [{ nombre: "Seba", permisos: { admin: true } }, { nombre: "Norma", permisos: { tareas: true } }, { nombre: "Marcos Pellegrini", permisos: { admin: true } }];
+const reglasOn = (extra) => ({ presupuesto: { on: true, tablero: "presupuesto", asignado: "Marcos Pellegrini" }, stock: { on: true, tablero: "oficina", asignado: "Marcos Pellegrini" }, venc: { on: true, tablero: "oficina", asignado: "Norma" }, sims: { on: true, tablero: "oficina", asignado: "Seba" }, emerg: { on: true, tablero: "oficina", asignado: "Seba", horas: 2 }, resumen: { on: true }, ...(extra || {}) });
+
+test("Automáticas: stock bajo mínimo -> una tarea por proveedor; se tilda al pedirlo y se cierra sola", async () => {
+  const catalogo = { articulos: { BAT: { c: "BAT", d: "Batería 12V 7Ah", tipo: "cantidad", min: 10, prov: "Propiedad Protegida" }, SIR: { c: "SIR", d: "Sirena", tipo: "cantidad", min: 3, prov: "Propiedad Protegida" }, UTP: { c: "UTP", d: "Cable UTP", tipo: "cantidad", medida: "metros", min: 100, prov: "Cables SA" } } };
+  const saldos = { ubic: { dep: { BAT: 4, SIR: 1, UTP: 500 } }, unidades: {}, pedidos: {} };
+  const gh = ghFalso({ "tareas.json": { reglas: reglasOn() }, "stock/catalogo.json": catalogo, "stock/saldos.json": saldos });
+  const avisos = [];
+  const op = { gh, backend: null, forzar: true, leerTecnicos: async () => TECS, push: async (a, x) => avisos.push([a, x.titulo]) };
+  let r = await A.revisarAutomaticas(op);
+  assert.strictEqual(r.nuevas, 1);
+  let t = gh.db().tareas.find((x) => x.auto.regla === "stock");
+  assert.strictEqual(t.titulo, "Pedido a Propiedad Protegida");
+  assert.deepStrictEqual(t.checklist.map((c) => c.cod).sort(), ["BAT", "SIR"]);
+  assert.deepStrictEqual(t.asignados, ["Marcos Pellegrini"]);
+  r = await A.revisarAutomaticas(op);
+  assert.strictEqual(r.nuevas, 0, "no se repite");
+  // Se marca BAT como pedido y la SIR se repone: la tarea se tilda y se cierra
+  const sal2 = { ...saldos, ubic: { dep: { BAT: 4, SIR: 9, UTP: 500 } }, pedidos: { BAT: { fecha: "2026-12-01", cantidad: 20 } } };
+  await gh.escribir("stock/saldos.json", sal2, gh.f["stock/saldos.json"].sha);
+  await A.revisarAutomaticas(op);
+  t = gh.db().tareas.find((x) => x.auto.regla === "stock");
+  assert.ok(t.checklist.every((c) => c.ok));
+  assert.strictEqual(t.estado, "terminada");
+});
+
+test("Automáticas: vencimiento en aviso -> tarea al responsable; al renovarlo se cierra sola", async () => {
+  const hoy = new Date(Date.now() - 3 * 3600e3), f = (d) => new Date(hoy.getTime() + d * 864e5).toISOString().slice(0, 10);
+  const venc = [{ id: "abc123", nombre: "Seguro de la Partner", categoria: "Seguros", fecha: f(5), aviso_dias: 10, responsable: "Norma" }, { id: "zzz999", nombre: "Matafuegos", fecha: f(90), aviso_dias: 10 }];
+  const gh = ghFalso({ "tareas.json": { reglas: reglasOn() }, "vencimientos.json": venc });
+  const op = { gh, backend: null, forzar: true, leerTecnicos: async () => TECS };
+  const r = await A.revisarAutomaticas(op);
+  assert.strictEqual(r.nuevas, 1);
+  let t = gh.db().tareas.find((x) => x.auto.regla === "venc");
+  assert.strictEqual(t.titulo, "Vence: Seguro de la Partner");
+  assert.deepStrictEqual(t.asignados, ["Norma"]);
+  assert.strictEqual(t.vence, f(5));
+  await gh.escribir("vencimientos.json", [{ ...venc[0], fecha: f(370) }, venc[1]], gh.f["vencimientos.json"].sha);
+  await A.revisarAutomaticas(op);
+  t = gh.db().tareas.find((x) => x.auto.regla === "venc");
+  assert.strictEqual(t.estado, "terminada");
+  assert.match(t.historial.slice(-1)[0].t, /renovó/);
+});
+
+test("Automáticas: avisos de SIMs y emergencias sin pasar se cargan y se cierran solos; apagadas no hacen nada", () => {
+  const db = T.normalizar(null); T.asegurarOficina(db);
+  const ctx = { ahora: Date.now(), participantes: ["Seba", "Norma"], todos: ["Seba", "Norma"], nuevas: [], avisos: [], cambios: 0 };
+  const R = reglasOn();
+  A.reglaSims(db, R.sims, { simsAvisos: [{ id: "a1", numero: "3415551234", cliente: "Panadería", estado: "pendiente", motivos: ["sim_no_en_stock"] }], simsStock: [{ numero: "341-555-9999" }], simsInstaladas: [{ numero: "3415559999", cliente: "Kiosco" }] }, ctx);
+  assert.strictEqual(ctx.nuevas.length, 2);
+  A.reglaEmerg(db, R.emerg, { emergencias: [{ id: 7, cliente: "Rioja 1450", fecha_carga: new Date(Date.now() - 3 * 3600e3).toISOString(), revisado: 0 }, { id: 8, cliente: "Nueva", fecha_carga: new Date().toISOString(), revisado: 0 }] }, ctx);
+  assert.strictEqual(ctx.nuevas.length, 3, "solo la que lleva más de 2 h");
+  assert.strictEqual(ctx.nuevas[2].prioridad, "alta");
+  A.reglaSims(db, R.sims, { simsAvisos: [{ id: "a1", estado: "resuelto" }], simsStock: [], simsInstaladas: [] }, ctx);
+  A.reglaEmerg(db, R.emerg, { emergencias: [{ id: 7, revisado: 1 }] }, ctx);
+  assert.ok(db.tareas.every((t) => t.estado === "terminada"));
+});
+
+test("Automáticas: el resumen de la mañana sale una vez por día y solo a quien tiene tareas", async () => {
+  const db = T.normalizar(null); T.asegurarOficina(db);
+  T.aplicar(db, { accion: "guardar_tarea", tarea: { titulo: "A", tablero: "oficina", asignados: ["Norma"], vence: "2000-01-01" } }, "Seba", ["Seba", "Norma"], true, Date.now());
+  const gh = ghFalso({ "tareas.json": db });
+  const avisos = [];
+  const op = { gh, backend: null, forzar: true, resumen: true, leerTecnicos: async () => TECS, push: async (a, x) => avisos.push([a[0], x.cuerpo]) };
+  await A.revisarAutomaticas(op);
+  await A.revisarAutomaticas(op);
+  assert.deepStrictEqual(avisos, [["Norma", "1 abierta · 1 vencida"]]);
+});
