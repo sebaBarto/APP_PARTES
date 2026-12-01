@@ -20263,6 +20263,7 @@ const DEP_MODO_ICO = {
   recibir: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
   inventario: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
   consultar: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  tablero: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
 };
 document.querySelectorAll("#depModos [data-modo]").forEach((b) => {
   if (b.querySelector(".stk-modo-ico")) return;
@@ -20295,8 +20296,34 @@ function depPintarBandeja() {
     if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.remove("stk-resalta"); void el.offsetWidth; el.classList.add("stk-resalta"); }
   }));
 }
+// Tablero para mover el stock arrastrando (mover-stock.js, el mismo del admin).
+let depTablero = null;
+function depMontarTablero() {
+  if (depTablero) { depTablero.recargar(); return; }
+  depTablero = TableroMover.montar(document.getElementById("depTablero"), {
+    api: (metodo, query, cuerpo) => stkApi(metodo, query, cuerpo),
+    quien: tecnicoLogueado,
+    avisar: (t, tipo) => stkAviso(t, tipo === "err" ? "err" : "ok"),
+    servicios: async () => {
+      await depCargarServicios();
+      const hoy = fechaLocalISO();
+      return depServiciosAgendados().filter((x) => x.fecha === hoy).map((x) => ({ numero: x.numero, cliente: x.cliente, tecnico: x.tecnico || x.tecnicoCrono, hora: x.hora, tarea: x.tarea }));
+    },
+    clientes: async () => { try { await cargarClientesGeneral(); } catch (e) { /* sin lista */ } return (clientesGeneralCache || []).map((c) => ({ nombre: c.nombre, numero: c.numero_cliente })); },
+    escanear: (resolver) => abrirEscanerStock({
+      titulo: () => "Tablero · buscar",
+      estado: () => ({ ahora: "La etiqueta o el N° de serie: te muestro dónde está" }),
+      leerCuadro: (textos) => { const d = elegirCodigoDelCuadro(textos, depCatalogo(), depSaldos(), ""); return d.usar ? resolver(d.usar) : { ok: false, texto: "No leí un código que sirva" }; },
+      usar: (t) => resolver(t),
+      describir: () => ({ texto: "", util: true }),
+      cerrarSi: (r) => !!r.cerrar,
+    }),
+    alCambiar: () => { depCargar().catch(() => {}); },
+  });
+}
 function depMostrarModo() {
   document.getElementById("screen-deposito").dataset.modo = depModo;
+  if (depModo === "tablero") depMontarTablero();
   document.querySelectorAll("#depModos [data-modo]").forEach((b) => b.classList.toggle("activo", b.dataset.modo === depModo));
   document.querySelectorAll("#depFormas [data-forma]").forEach((b) => b.classList.toggle("activo", b.dataset.forma === depForma));
   document.getElementById("depFormaAyuda").innerHTML = escapeHtml(depForma === "lote"
@@ -20320,10 +20347,10 @@ function depMostrarModo() {
   depPintarSolicitudes();
   depPintarCola();
   depPintarBandeja();
-  document.getElementById("depConfirmarBtn").classList.toggle("hidden", depModo === "consultar");
+  document.getElementById("depConfirmarBtn").classList.toggle("hidden", depModo === "consultar" || depModo === "tablero");
   // La barra de abajo se esconde si solo queda «Volver» (que está arriba): al cambiar de modo hay que
   // volver a mostrarla, o el botón de confirmar no aparece si se entró estando en Consultar.
-  { const bar = document.getElementById("depConfirmarBtn").closest(".action-bar"); if (bar) bar.classList.toggle("solo-volver", depModo === "consultar" && !!bar.querySelector(".volver-arriba")); }
+  { const bar = document.getElementById("depConfirmarBtn").closest(".action-bar"); if (bar) bar.classList.toggle("solo-volver", (depModo === "consultar" || depModo === "tablero") && !!bar.querySelector(".volver-arriba")); }
   depCanasta.render(); depBotonTexto();
 }
 document.querySelectorAll("#depModos [data-modo]").forEach((b) => b.addEventListener("click", () => {

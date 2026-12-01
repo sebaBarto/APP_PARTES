@@ -11,6 +11,7 @@ const APP_SHELL = [
   "./sims-utils.js",
   "./stock-utils.js",
   "./tablero-stock.js",
+  "./mover-stock.js",
   "./croquis-utils.js",
   "./equipo-utils.js",
   "./croquis-3d.js",

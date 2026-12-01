@@ -7106,6 +7106,174 @@ test("Stock en la APP: el depósito entrega escaneando (etiqueta SAT + N° de un
   await ctx.close();
 });
 
+// Servidor de stock de mentira con la misma lógica que el real (stock-utils.js): mover y confirmar envíos.
+function servidorStockTablero(S, inicial) {
+  const catalogo = { articulos: {
+    20100: { c: "20100", d: "SENSOR PIR PARADOX 476", tipo: "unidad", formatos: [] },
+    20200: { c: "20200", d: "BATERIA 12V 7AH", tipo: "cantidad" },
+    20300: { c: "20300", d: "CABLE 4 HILOS", tipo: "cantidad", medida: "metros" },
+    20400: { c: "20400", d: "CHIP PERSONAL JASPER", tipo: "sim" },
+  }, proveedores: {} };
+  const est = { saldos: inicial || { inicializado: "2026-11-01", vehiculos: ["Kangoo gris"], ubic: { dep: { 20100: 3, 20200: 10, 20400: 5 }, dcm: { 20100: 1 }, "tec:Cristian": { 20200: 1 }, "veh:Kangoo gris": { 20300: 100 } }, unidades: { "PIR-0001": { c: "20100", u: "dep" }, "PIR-0002": { c: "20100", u: "dep" }, "PIR-0900": { c: "20100", u: "dcm" } }, pedidos: {}, envios: [] }, posts: [], movs: [] };
+  est.manejar = (route, quien) => {
+    const req = route.request(), u = req.url();
+    const json = (o, st) => route.fulfill({ status: st || 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (req.method() === "GET") {
+      if (/movimientos=/.test(u)) return json(est.movs);
+      return json({ catalogo, saldos: est.saldos, conciliacion: { marcas: [], corridas: [] } });
+    }
+    const b = JSON.parse(req.postData()); est.posts.push(b);
+    if (b.accion === "mover") {
+      const enMano = !!(b.en_mano && b.en_mano.clave === "1234");
+      if (b.en_mano && !enMano) return json({ error: "La clave no es correcta" }, 403);
+      const x = S.moverStock(est.saldos, b.items, { tipo: "movimiento", de: b.de, a: b.a, por: quien, fecha: new Date().toISOString(), motivo: b.motivo, confirmar: /^tec:/.test(b.a) && b.a !== "tec:" + quien && !enMano, deFlexible: /^(cli|com):/.test(b.de) && /^(dep|dcm|gar)$/.test(b.a) }, catalogo);
+      if (x.error) return json({ error: x.error }, 409);
+      est.saldos = x.saldos; est.movs.push(...x.movs);
+      return json({ ok: true, envio: x.envio || undefined, movimientos: x.movs.length });
+    }
+    if (b.accion === "confirmar_envio") {
+      const x = S.cerrarEnvio(est.saldos, b.id, { accion: b.accion_envio === "rechazar" ? "rechazar" : "recibi", destino: b.destino, por: quien });
+      if (x.error) return json({ error: x.error }, 409);
+      est.saldos = x.saldos; est.movs.push(...x.movs);
+      return json({ ok: true, envio: x.envio });
+    }
+    return json({ ok: true });
+  };
+  return est;
+}
+
+test("Stock → Tablero (admin): se arrastra material entre columnas, con N° de serie, «en camino» al técnico, deshacer, buscar un N° de serie y lo que vuelve de un cliente", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 1500, height: 950 });
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const S = require(require("path").join(__dirname, "..", "stock-utils.js"));
+  const srv = servidorStockTablero(S);
+  await page.route("**/api/**", (route) => {
+    const u = route.request().url();
+    if (u.includes("coleccion=stock")) return srv.manejar(route, "Oficina");
+    if (u.includes("/api/cronograma")) { const d = new Date(), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ tareas: [{ fecha: hoy, tecnico: "CRISTIAN", hora_inicio: "09:00", tarea: "Instalación: Panadería Sur\nMitre 100" }, { fecha: hoy, tecnico: "CRISTIAN", hora_inicio: "13:00", tarea: "ALMUERZO" }] }) }); }
+    if (u.includes("coleccion=clientes")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ nombre: "Panadería Sur", numero_cliente: "1203" }]) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => { localStorage.removeItem("tmOcultas"); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabStockBtn").click(); });
+  assert.strictEqual((await page.textContent('#stkSub [data-stk="tablero"]')).trim(), "Resumen");
+  await page.click('#stkSub [data-stk="mover"]');
+  await page.waitForSelector("#stkMover .tm-col");
+  assert.deepStrictEqual(await page.$$eval("#stkMover .tm-col", (c) => c.map((x) => x.dataset.k)), ["dep", "dcm", "veh:Kangoo gris", "tec:Cristian", "gar"]);
+  assert.strictEqual(await page.locator('#stkMover .tm-art[data-c="20400"]').count(), 0, "los SIMs no van en este tablero");
+  // Servicios de hoy (el almuerzo no es un servicio)
+  await page.waitForSelector("#stkMover .tm-svc");
+  assert.strictEqual(await page.locator("#stkMover .tm-svc").count(), 1);
+  assert.match(await page.textContent("#stkMover .tm-svc"), /Panadería Sur[\s\S]*va CRISTIAN/);
+  // 1) Batería: Depósito → Cristian, queda en camino; «Deshacer» cancela el envío.
+  await page.dragAndDrop('.tm-col[data-k="dep"] .tm-art[data-c="20200"]', '.tm-col[data-k="tec:Cristian"]');
+  await page.waitForSelector(".tm-dlg");
+  await page.fill(".tm-dlg .tm-step input", "3");
+  await page.click(".tm-dlg [data-si]");
+  await page.waitForSelector(".tm-toast");
+  assert.deepStrictEqual(srv.posts[0], { accion: "mover", de: "dep", a: "tec:Cristian", items: [{ c: "20200", cant: 3, unidades: [], de: "dep" }], op_id: srv.posts[0].op_id });
+  assert.match(await page.textContent('.tm-col[data-k="tec:Cristian"]'), /En camino desde Depósito/);
+  assert.match(await page.textContent(".tm-toast"), /BATERIA 12V 7AH ×3 → Cristian \(en camino\)/);
+  await page.click(".tm-toast button");
+  await page.waitForFunction(() => /Deshecho/.test((document.querySelector(".tm-toast") || {}).textContent || ""));
+  assert.deepStrictEqual([srv.posts[1].accion, srv.posts[1].accion_envio], ["confirmar_envio", "rechazar"]);
+  assert.strictEqual(srv.saldos.ubic.dep["20200"], 10);
+  assert.doesNotMatch(await page.textContent('.tm-col[data-k="tec:Cristian"]'), /En camino/);
+  // 2) PIR con N° de serie: Depósito → Kangoo; se eligen los N°; deshacer lo vuelve.
+  await page.dragAndDrop('.tm-col[data-k="dep"] .tm-art[data-c="20100"]', '.tm-col[data-k="veh:Kangoo gris"]');
+  await page.waitForSelector(".tm-dlg .tm-sers");
+  assert.deepStrictEqual(await page.$$eval(".tm-dlg .tm-sers input", (i) => i.map((x) => [x.value, x.checked])), [["PIR-0001", true], ["PIR-0002", false]]);
+  assert.match(await page.textContent(".tm-dlg"), /sin N° de serie \(hay 1\)/);
+  await page.check('.tm-dlg .tm-sers input[value="PIR-0002"]');
+  await page.click(".tm-dlg [data-si]");
+  await page.waitForSelector(".tm-toast");
+  assert.deepStrictEqual(srv.posts[2].items, [{ c: "20100", cant: 2, unidades: ["PIR-0001", "PIR-0002"], de: "dep" }]);
+  assert.strictEqual(srv.saldos.unidades["PIR-0002"].u, "veh:Kangoo gris");
+  await page.click(".tm-toast button");
+  await page.waitForFunction(() => /Deshecho/.test((document.querySelector(".tm-toast") || {}).textContent || ""));
+  assert.deepStrictEqual([srv.posts[3].de, srv.posts[3].a, srv.posts[3].items[0].unidades], ["veh:Kangoo gris", "dep", ["PIR-0001", "PIR-0002"]]);
+  assert.strictEqual(srv.saldos.unidades["PIR-0002"].u, "dep");
+  // 3) Buscar un N° de serie: lo encuentra y lo deja elegido.
+  await page.fill("#stkMover [data-buscar]", "PIR-0900");
+  await page.press("#stkMover [data-buscar]", "Enter");
+  await page.waitForSelector('.tm-col[data-k="dcm"] .tm-art.elegida[data-c="20100"]');
+  assert.match(await page.textContent('.tm-col[data-k="dcm"] .tm-art.elegida'), /PIR-0900/);
+  await page.fill("#stkMover [data-buscar]", "");
+  // 4) Vuelve de un cliente: usado, anda bien → Depósito de comodatos.
+  await page.click("#stkMover [data-vuelve]");
+  await page.fill("#tmVCli", "Panadería Sur");
+  await page.fill("#tmVArt", "BATERIA 12V 7AH · 20200");
+  await page.fill("#tmVCant", "2");
+  await page.check('input[name=tmVComo][value="dcm"]');
+  await page.click(".tm-dlg [data-si]");
+  await page.waitForSelector(".tm-toast");
+  const v = srv.posts[srv.posts.length - 1];
+  assert.deepStrictEqual([v.accion, v.de, v.a, v.items], ["mover", "cli:Panadería Sur", "dcm", [{ c: "20200", cant: 2, unidades: [] }]]);
+  assert.match(await page.textContent('.tm-col[data-k="dcm"]'), /BATERIA 12V 7AH[\s\S]*2/);
+  // 5) Movimientos de hoy
+  await page.click("#stkMover [data-hoy]");
+  await page.waitForFunction(() => /Todo lo de hoy[\s\S]*BATERIA/.test(document.querySelector(".tm-cajon").textContent) && !/Cargando/.test(document.querySelector(".tm-cajon").textContent));
+  assert.match(await page.textContent(".tm-cajon"), /Los tuyos en el tablero[\s\S]*volvió de Panadería Sur → Depósito de comodatos[\s\S]*deshecho/);
+  // Esconder una columna y volver a mostrarla
+  await page.click(".tm-cajon [data-cerrar]");
+  await page.click('.tm-col[data-k="gar"] [data-esconder]');
+  assert.strictEqual(await page.locator('.tm-col[data-k="gar"]').count(), 0);
+  await page.click("#stkMover [data-mostrar]");
+  assert.strictEqual(await page.locator('.tm-col[data-k="gar"]').count(), 1);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
+test("Depósito → Tablero (APP, celular): dos columnas enfrentadas, se arrastra de costado y se entrega en mano con la clave", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const S = require(require("path").join(__dirname, "..", "stock-utils.js"));
+  const srv = servidorStockTablero(S);
+  await page.route("**/api/**", (route) => {
+    const u = route.request().url();
+    if (u.includes("coleccion=tecnicos")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ nombre: "Melina", permisos: { stock_responsable: true } }, { nombre: "Cristian", permisos: {} }]) });
+    if (u.includes("coleccion=stock")) return srv.manejar(route, "Melina");
+    return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+  await page.goto(base + "/index.html");
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { localStorage.removeItem("tmCel"); tecnicoLogueado = "Melina"; tecnicosPasswords = { Melina: "", Cristian: "" }; tecnicosPermisos = { Melina: { stock_responsable: true }, Cristian: {} }; refrescarAccesosPorPermisos(); showScreen("home"); });
+  await page.click("#tileDepositoBtn");
+  await page.click('#depModos [data-modo="tablero"]');
+  await page.waitForSelector("#depTablero .tm-pane");
+  assert.deepStrictEqual(await page.$$eval("#depTablero .tm-pane", (p) => p.map((x) => x.dataset.k)), ["dep", "tec:Cristian"]);
+  assert.ok(!(await page.isVisible("#depConfirmarBtn")) && !(await page.isVisible("#depEscaneoUnicoBtn")), "en el tablero no está el botón de Baja ni el escaneo de arriba");
+  // Se cambia de lugar tocando el título
+  await page.click('#depTablero .tm-pane-cab[data-lado="B"]');
+  await page.click('.tm-hoja .tm-dest[data-k="veh:Kangoo gris"]');
+  await page.waitForSelector('#depTablero .tm-pane[data-k="veh:Kangoo gris"]');
+  await page.click('#depTablero .tm-pane-cab[data-lado="B"]');
+  await page.click('.tm-hoja .tm-dest[data-k="tec:Cristian"]');
+  await page.waitForSelector('#depTablero .tm-pane[data-k="tec:Cristian"]');
+  // Arrastrar de costado la batería del Depósito a Cristian
+  const a = await page.locator('#depTablero .tm-pane[data-k="dep"] .tm-art[data-c="20200"]').boundingBox();
+  const b = await page.locator('#depTablero .tm-pane[data-k="tec:Cristian"] .tm-lista').boundingBox();
+  await page.mouse.move(a.x + 30, a.y + a.height / 2); await page.mouse.down();
+  await page.mouse.move(a.x + 60, a.y + a.height / 2 + 2, { steps: 3 });
+  assert.ok(await page.isVisible(".tm-dock"), "abajo aparecen los otros lugares");
+  await page.mouse.move(b.x + b.width / 2, b.y + 150, { steps: 8 });
+  assert.ok(await page.locator('.tm-pane[data-k="tec:Cristian"].sobre').count());
+  await page.mouse.up();
+  await page.waitForSelector(".tm-dlg");
+  await page.check("input[name=tmComo][value=mano]");
+  await page.fill(".tm-dlg [data-clave]", "1234");
+  await page.click(".tm-dlg [data-si]");
+  await page.waitForSelector(".tm-toast");
+  const p = srv.posts.find((x) => x.accion === "mover");
+  assert.deepStrictEqual([p.de, p.a, p.items[0].cant, p.en_mano], ["dep", "tec:Cristian", 1, { clave: "1234" }]);
+  assert.strictEqual(srv.saldos.ubic["tec:Cristian"]["20200"], 2, "recibido en el momento");
+  assert.match(await page.textContent(".tm-toast"), /→ Cristian \(en mano\)/);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("Depósito de comodatos: al entregar se sabe si salió nuevo o del depósito de comodatos (pregunta solo si hay de los dos), y al recibir se elige adónde va", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
@@ -8098,7 +8266,7 @@ test("Tablero de stock: en la APP lo ven la oficina (permiso) y el responsable, 
   await page.waitForTimeout(300);
   await page.evaluate(() => { document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabStockBtn").click(); });
   await page.waitForSelector("#stkTablero .tbs");
-  assert.match(await page.textContent("#stkSub .activo"), /Tablero/);
+  assert.match(await page.textContent("#stkSub .activo"), /Resumen/);
   assert.match(await page.textContent("#stkTablero"), /El stock no cuadra/);
   if (process.env.FOTOS_TABLERO) await page.screenshot({ path: process.env.FOTOS_TABLERO + "/admin.png", fullPage: true });
   await page.click('#stkTablero .tbs-al[open] .tbs-ver[data-ir="cuadre"]');
@@ -8354,7 +8522,7 @@ test("Depósito (gráfico): bandeja de pendientes con acceso directo, modos con 
   await page.waitForSelector("#depBandeja .stk-bandeja-item");
   assert.deepStrictEqual(await page.$$eval("#depBandeja .stk-bandeja-item", (l) => l.map((x) => x.textContent.replace(/\s+/g, " ").trim())), ["1Por recibir", "1En camino"]);
   assert.strictEqual(await page.getAttribute("#screen-deposito", "data-modo"), "entregar");
-  assert.strictEqual(await page.locator("#depModos .stk-modo-ico").count(), 4);
+  assert.strictEqual(await page.locator("#depModos .stk-modo-ico").count(), 5);
   // Devoluciones: pasa a Alta y lleva a la lista de devoluciones
   await page.click("#depBandeja .b-devoluciones");
   assert.strictEqual(await page.getAttribute("#screen-deposito", "data-modo"), "recibir");

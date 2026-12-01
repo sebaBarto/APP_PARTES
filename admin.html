@@ -1824,7 +1824,8 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
         <div id="stkDondeResultado"></div>
       </div>
       <div class="stk-sub" id="stkSub">
-        <button type="button" class="btn-secondary-admin activo" data-stk="tablero">Tablero</button>
+        <button type="button" class="btn-secondary-admin activo" data-stk="tablero">Resumen</button>
+        <button type="button" class="btn-secondary-admin" data-stk="mover">Tablero</button>
         <button type="button" class="btn-secondary-admin" data-stk="articulos">Artículos</button>
         <button type="button" class="btn-secondary-admin" data-stk="marcas">Marcas</button>
         <button type="button" class="btn-secondary-admin" data-stk="salud">Salud <span id="stkSaludBadge" class="stk-tag bajo hidden"></span></button>
@@ -1838,9 +1839,15 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       </div>
       <p class="status" id="stkStatus"></p>
 
+      <div data-stk-vista="mover" class="hidden">
+        <div class="card" style="padding:14px 14px 6px;">
+          <h3 style="margin:0 0 4px;">Tablero: mover el stock arrastrando</h3>
+          <div id="stkMover"></div>
+        </div>
+      </div>
       <div data-stk-vista="tablero">
         <div class="card">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><h3 style="margin:0;flex:1;">Tablero de control</h3><button type="button" class="btn-secondary-admin" id="stkTableroActualizar" style="width:auto;">Actualizar</button></div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><h3 style="margin:0;flex:1;">Resumen del stock</h3><button type="button" class="btn-secondary-admin" id="stkTableroActualizar" style="width:auto;">Actualizar</button></div>
           <p class="status" id="stkTableroStatus"></p>
           <div id="stkTablero"></div>
         </div>
@@ -2868,6 +2875,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
 <script src="sims-utils.js"></script>
 <script src="stock-utils.js"></script>
 <script src="tablero-stock.js"></script>
+<script src="mover-stock.js"></script>
 <script src="croquis-utils.js"></script>
 <script src="equipo-utils.js"></script>
 <script src="cruce-llaves.js"></script>
@@ -8683,6 +8691,38 @@ const stkNum = (v) => { const t = String(v == null ? "" : v).trim(); return /^-?
 const stkLugar = (u) => (u === "dep" ? "Depósito nuevo" : u === "dcm" ? "Depósito comodato" : nombreUbicacion(u));
 const stkUbicTexto = (detalle) => Object.entries(detalle || {}).filter(([, n]) => n).map(([u, n]) => `${stkLugar(u)}: ${stkFmt(n)}`).join(" · ");
 
+// ---------- Tablero para mover el stock arrastrando (mover-stock.js, el mismo de la APP) ----------
+let stkMover = null;
+async function stkApiAdmin(metodo, query, cuerpo) {
+  const r = await fetch("/api/datos?coleccion=stock" + (query ? "&" + query : ""), { method: metodo, cache: "no-store", headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN, ...(cuerpo ? { "Content-Type": "application/json" } : {}) }, ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}) });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || d == null || d.ok === false) throw new Error((d && d.error) || "Error " + r.status);
+  return d;
+}
+// Los servicios de hoy del cronograma (con su N° si coincide con un pendiente) y quién va.
+async function stkServiciosDeHoy() {
+  const h = { Authorization: "Bearer " + SERVICIOS_API_TOKEN };
+  const [cr, sv] = await Promise.all([fetch("/api/cronograma", { headers: h, cache: "no-store" }).then((r) => r.json()).catch(() => ({})), fetch("/api/servicios", { headers: h, cache: "no-store" }).then((r) => r.json()).catch(() => [])]);
+  const d = new Date(), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const pend = Array.isArray(sv) ? sv : [];
+  return ((cr && cr.tareas) || []).filter((t) => t.fecha === hoy && t.tarea).map((t) => {
+    const nums = String(t.tarea).match(/\b\d{3,7}\b/g) || [], p = pend.find((x) => nums.includes(String(x.numero_servicio || "").trim()));
+    const lineas = String(t.tarea).split("\n").map((l) => l.trim()).filter(Boolean);
+    const cliente = p ? p.cliente : (lineas[0] || "").replace(/^[A-Za-zÁÉÍÓÚáéíóúñÑ ]{3,22}:\s*/, "");
+    return { numero: p ? String(p.numero_servicio).trim() : "", cliente, tecnico: t.tecnico || "", hora: t.hora_inicio || "", tarea: p ? p.tarea || t.tarea : lineas.slice(1).join(" · ") || t.tarea };
+  }).filter((x) => x.cliente && !/^(almuerzo|taller|oficina|franco|vacaciones)\b/i.test(x.cliente)).sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
+}
+function stkMontarMover() {
+  if (stkMover) { stkMover.recargar(); return; }
+  stkMover = TableroMover.montar(document.getElementById("stkMover"), {
+    api: stkApiAdmin,
+    quien: "Oficina",
+    avisar: (t, tipo) => avisoAdmin(t, tipo === "err" ? "err" : "ok"),
+    servicios: stkServiciosDeHoy,
+    clientes: async () => { if (!clientesCacheAdmin.length) { try { const r = await fetch("/api/datos?coleccion=clientes", { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" }); const d = await r.json(); if (r.ok && Array.isArray(d)) clientesCacheAdmin = d; } catch (e) { /* sin lista */ } } return clientesCacheAdmin.map((c) => ({ nombre: c.nombre, numero: c.numero_cliente })); },
+    alCambiar: () => { stkLeer().catch(() => {}); },
+  });
+}
 async function stkPost(cuerpo) {
   const r = await fetch("/api/datos?coleccion=stock", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICIOS_API_TOKEN }, body: JSON.stringify(cuerpo) });
   const d = await r.json().catch(() => null);
@@ -8717,6 +8757,7 @@ function stkMostrarVista() {
   if (!stk) return;
   stkPintarBadgeSalud();
   if (stkVista === "tablero") stkCargarTablero();
+  else if (stkVista === "mover") stkMontarMover();
   else if (stkVista === "articulos") { stkRenderEstado(); stkPintarFiltros(); stkRenderArticulos(); }
   else if (stkVista === "marcas") stkRenderMarcas();
   else if (stkVista === "conciliacion") stkRenderConciliacion();

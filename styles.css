@@ -3790,6 +3790,12 @@ html .app .equipo-acciones .btn.eq-util.activo, .equipo-acciones .eq-util.activo
 .stk-modos { display: flex; gap: 6px; margin: 4px 0 12px; }
 .stk-modos button { flex: 1; padding: 10px 6px; border-radius: 999px; border: 1px solid rgba(127,127,127,.45); background: transparent; color: inherit; font-weight: 700; font-size: 14px; }
 .stk-modos button.activo { background: var(--amber); border-color: var(--amber); color: #101820; }
+/* Tablero (mover arrastrando): ocupa la pantalla; el escaneo y el botón de abajo son de Baja/Alta */
+#screen-deposito[data-modo="tablero"] .stk-unico,
+#screen-deposito[data-modo="tablero"] #depStatus,
+#screen-deposito[data-modo="tablero"] #depCola,
+#screen-deposito[data-modo="tablero"] #depConfirmarBtn { display: none; }
+#depTablero { margin: 0 -4px; }
 .stk-destino { display: flex; gap: 8px; flex-wrap: wrap; }
 .stk-destino .field-group { flex: 1 1 150px; }
 .stk-escanear-fila { display: flex; gap: 8px; align-items: stretch; margin: 6px 0 10px; }
@@ -4124,7 +4130,8 @@ html[data-inicio="nuevo"] .topbar-status.cambio { animation: pillPop 420ms var(-
 #screen-deposito[data-modo="recibir"] { --modo-c: #3FAE6E; --modo-t: #fff; }
 #screen-deposito[data-modo="inventario"] { --modo-c: #3E86D6; --modo-t: #fff; }
 #screen-deposito[data-modo="consultar"] { --modo-c: #7D8F9C; --modo-t: #fff; }
-#depModos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#depModos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+#depModos button { min-width: 0; overflow-wrap: anywhere; }
 #depModos button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 9px 2px 8px; border-radius: 14px; font-size: 12px; line-height: 1.15; min-height: 62px; transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, transform 120ms ease; }
 #depModos button:active { transform: scale(.96); }
 #depModos .stk-modo-ico { width: 22px; height: 22px; }
@@ -4132,6 +4139,7 @@ html[data-inicio="nuevo"] .topbar-status.cambio { animation: pillPop 420ms var(-
 #depModos button[data-modo="recibir"].activo { background: #3FAE6E; border-color: #3FAE6E; color: #fff; }
 #depModos button[data-modo="inventario"].activo { background: #3E86D6; border-color: #3E86D6; color: #fff; }
 #depModos button[data-modo="consultar"].activo { background: #7D8F9C; border-color: #7D8F9C; color: #fff; }
+#depModos button[data-modo="tablero"].activo { background: #17A2A0; border-color: #17A2A0; color: #fff; }
 #depModos button.activo .stk-modo-ico { animation: modoIco 360ms var(--ease-press); }
 @keyframes modoIco { 0% { transform: translateY(4px) scale(.8); } 100% { transform: none; } }
 #screen-deposito #depConfirmarBtn:not(:disabled) { background: var(--modo-c); border-color: var(--modo-c); color: var(--modo-t); transition: background-color 250ms ease, color 250ms ease; }
