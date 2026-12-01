@@ -618,3 +618,37 @@ html[data-inicio] body .tk,html[data-inicio] body .tk *:not(svg):not(svg *){font
 .tk .addrow #cAdd:disabled{opacity:.4}
 :is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col-ed{background:#23221F;border-color:#34322D}
 .tk .col-head .dot{flex:0 0 auto}
+
+/* =====================================================================
+   PIZARRA DE CORCHO: el fondo del tablero es corcho con marco de madera
+   ===================================================================== */
+.tk{--corcho:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .26 0 0 0 0 .14 0 0 0 0 .05 0 0 0 2.2 -.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --corcho-luz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .88 0 0 0 0 .68 0 0 0 3.2 -2.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23l)'/%3E%3C/svg%3E");
+  --corcho-motas:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .3 0 0 0 0 .11 0 0 0 1.4 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E")}
+.tk .board{position:relative;padding:18px 16px 18px;border-radius:14px;
+  background:var(--corcho),var(--corcho-luz),var(--corcho-motas),radial-gradient(120% 90% at 30% 20%,#D9A96B 0%,#C99559 55%,#B88347 100%);
+  border:12px solid transparent;
+  border-image:linear-gradient(135deg,#8A5A32,#6E4424 30%,#9A6A3E 55%,#6A4021 80%,#83552F) 1;
+  box-shadow:0 0 0 1px #4E2F17,0 3px 0 #5A3519,0 14px 30px -12px rgba(40,22,6,.55),inset 0 3px 10px rgba(50,25,5,.45),inset 0 0 0 1px rgba(255,230,190,.12)}
+/* border-image no redondea: el marco va con un contorno propio */
+.tk .board{border-radius:0}
+/* Las columnas quedan como zonas de color sobre el corcho (se ve el corcho atrás) */
+.tk .col{background:linear-gradient(180deg,color-mix(in srgb,var(--note,#FFF) 30%,transparent),color-mix(in srgb,var(--note,#FFF) 12%,transparent));border:1px dashed rgba(255,245,225,.45);
+  box-shadow:inset 0 1px 6px rgba(50,25,5,.18);backdrop-filter:none}
+/* El encabezado es un cartelito de cartulina clavado al corcho */
+.tk .col-head{position:relative;background:linear-gradient(180deg,#FFFDF8,#F3EEE3);border-radius:6px;padding:7px 9px;margin:-2px -2px 10px;
+  border-top:4px solid var(--col);box-shadow:0 1px 1px rgba(40,22,6,.25),0 6px 10px -6px rgba(40,22,6,.5);transform:rotate(-.4deg)}
+.tk .col:nth-child(even) .col-head{transform:rotate(.5deg)}
+.tk .col .empty{background:rgba(255,255,255,.35);border-color:rgba(90,55,20,.35);color:#5E4024}
+.tk .col-foot{color:#4E3620;font-weight:600}
+/* En el celular el corcho llega a los bordes */
+@media (max-width:760px){.tk .board{border-width:8px;padding:12px 10px 12px;margin:0 -10px}}
+/* De noche: corcho más oscuro y marco casi negro */
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .board{
+  background:var(--corcho),radial-gradient(120% 90% at 30% 20%,#6E5135 0%,#5C4229 55%,#4C3520 100%);
+  border-image:linear-gradient(135deg,#3B2716,#2B1D10 40%,#3F2A18 70%,#24180C) 1;
+  box-shadow:0 0 0 1px #140C05,0 14px 30px -12px rgba(0,0,0,.8),inset 0 3px 10px rgba(0,0,0,.5)}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col{background:color-mix(in srgb,var(--colbg) 55%,transparent);border-color:rgba(255,235,200,.12)}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col-head{background:color-mix(in srgb,var(--colbg) 90%,#fff 6%)}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col .empty{background:rgba(0,0,0,.2);color:#C9B79F}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col-foot{color:#C9B79F}
