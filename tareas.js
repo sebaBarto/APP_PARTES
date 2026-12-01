@@ -36,6 +36,34 @@
   let raiz = null, board = null, visible = false, timerRefresco = null, cargando = null;
   let capas = null;
 
+  // ---------- preferencias de este dispositivo ----------
+  const pref = {
+    get(k, d) { try { const v = localStorage.getItem("tk_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("tk_" + k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } },
+  };
+  // Sonido de post-it al pegarlo en otra columna (hecho con la placa de audio, sin archivos).
+  let audio = null;
+  function sonar(tipo) {
+    if (!pref.get("sonido", true)) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      const t0 = audio.currentTime;
+      // "plaf" del papel: ruido corto filtrado
+      const n = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.09), audio.sampleRate); const d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const src = audio.createBufferSource(); src.buffer = n;
+      const bp = audio.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = tipo === "ok" ? 2400 : 1500; bp.Q.value = 0.9;
+      const g = audio.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+      src.connect(bp).connect(g).connect(audio.destination); src.start(t0);
+      // "toc" de la chinche
+      const o = audio.createOscillator(); const og = audio.createGain(); o.type = "triangle";
+      o.frequency.setValueAtTime(tipo === "ok" ? 880 : 520, t0 + 0.05); o.frequency.exponentialRampToValueAtTime(tipo === "ok" ? 1320 : 260, t0 + 0.12);
+      og.gain.setValueAtTime(0.0001, t0 + 0.05); og.gain.exponentialRampToValueAtTime(0.12, t0 + 0.06); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      o.connect(og).connect(audio.destination); o.start(t0 + 0.05); o.stop(t0 + 0.18);
+    } catch (e) { /* sin audio */ }
+  }
+
   // ---------- utilidades ----------
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
@@ -58,6 +86,19 @@
   const esMia = (t) => t.asignados.includes(yo());
   const noLeida = (t) => esMia(t) && !(t.leidaPor || []).includes(yo()) && t.estado !== "terminada";
   const paraRevisar = (t) => t.creador === yo() && t.estado === "realizada" && !t.asignados.includes(yo());
+  // Cuánto hace que la tarea está en su columna (para marcar las que quedaron trabadas).
+  const DIAS_TRABADA = 5;
+  function desdeCuando(t) {
+    if (t.estado_ts) return t.estado_ts;
+    const h = (t.historial || []).filter((x) => /la pasó a|la marcó como|la dio por|creó la tarea|volvió a|devolv|recuper/.test(x.t)).pop();
+    return (h && h.ts) || t.creada || 0;
+  }
+  function diasTrabada(t) {
+    if (t.estado === "terminada" || !desdeCuando(t)) return 0;
+    if (t.vence && t.vence > hoyIso()) return 0; // tiene fecha más adelante: está esperando a propósito
+    const d = Math.floor((Date.now() - desdeCuando(t)) / 864e5);
+    return d >= DIAS_TRABADA ? d : 0;
+  }
   function estadoVence(t) { if (!t.vence || t.estado === "terminada" || t.estado === "realizada") return ""; const h = hoyIso(); return t.vence < h ? "vencida" : t.vence === h ? "hoy" : ""; }
   const etiq = (n) => PALETA[(D.areas || {})[n]] || ["#EEECE6", "#5E5A52"];
   const cliTexto = (c) => (!c ? "" : c.numero ? `${c.nombre || ""} (cl. ${c.numero})` : c.nombre || "");
@@ -139,6 +180,7 @@
     if (!raiz || !D) return;
     if (!raiz.querySelector('[data-r="board"]')) estructura();
     raiz.dataset.fondo = D.fondo || "corcho";
+    raiz.classList.toggle("compacta", !!pref.get("compacta", false));
     const B = actual();
     if (!B) { $r("board").innerHTML = `<p class="empty">No estás en ningún tablero todavía.</p>`; return; }
     $r("tableros").innerHTML = misTableros().map((b) => {
@@ -151,22 +193,27 @@
       ? `🔒 <span><b>Privado</b> — solo lo ves vos.</span>`
       : `👥 <span>${B.todos ? "Lo ve <b>toda la oficina</b>" : `Compartido con <b>${esc(B.miembros.filter((m) => m !== yo()).join(", ") || "nadie más")}</b>`}${B.creador ? ` · creado por ${B.creador === yo() ? "vos" : esc(B.creador)}` : ""}</span>`)
       + `<button type="button" class="btn-areas" data-conftab="1">⚙ ${B.configura ? "Configurar tablero" : "Ver tablero"}</button>`
-      + (B.configura ? `<button type="button" class="btn-areas" data-columnas="1">▦ Columnas</button>` : "");
+      + (B.configura ? `<button type="button" class="btn-areas" data-columnas="1">▦ Columnas</button>` : "")
+      + `<button type="button" class="btn-areas" data-archivo="1">🗄 Archivo</button>`;
     $r("filtros").innerHTML = FILTROS.map((f) => {
       const n = D.tareas.filter((t) => t.tablero === tableroActual && f.f(t)).length;
       return `<button type="button" class="chip ${filtro === f.id ? "on" : ""} ${f.alert && n ? "alert" : ""}" data-f="${f.id}">${f.t}${f.id === "todas" ? "" : ` <span class="n">${n}</span>`}</button>`;
     }).join("") + `<span style="align-self:center">${q("filtros")}</span>`;
     $r("people").innerHTML = (B.tipo === "privado" ? "" : `<span class="lbl">Asignadas a:</span>` + B.miembros.map((p) =>
       `<button type="button" class="pfilter ${persona === p ? "on" : ""}" data-p="${esc(p)}" title="${esc(p)}">${av(p)}</button>`).join(""))
-      + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button><button type="button" class="btn-areas" data-fondo-btn="1" style="margin-left:6px">🎨 Fondo</button>`;
+      + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button><button type="button" class="btn-areas" data-fondo-btn="1" style="margin-left:6px">🎨 Fondo</button>`
+      + `<span class="vista-sw" role="group" aria-label="Vista"><button type="button" data-vista="notas" class="${pref.get("compacta", false) ? "" : "on"}" title="Post-it grandes">▦ Notas</button><button type="button" data-vista="compacta" class="${pref.get("compacta", false) ? "on" : ""}" title="Una línea por tarea">☰ Compacta</button></span>`
+      + `<button type="button" class="btn-areas son-btn" data-sonido="1" title="${pref.get("sonido", true) ? "Sonido prendido" : "Sonido apagado"}" aria-label="Sonido">${pref.get("sonido", true) ? "🔊" : "🔇"}</button>`;
     const vis = visibles();
     const COLS = colsDe(B);
     board.style.setProperty("--ncol", COLS.length);
+    const pleg = new Set((pref.get("plegadas", {})[B.id] || []).filter((id) => COLS.some((c) => c.id === id)));
+    board.style.gridTemplateColumns = COLS.map((c) => (pleg.has(c.id) ? "52px" : "minmax(210px,1fr)")).join(" ");
     $r("colnav").innerHTML = COLS.map((c) => `<button type="button" data-go="${esc(c.id)}"><span class="dot" style="background:${c.c}"></span>${esc(c.t)} <span style="color:var(--steel)">${vis.filter((t) => t.estado === c.id).length}</span></button>`).join("");
     board.innerHTML = COLS.map((c) => {
       const ts = vis.filter((t) => t.estado === c.id).sort((a, b) => a.orden - b.orden || (a.creada || 0) - (b.creada || 0));
-      return `<section class="col ${c.id === "terminada" ? "col-term" : ""}" data-col="${esc(c.id)}" data-color="${esc(c.color)}">
-        <div class="col-head"><span class="dot" style="background:${c.c}"></span><span class="t">${esc(c.t)}</span><span class="c">${ts.length}</span>
+      return `<section class="col ${c.id === "terminada" ? "col-term" : ""} ${pleg.has(c.id) ? "plegada" : ""}" data-col="${esc(c.id)}" data-color="${esc(c.color)}">
+        <div class="col-head" ${pleg.has(c.id) ? `data-plegar="${esc(c.id)}" title="Desplegar ${esc(c.t)}"` : ""}><button type="button" class="pleg-b" data-plegar="${esc(c.id)}" title="${pleg.has(c.id) ? "Desplegar" : "Plegar"} la columna" aria-label="${pleg.has(c.id) ? "Desplegar" : "Plegar"} la columna">${pleg.has(c.id) ? "›" : "‹"}</button><span class="dot" style="background:${c.c}"></span><span class="t">${esc(c.t)}</span><span class="c">${ts.length}</span>
           ${c.id === "pendiente" ? `${q("mover")}<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
         <div class="list">${ts.map(card).join("") || `<div class="empty">${c.id === "realizada" ? "Nada para controlar" : "Soltá una tarea acá"}</div>`}</div>
         ${c.id === "terminada" ? `<div class="col-foot">Se archivan solas a los 7 días</div>` : ""}
@@ -187,6 +234,7 @@
         ${(t.comentarios || []).length ? `<span>💬 ${t.comentarios.length}</span>` : ""}
         ${(t.adjuntos || []).length ? `<span title="Adjuntos">📎 ${t.adjuntos.length}</span>` : ""}
         ${t.repetir ? `<span class="rep" title="Se repite ${t.repetir === "semanal" ? "cada semana" : "cada mes"}">🔁</span>` : ""}
+        ${diasTrabada(t) ? `<span class="pill trabada" title="Hace ${diasTrabada(t)} días que no se mueve de esta columna">⏳ ${diasTrabada(t)} días</span>` : ""}
         <span class="sp"></span><span class="avs">${t.asignados.map((a) => av(a, "sm")).join("")}</span>
       </div>
       <div class="from">${t.auto ? `Cargada por la APP SAT${t.auto.editadoPor ? " · editada por " + esc(t.auto.editadoPor === yo() ? "vos" : t.auto.editadoPor) : ""}` : `Pedida por ${t.creador === yo() ? "vos" : esc(t.creador)}`}</div>
@@ -321,14 +369,17 @@
     const antes = {}; board.querySelectorAll(".task").forEach((el) => (antes[el.dataset.id] = el.getBoundingClientRect()));
     // Se mueve en pantalla al toque; el servidor confirma atrás.
     const estadoViejo = t.estado;
+    const ordenViejo = D.tareas.filter((x) => x.tablero === t.tablero && x.estado === estadoViejo).sort((a, b) => a.orden - b.orden).map((x) => x.id);
     t.estado = estado; ids.forEach((id, i) => { const x = tarea(id); if (x) x.orden = i; });
     renderAnim(mid, desde, antes);
+    if (estadoViejo !== estado) sonar(estado === "terminada" ? "ok" : "");
     if (estado === "realizada" && estadoViejo !== "realizada" && t.creador && t.creador !== yo() && t.creador !== BOT) toast(`Le avisamos a <b>${esc(t.creador)}</b> para que la controle`);
     if (estadoViejo === estado && ids.length < 2) return;
     const previas = new Set(D.tareas.map((x) => x.id));
     accion({ accion: "mover", id: mid, estado, orden: ids }, { anim: mid }).then((d) => {
       const nueva = d.tareas.find((x) => !previas.has(x.id) && x.repetir);
       if (nueva) toast(`🔁 La APP SAT creó la próxima · vence <b>${fmtFecha(nueva.vence)}</b>`);
+      else if (estadoViejo !== estado) ofrecerDeshacer(mid, estadoViejo, ordenViejo, `Pasó a <b>${esc(nombreCol(estado))}</b>`);
     }).catch(() => {});
   }
 
@@ -340,6 +391,15 @@
     if (e.target.closest("[data-areas]")) { editarAreas(); return; }
     if (e.target.closest("[data-columnas]")) { editarColumnas(actual()); return; }
     if (e.target.closest("[data-fondo-btn]")) { elegirFondo(); return; }
+    if (e.target.closest("[data-archivo]")) { verArchivo(); return; }
+    const vs = e.target.closest("[data-vista]"); if (vs) { pref.set("compacta", vs.dataset.vista === "compacta"); render(); return; }
+    if (e.target.closest("[data-sonido]")) { const on = !pref.get("sonido", true); pref.set("sonido", on); render(); if (on) sonar(); toast(on ? "🔊 Sonido prendido" : "🔇 Sonido apagado"); return; }
+    const pl = e.target.closest("[data-plegar]");
+    if (pl) {
+      const todas = pref.get("plegadas", {}); const set = new Set(todas[tableroActual] || []); const id = pl.dataset.plegar;
+      if (set.has(id)) set.delete(id); else set.add(id);
+      todas[tableroActual] = [...set]; pref.set("plegadas", todas); render(); return;
+    }
     if (e.target.closest("[data-reglas]")) { editarReglas(); return; }
     if (e.target.closest("[data-avatar]")) { editarAvatar(); return; }
     const tb = e.target.closest("[data-tab]");
@@ -357,12 +417,14 @@
     if (ok) {
       const t = tarea(ok.dataset.ok); if (!t) return;
       const antes = {}; board.querySelectorAll(".task").forEach((el) => (antes[el.dataset.id] = el.getBoundingClientRect()));
-      t.estado = "terminada"; renderAnim(t.id, null, antes); toast("Tarea terminada ✓");
+      const estadoViejo = t.estado, ordenViejo = D.tareas.filter((x) => x.tablero === t.tablero && x.estado === estadoViejo).sort((a, b) => a.orden - b.orden).map((x) => x.id);
+      t.estado = "terminada"; renderAnim(t.id, null, antes); toast("Tarea terminada ✓"); sonar("ok");
       const orden = D.tareas.filter((x) => x.tablero === t.tablero && x.estado === "terminada").sort((a, b) => a.orden - b.orden).map((x) => x.id);
       const previas = new Set(D.tareas.map((x) => x.id));
       accion({ accion: "mover", id: t.id, estado: "terminada", orden }, { anim: t.id }).then((d) => {
         const nueva = d.tareas.find((x) => !previas.has(x.id) && x.repetir);
         if (nueva) toast(`🔁 La APP SAT creó la próxima · vence <b>${fmtFecha(nueva.vence)}</b>`);
+        else ofrecerDeshacer(t.id, estadoViejo, ordenViejo, "Tarea terminada ✓");
       }).catch(() => {});
       return;
     }
@@ -565,7 +627,7 @@
       if (mn) { const inp = $("#mCoi"); const pos = inp.selectionStart; const antes = inp.value.slice(0, pos).replace(/@([\wáéíóúñ ]*)$/i, "@" + mn.dataset.men + " "); inp.value = antes + inp.value.slice(pos); sugCo.innerHTML = ""; inp.focus(); inp.setSelectionRange(antes.length, antes.length); return; }
       if (e.target.closest("#mCa")) return agregarPaso();
       if (e.target.closest("#mCoa")) return agregarCom();
-      if (e.target.closest("#mDel")) { if (confirm("¿Archivar esta tarea? Deja de verse en el tablero.")) { cerrar(); accion({ accion: "archivar", id: t.id }).then(() => toast("Tarea archivada")).catch(() => {}); } return; }
+      if (e.target.closest("#mDel")) { if (confirm("¿Archivar esta tarea? Deja de verse en el tablero.")) { cerrar(); const estadoViejo = t.estado; accion({ accion: "archivar", id: t.id }).then(() => toast("Tarea archivada", 0, { txt: "↩ Deshacer", fn: () => accion({ accion: "restaurar", id: t.id, estado: estadoViejo, deshacer: true }, { anim: t.id }).then(() => toast("Listo, volvió al tablero")).catch(() => {}) })).catch(() => {}); } return; }
       if (e.target.closest("#mOk")) return guardar();
     });
     capa.addEventListener("change", (e) => { const c = e.target.closest("[data-c]"); if (c) { d.checklist[+c.dataset.c].ok = c.checked; pintaC(); } });
@@ -746,6 +808,60 @@
       }
     });
     $("#aN").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
+  }
+
+  // ---------- deshacer ----------
+  function nombreCol(id) { const c = colsDe(actual()).find((x) => x.id === id); return c ? c.t : id; }
+  function ofrecerDeshacer(id, estadoViejo, ordenViejo, texto) {
+    toast(texto, 0, { txt: "↩ Deshacer", fn: () => {
+      const t = tarea(id); if (!t) return;
+      const antes = {}; board.querySelectorAll(".task").forEach((el) => (antes[el.dataset.id] = el.getBoundingClientRect()));
+      t.estado = estadoViejo; ordenViejo.forEach((x, i) => { const y = tarea(x); if (y) y.orden = i; });
+      renderAnim(id, null, antes); sonar();
+      accion({ accion: "mover", id, estado: estadoViejo, orden: ordenViejo }, { anim: id }).then(() => toast("Listo, volvió a <b>" + esc(nombreCol(estadoViejo)) + "</b>")).catch(() => {});
+    } });
+  }
+
+  // ---------- 🗄 archivo ----------
+  function verArchivo() {
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal" style="max-width:640px"><div class="m-head"><input value="Archivo" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="arX">×</button></div>
+      <div style="padding:4px 18px 18px"><div class="small-note" style="margin-bottom:10px">Las tareas terminadas salen solas del tablero a los ${7} días y quedan acá, igual que las que se archivaron a mano. Podés buscarlas y recuperarlas.</div>
+        <input type="search" class="search" id="arQ" placeholder="Buscar por tarea, cliente, área o persona…" style="width:100%;margin-bottom:12px">
+        <div id="arL" class="arch-lista"><div class="small-note">Cargando…</div></div></div></div>`;
+    capas.appendChild(capa);
+    const $ = (x) => capa.querySelector(x);
+    let lista = [], timer = null, pedido = 0;
+    const pinta = () => {
+      $("#arL").innerHTML = lista.length ? lista.map((t) => {
+        const et = etiq(t.etiqueta); const cuandoTxt = t.archivada_ts && (!t.terminada_ts || t.archivada_ts > t.terminada_ts + 6e4) && t.estado !== "terminada" ? "Archivada " + cuando(t.archivada_ts) : "Terminada " + cuando(t.terminada_ts || t.archivada_ts);
+        return `<div class="arch-it"><div class="arch-txt"><div class="arch-top"><span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta || "")}</span><span class="arch-tb">${esc(t.tableroNombre)}</span><span class="arch-f">${cuandoTxt}</span></div>
+          <b>${esc(t.titulo)}</b>${t.cliente ? `<div class="cli">🏢 ${esc(cliTexto(t.cliente))}</div>` : ""}${t.desc ? `<div class="arch-desc">${esc(t.desc)}</div>` : ""}
+          <div class="arch-pie">${t.asignados.map((a) => av(a, "sm")).join("")}<span>Pedida por ${t.creador === yo() ? "vos" : esc(t.creador)}</span></div></div>
+          <button type="button" class="btn2" data-rec="${esc(t.id)}">↩ Recuperar</button></div>`;
+      }).join("") : `<div class="empty" style="margin:6px 0">${$("#arQ").value.trim() ? "No encontré nada con eso" : "Todavía no hay nada archivado"}</div>`;
+    };
+    const buscar = async () => {
+      const n = ++pedido;
+      try { const d = await pedir({ accion: "archivo", q: $("#arQ").value.trim() }); if (n !== pedido) return; lista = d.archivo || []; pinta(); }
+      catch (e) { if (n === pedido) $("#arL").innerHTML = `<div class="small-note">⚠ ${esc(e.message)}</div>`; }
+    };
+    buscar(); setTimeout(() => $("#arQ").focus(), 60);
+    $("#arQ").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(buscar, 300); });
+    capa.addEventListener("click", async (e) => {
+      const r = e.target.closest("[data-rec]");
+      if (r) {
+        r.disabled = true; r.textContent = "Recuperando…";
+        try {
+          const d = await accion({ accion: "restaurar", id: r.dataset.rec });
+          lista = lista.filter((x) => x.id !== r.dataset.rec); pinta();
+          const t = tarea(d.id); if (t && t.tablero !== tableroActual) { tableroActual = t.tablero; render(); }
+          toast(`Volvió a <b>${esc(t ? nombreCol(t.estado) : "el tablero")}</b>`);
+        } catch (err) { r.disabled = false; r.textContent = "↩ Recuperar"; }
+        return;
+      }
+      if (e.target === capa || e.target.closest("#arX")) capa.remove();
+    });
   }
 
   // ---------- fondo del tablero (lo elige cada uno) ----------
@@ -994,10 +1110,14 @@
   addEventListener("scroll", () => ayudaBtn && ocultarAyuda(), true);
 
   let tt;
-  function toast(html, ms) {
+  function toast(html, ms, acc) {
     capas.querySelectorAll(".toast").forEach((x) => x.remove());
     const el = document.createElement("div"); el.className = "toast"; el.innerHTML = html; capas.appendChild(el);
-    clearTimeout(tt); tt = setTimeout(() => el.remove(), ms || 3400);
+    if (acc) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "toast-acc"; b.textContent = acc.txt; el.appendChild(b);
+      b.addEventListener("click", () => { el.remove(); clearTimeout(tt); acc.fn(); });
+    }
+    clearTimeout(tt); tt = setTimeout(() => el.remove(), ms || (acc ? 7000 : 3400));
   }
 
   // ---------- API pública ----------

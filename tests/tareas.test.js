@@ -262,3 +262,29 @@ test("Tareas: cada uno elige el fondo del tablero (corcho por defecto)", () => {
   assert.strictEqual(r.status, 400);
   assert.strictEqual(T.normalizar(JSON.parse(JSON.stringify(db))).fondos.Brenda, "pizarra");
 });
+
+test("Tareas: recuperar del archivo (y deshacer el archivado) vuelve al tablero sin duplicar", () => {
+  const db = base();
+  T.aplicar(db, { accion: "guardar_tarea", tarea: { titulo: "Llamar a Pepe", tablero: "oficina", asignados: ["Brenda"] } }, "Norma", P, false, ahora);
+  const t = db.tareas[0];
+  T.aplicar(db, { accion: "mover", id: t.id, estado: "espera", orden: [t.id] }, "Brenda", P, false, ahora + 1);
+  assert.strictEqual(t.estado_ts, ahora + 1, "guarda cuándo cambió de columna");
+  const r = T.aplicar(db, { accion: "archivar", id: t.id }, "Brenda", P, false, ahora + 2);
+  const archivada = r.archivar[0];
+  assert.strictEqual(db.tareas.length, 0);
+  // deshacer: vuelve a la misma columna
+  let r2 = T.aplicar(db, { accion: "restaurar", id: t.id, estado: "espera", deshacer: true, _item: archivada }, "Brenda", P, false, ahora + 3);
+  assert.strictEqual(r2.sacarDelArchivo, t.id);
+  assert.strictEqual(db.tareas[0].estado, "espera");
+  assert.ok(!("archivada_ts" in db.tareas[0]));
+  assert.match(db.tareas[0].historial.slice(-1)[0].t, /deshizo/);
+  // doble click: no duplica
+  T.aplicar(db, { accion: "restaurar", id: t.id, _item: archivada }, "Brenda", P, false, ahora + 4);
+  assert.strictEqual(db.tareas.length, 1);
+  // una terminada vieja que se recupera sin columna elegida va a la primera
+  db.tareas = [];
+  const vieja = { ...archivada, estado: "terminada", terminada_ts: ahora - 30 * 864e5 };
+  T.aplicar(db, { accion: "restaurar", id: t.id, _item: vieja }, "Brenda", P, false, ahora + 5);
+  assert.strictEqual(db.tareas[0].estado, "pendiente");
+  assert.strictEqual(T.separarViejas(db, ahora + 6).length, 0, "no se vuelve a archivar enseguida");
+});
