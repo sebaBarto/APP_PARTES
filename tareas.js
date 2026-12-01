@@ -784,6 +784,13 @@
           const d = await accion({ accion: "revisar_auto", regla: pr.dataset.probar }, { anim: true });
           const r = d.resultado || {};
           capa.remove();
+          if (pr.dataset.probar === "presupuesto" && r.diag && !r.nuevas) {
+            const g = r.diag;
+            const msg = g.error ? `No pude leer los servicios: <b>${esc(g.error)}</b>`
+              : `Leí <b>${g.leidos}</b> servicio(s) pendiente(s), <b>${g.deOficina}</b> de oficina (ya tienen su post-it).<br><small>Columna de tipo: <b>${esc(g.columnaTipo || "no la encontré")}</b> · Tipos: ${g.tipos.map(([k, n]) => esc(k) + " (" + n + ")").join(" · ") || "ninguno"}${g.columnaTipo ? "" : "<br>Columnas del archivo «" + esc(g.archivo) + "»: " + (g.columnas || []).map(esc).join(", ")}</small>`;
+            toast(msg, 12000);
+            return;
+          }
           toast(pr.dataset.probar === "resumen" ? (r.resumen ? `☀️ Se mandó el resumen a ${r.resumen} persona(s)` : "Hoy ya se mandó el resumen (o nadie tiene tareas)") : r.nuevas ? `⚡ Se cargaron <b>${r.nuevas}</b> tarea(s) nueva(s)` : r.cambios ? "⚡ Se actualizaron tareas automáticas" : "No hay nada nuevo para cargar");
         } catch (err) { pr.disabled = false; pr.textContent = "▶ Revisar ahora"; }
         return;
@@ -882,10 +889,10 @@
   addEventListener("scroll", () => ayudaBtn && ocultarAyuda(), true);
 
   let tt;
-  function toast(html) {
+  function toast(html, ms) {
     capas.querySelectorAll(".toast").forEach((x) => x.remove());
     const el = document.createElement("div"); el.className = "toast"; el.innerHTML = html; capas.appendChild(el);
-    clearTimeout(tt); tt = setTimeout(() => el.remove(), 3400);
+    clearTimeout(tt); tt = setTimeout(() => el.remove(), ms || 3400);
   }
 
   // ---------- API pública ----------
