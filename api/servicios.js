@@ -21,68 +21,21 @@
 //   GOOGLE_SERVICE_ACCOUNT_EMAIL / GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
 //     -> ya existentes (las mismas que usa el cronograma)
 
-const XLSX = require("xlsx");
-const { getAccessToken } = require("../lib/google-auth");
-const { parsearServiciosPendientes } = require("../lib/servicios-pendientes-parser");
+const { leerDesdeDrive } = require("../lib/servicios-drive");
+const { enSegundoPlano } = require("../lib/segundo-plano");
 
 // Cada servicio técnico de oficina que entra crea solo su post-it en el
-// tablero «Presupuesto» de Tareas (ver lib/tareas.js). Tiene tope de tiempo:
-// si GitHub tarda, la lista de servicios igual se devuelve.
+// tablero «Presupuesto» de Tareas (ver lib/tareas.js). Se espera un rato
+// y, si GitHub tarda, la lista se devuelve igual y el post-it se termina
+// de crear en segundo plano (antes se cortaba a mitad de camino).
 async function tareasDePresupuestoAutomaticas(servicios) {
   try {
     const { sincronizarServicios } = require("../lib/tareas");
     const { enviarASeleccionados } = require("../lib/push-sender");
-    await Promise.race([
-      sincronizarServicios(servicios, { push: (n, a) => enviarASeleccionados(n, a) }),
-      new Promise((r) => setTimeout(r, 4000)),
-    ]);
+    const p = sincronizarServicios(servicios, { push: (n, a) => enviarASeleccionados(n, a) });
+    enSegundoPlano(p);
+    await Promise.race([p, new Promise((r) => setTimeout(r, 4000))]);
   } catch (e) { /* nunca frena la lista de servicios */ }
-}
-
-async function leerDesdeDrive() {
-  const folderId = process.env.SERVICIOS_DRIVE_FOLDER_ID;
-  if (!folderId) return null; // no configurado — el llamador cae al respaldo
-
-  const accessToken = await getAccessToken("https://www.googleapis.com/auth/drive.readonly");
-  const authHeaders = { Authorization: `Bearer ${accessToken}` };
-
-  // El archivo se regenera cada vez que se carga un servicio nuevo —
-  // se busca siempre el más reciente de la carpeta, nunca un ID fijo.
-  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(
-    `'${folderId}' in parents and trashed = false`
-  )}&orderBy=modifiedTime desc&pageSize=1&fields=files(id,mimeType,name,modifiedTime)`;
-  const listRes = await fetch(listUrl, { headers: authHeaders });
-  if (!listRes.ok) throw new Error("No se pudo listar la carpeta de Drive");
-  const listData = await listRes.json();
-  const archivo = (listData.files || [])[0];
-  if (!archivo) throw new Error("No se encontró ningún archivo en la carpeta de Drive");
-
-  const cacheBust = `_cb=${Date.now()}`;
-  let fileRes;
-  if (archivo.mimeType === "application/vnd.google-apps.spreadsheet") {
-    fileRes = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${archivo.id}/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet&${cacheBust}`,
-      { headers: authHeaders }
-    );
-  } else {
-    fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${archivo.id}?alt=media&${cacheBust}`, {
-      headers: authHeaders,
-    });
-  }
-  if (!fileRes.ok) throw new Error(`No se pudo descargar "${archivo.name}" desde Drive`);
-
-  const arrayBuffer = await fileRes.arrayBuffer();
-  const workbook = XLSX.read(Buffer.from(arrayBuffer), { type: "buffer" });
-  const primeraHoja = workbook.Sheets[workbook.SheetNames[0]];
-  const filas = XLSX.utils.sheet_to_json(primeraHoja, { header: 1, raw: false, defval: "" });
-
-  const { servicios, columnasNoDetectadas } = parsearServiciosPendientes(filas);
-  if (columnasNoDetectadas.length > 0) {
-    throw new Error(
-      `El archivo "${archivo.name}" no tiene estas columnas obligatorias: ${columnasNoDetectadas.join(", ")}`
-    );
-  }
-  return servicios;
 }
 
 module.exports = require("../lib/auditoria").conAuditoria("servicios", async (req, res) => {
