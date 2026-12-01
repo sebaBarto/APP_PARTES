@@ -126,7 +126,61 @@
   }
 
   // ---------- servidor ----------
+  // ---------- "Guardando…": aviso animado cuando algo tarda ----------
+  // Aparece solo si la espera pasa de ~⅓ de segundo (para que no parpadee en lo rápido)
+  // y queda al menos medio segundo, así se alcanza a ver.
+  const TEXTO_ACC = {
+    guardar_tarea: "Guardando la tarea", mover: "Moviendo la tarea", comentar: "Enviando el comentario", archivar: "Archivando",
+    restaurar: "Recuperando la tarea", guardar_tablero: "Guardando el tablero", borrar_tablero: "Borrando el tablero", salir_tablero: "Saliendo del tablero",
+    columnas: "Guardando las columnas", areas: "Guardando las áreas", fondo: "Guardando el fondo", avatar: "Guardando tu avatar",
+    reglas: "Guardando las automáticas", revisar_auto: "Revisando", archivo: "Buscando en el archivo", devolver: "Devolviendo la tarea",
+  };
+  const SILENCIOSAS = ["leida", "visita"];
+  let ocupados = [], ocEl = null, ocTimer = null, ocDesde = 0, ocSale = null;
+  // El botón de una ventana que se acaba de tocar (Guardar, Crear…) queda con ruedita mientras tanto.
+  let ultBoton = null, ultBotonTs = 0;
+  document.addEventListener("pointerdown", (e) => { const b = e.target.closest && e.target.closest(".tk .modal button"); if (b) { ultBoton = b; ultBotonTs = Date.now(); } }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = document.activeElement && document.activeElement.closest && document.activeElement.closest(".tk .modal button"); if (b) { ultBoton = b; ultBotonTs = Date.now(); } } }, true);
+  function ocupado(promesa, texto) {
+    const it = { texto }; ocupados.push(it); pintarOcupado();
+    const b = ultBoton && Date.now() - ultBotonTs < 1500 && ultBoton.isConnected && !ultBoton.classList.contains("x") && !ultBoton.disabled ? ultBoton : null;
+    ultBoton = null;
+    if (b) botonOcupado(b, true);
+    const fin = () => { ocupados = ocupados.filter((x) => x !== it); pintarOcupado(); if (b && b.isConnected) botonOcupado(b, false); };
+    promesa.then(fin, fin);
+    return promesa;
+  }
+  function pintarOcupado() {
+    if (ocupados.length) {
+      clearTimeout(ocSale); ocSale = null;
+      const txt = ocupados[ocupados.length - 1].texto;
+      if (ocEl) { ocEl.classList.remove("sale"); ocEl.querySelector(".oc-t").textContent = txt; return; }
+      if (!ocTimer) ocTimer = setTimeout(() => {
+        ocTimer = null; if (!ocupados.length || ocEl) return;
+        ocEl = document.createElement("div"); ocEl.className = "ocupado"; ocEl.setAttribute("role", "status"); ocEl.setAttribute("aria-live", "polite");
+        ocEl.innerHTML = `<span class="oc-nota"><span class="oc-pin"></span></span><span class="oc-t"></span><span class="oc-pts"><i></i><i></i><i></i></span>`;
+        ocEl.querySelector(".oc-t").textContent = ocupados[ocupados.length - 1].texto;
+        capas.appendChild(ocEl); ocDesde = Date.now();
+      }, 350);
+      return;
+    }
+    clearTimeout(ocTimer); ocTimer = null;
+    if (!ocEl || ocSale) return;
+    ocSale = setTimeout(() => {
+      ocSale = null; if (ocupados.length || !ocEl) return;
+      const el = ocEl; ocEl = null; el.classList.add("sale"); setTimeout(() => el.remove(), 260);
+    }, Math.max(0, 550 - (Date.now() - ocDesde)));
+  }
+  // Botón que queda "apretado" con ruedita mientras guarda.
+  function botonOcupado(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle("cargando", on); btn.setAttribute("aria-busy", on ? "true" : "false"); }
+
   async function pedir(cuerpo) {
+    if (cuerpo ? !SILENCIOSAS.includes(cuerpo.accion) : !D) {
+      return ocupado(pedirYa(cuerpo), cuerpo ? (TEXTO_ACC[cuerpo.accion] || "Guardando") : "Cargando el tablero");
+    }
+    return pedirYa(cuerpo);
+  }
+  async function pedirYa(cuerpo) {
     const tk = typeof opciones.token === "function" ? opciones.token() : "";
     const r = await fetch(API, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify(cuerpo) } : { headers: { Authorization: "Bearer " + tk }, cache: "no-store" });
     const d = await r.json().catch(() => ({}));
@@ -454,7 +508,8 @@
       img.onerror = () => { toast("No se pudo leer la imagen"); res(null); }; img.src = url;
     });
   }
-  async function subirAdjunto(a) {
+  async function subirAdjunto(a) { return ocupado(subirAdjuntoYa(a), a.tipo === "pdf" ? "Subiendo el PDF" : "Subiendo la foto"); }
+  async function subirAdjuntoYa(a) {
     const tk = typeof opciones.token === "function" ? opciones.token() : "";
     const r = await fetch("/api/foto", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ base64: a.base64, tipo: a.tipo === "pdf" ? "pdf" : "imagen" }) });
     const d = await r.json().catch(() => ({}));
@@ -643,14 +698,14 @@
       if (!d.cliente && $("#mCl").value.trim()) d.cliente = { nombre: $("#mCl").value.trim() };
       Object.assign(d, { desc: $("#mD").value.trim(), vence: $("#mV").value, prioridad: $("#mP").value, etiqueta: $("#mEt").value, repetir: $("#mRep").value });
       const tablViejo = t && t.tablero;
-      const btn = $("#mOk"); btn.disabled = true;
+      const btn = $("#mOk"); botonOcupado(btn, true);
       try {
         const r = await accion({ accion: "guardar_tarea", tarea: { ...d, comentarios: undefined, historial: undefined } }, { anim: true });
         cerrar();
         if (nueva) { const otros = d.asignados.filter((n) => n !== yo()); toast(otros.length ? `Tarea creada · le avisamos a <b>${esc(otros.join(", "))}</b>` : "Tarea creada"); if (d.tablero !== tableroActual) { tableroActual = d.tablero; render(); } }
         else if (tablViejo !== d.tablero) { const tb = tab(d.tablero); toast(`Tarea movida a <b>${esc(tb.emoji + " " + tb.nombre)}</b>`); }
         return r;
-      } catch (e) { btn.disabled = false; }
+      } catch (e) { botonOcupado(btn, false); }
     }
     function cerrar() { capa.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); }
   }
