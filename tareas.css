@@ -752,3 +752,38 @@ html[data-inicio] body .tk,html[data-inicio] body .tk *:not(svg):not(svg *){font
 .tk .arch-it .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;border-radius:6px;padding:2px 7px;background:var(--tg);color:var(--tc)}
 .tk.compacta .task{flex-wrap:wrap;row-gap:4px}
 .tk.compacta .task .ttl{flex:1 1 150px}
+
+/* =====================================================================
+   "GUARDANDO…": post-it que gira con su chinche mientras algo tarda
+   ===================================================================== */
+.tk .ocupado{position:fixed;left:50%;bottom:96px;z-index:2147483000;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 12px;border-radius:999px;
+  background:linear-gradient(180deg,#FFFFFF,#F4F2EC);color:#2A2823;font-weight:650;font-size:14px;border:1px solid #E2DED3;
+  box-shadow:0 1px 0 #fff inset,0 2px 4px rgba(16,24,32,.12),0 14px 30px -10px rgba(16,24,32,.38);
+  transform:translateX(-50%);animation:tk-oc-entra 260ms cubic-bezier(.2,.9,.3,1.3) both;pointer-events:none}
+.tk .ocupado.sale{animation:tk-oc-sale 240ms ease-in both}
+@keyframes tk-oc-entra{from{opacity:0;transform:translate(-50%,14px) scale(.92)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes tk-oc-sale{to{opacity:0;transform:translate(-50%,10px) scale(.95)}}
+.tk .oc-nota{position:relative;width:30px;height:30px;flex:0 0 30px;perspective:120px}
+.tk .oc-nota::before{content:"";position:absolute;inset:3px 2px 1px;border-radius:2px;
+  background:linear-gradient(135deg,#FFF3A8 0%,#FFE66B 70%,#E9C944 72%,#D9B52A 100%);box-shadow:0 2px 3px rgba(60,40,0,.3);
+  clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%);animation:tk-oc-gira 1.4s cubic-bezier(.45,.05,.55,.95) infinite;transform-origin:50% 0}
+.tk .oc-nota::after{content:none}
+.tk .oc-pin{position:absolute;left:50%;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;z-index:2;
+  background:radial-gradient(circle at 35% 30%,#FF8A80,#E53935 55%,#9E1E1A);box-shadow:0 2px 2px rgba(0,0,0,.35);animation:tk-oc-pin 1.4s ease-in-out infinite}
+@keyframes tk-oc-gira{0%{transform:rotateY(0) rotateZ(-6deg)}50%{transform:rotateY(180deg) rotateZ(6deg)}100%{transform:rotateY(360deg) rotateZ(-6deg)}}
+@keyframes tk-oc-pin{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-3px) scale(1.08)}55%{transform:translateY(1px) scale(.95)}}
+.tk .oc-pts{display:inline-flex;gap:3px;margin-left:-6px}
+.tk .oc-pts i{width:4px;height:4px;border-radius:50%;background:#B08A12;animation:tk-oc-pt 1s ease-in-out infinite}
+.tk .oc-pts i:nth-child(2){animation-delay:.15s}.tk .oc-pts i:nth-child(3){animation-delay:.3s}
+@keyframes tk-oc-pt{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.tk .oc-nota::before,.tk .oc-nota::after,.tk .oc-pin,.tk .oc-pts i{animation-duration:2.8s}}
+html[data-tema="noche"] .tk .ocupado{background:linear-gradient(180deg,#2E2C28,#24231F);color:#F2EFE6;border-color:#3A3833}
+/* Botón con ruedita mientras guarda */
+.tk button.cargando{position:relative;color:transparent!important;pointer-events:none}
+.tk button.cargando::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;
+  border:2.5px solid rgba(255,255,255,.35);border-top-color:#FFC033;animation:tk-rueda .7s linear infinite}
+.tk :is(.btn2,.btn-areas,.addrow button).cargando::after{border-color:rgba(0,0,0,.15);border-top-color:#2A2823}
+@keyframes tk-rueda{to{transform:rotate(360deg)}}
+@media (max-width:760px){.tk .ocupado{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+.tk button.cargando{opacity:1!important;filter:none!important;cursor:progress}
+.tk :is(.btn-ok,.btn-new).cargando{background:var(--oscuro)!important;border-color:#100F0D!important}
