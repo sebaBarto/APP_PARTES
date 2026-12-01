@@ -98,6 +98,7 @@ module.exports = require("../lib/auditoria").conAuditoria("servicios", async (re
       // comportamiento de siempre (leer del respaldo directo).
       res.setHeader("X-Servicios-Fuente", "respaldo-sin-configurar");
       const respaldo = await leerRespaldoGitHub();
+      await tareasDePresupuestoAutomaticas(respaldo);
       res.status(200).json(respaldo);
     } catch (err) {
       // Si Drive falla, no se rompe la app — se usa el último
