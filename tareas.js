@@ -138,6 +138,7 @@
   function render() {
     if (!raiz || !D) return;
     if (!raiz.querySelector('[data-r="board"]')) estructura();
+    raiz.dataset.fondo = D.fondo || "corcho";
     const B = actual();
     if (!B) { $r("board").innerHTML = `<p class="empty">No estás en ningún tablero todavía.</p>`; return; }
     $r("tableros").innerHTML = misTableros().map((b) => {
@@ -157,7 +158,7 @@
     }).join("") + `<span style="align-self:center">${q("filtros")}</span>`;
     $r("people").innerHTML = (B.tipo === "privado" ? "" : `<span class="lbl">Asignadas a:</span>` + B.miembros.map((p) =>
       `<button type="button" class="pfilter ${persona === p ? "on" : ""}" data-p="${esc(p)}" title="${esc(p)}">${av(p)}</button>`).join(""))
-      + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button>`;
+      + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button><button type="button" class="btn-areas" data-fondo-btn="1" style="margin-left:6px">🎨 Fondo</button>`;
     const vis = visibles();
     const COLS = colsDe(B);
     board.style.setProperty("--ncol", COLS.length);
@@ -338,6 +339,7 @@
     const g = e.target.closest("[data-go]"); if (g) { const c = board.querySelector(`[data-col="${g.dataset.go}"]`); board.scrollTo({ left: c.offsetLeft - 10, behavior: "smooth" }); return; }
     if (e.target.closest("[data-areas]")) { editarAreas(); return; }
     if (e.target.closest("[data-columnas]")) { editarColumnas(actual()); return; }
+    if (e.target.closest("[data-fondo-btn]")) { elegirFondo(); return; }
     if (e.target.closest("[data-reglas]")) { editarReglas(); return; }
     if (e.target.closest("[data-avatar]")) { editarAvatar(); return; }
     const tb = e.target.closest("[data-tab]");
@@ -744,6 +746,35 @@
       }
     });
     $("#aN").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
+  }
+
+  // ---------- fondo del tablero (lo elige cada uno) ----------
+  const FONDOS = [
+    { id: "liso", t: "Liso", d: "Sin textura, el de antes" },
+    { id: "corcho", t: "Corcho", d: "Pizarra de corcho" },
+    { id: "pizarra", t: "Pizarra", d: "Verde, de tiza" },
+    { id: "blanca", t: "Pizarra blanca", d: "Con marco de aluminio" },
+    { id: "madera", t: "Madera", d: "Tablones de madera" },
+  ];
+  function elegirFondo() {
+    const antes = D.fondo || "corcho";
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal" style="max-width:620px"><div class="m-head"><input value="Fondo del tablero" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="fX">×</button></div>
+      <div style="padding:4px 18px 18px"><div class="small-note" style="margin-bottom:12px">Lo elegís para vos: los demás siguen viendo el suyo. Se ve igual en el admin y en la APP.</div>
+      <div class="fondos">${FONDOS.map((f) => `<button type="button" class="fondo-op ${antes === f.id ? "on" : ""}" data-fon="${f.id}"><span class="mu" data-f="${f.id}"></span>${f.t}<small>${f.d}</small></button>`).join("")}</div></div></div>`;
+    capas.appendChild(capa);
+    capa.addEventListener("click", async (e) => {
+      const op = e.target.closest("[data-fon]");
+      if (op) {
+        const f = op.dataset.fon; if (f === (D.fondo || "corcho")) return capa.remove();
+        capa.querySelectorAll(".fondo-op").forEach((b) => b.classList.toggle("on", b === op));
+        D.fondo = f; raiz.dataset.fondo = f; // se ve al instante
+        try { await accion({ accion: "fondo", fondo: f }, { silencioso: true }); capa.remove(); toast("Fondo cambiado"); }
+        catch (err) { D.fondo = antes; raiz.dataset.fondo = antes; toast("⚠ No se pudo guardar el fondo"); }
+        return;
+      }
+      if (e.target === capa || e.target.closest("#fX")) capa.remove();
+    });
   }
 
   // ---------- columnas del tablero ----------
