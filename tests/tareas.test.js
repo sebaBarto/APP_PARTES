@@ -204,3 +204,49 @@ test("Automáticas: abrir el tablero crea el post-it de presupuesto aunque nadie
   const r2 = await A.revisarAutomaticas({ ...op, leerServicios: async () => { throw new Error("sin Drive"); } });
   assert.ok(!r2.error);
 });
+
+test("Tareas: columnas configurables por tablero (renombrar, agregar, sacar, permisos)", () => {
+  const db = base();
+  T.aplicar(db, { accion: "guardar_tarea", tarea: { titulo: "A", tablero: "oficina", asignados: ["Brenda"] } }, "Norma", P, false, ahora);
+  const t = db.tareas[0];
+  T.aplicar(db, { accion: "mover", id: t.id, estado: "espera", orden: [t.id] }, "Brenda", P, false, ahora + 1);
+  // Oficina solo la configura un administrador
+  let r = T.aplicar(db, { accion: "columnas", id: "oficina", columnas: [] }, "Brenda", P, false, ahora + 2);
+  assert.strictEqual(r.status, 403);
+  const cols = [
+    { id: "pendiente", t: "Para hacer", color: "rosa" },
+    { id: "c_revision1", t: "Revisión", color: "violeta", hint: "de Norma" },
+    { id: "nueva-x", t: "Otra", color: "inventado" },
+    { id: "proceso", t: "Haciendo", color: "azul" },
+    { id: "terminada", t: "Listo", color: "verde" },
+  ];
+  r = T.aplicar(db, { accion: "columnas", id: "oficina", columnas: cols }, "Seba", P, true, ahora + 3);
+  assert.ok(!r.error, r.error);
+  const tb = db.tableros.find((b) => b.id === "oficina");
+  assert.deepStrictEqual(tb.columnas.map((c) => c.id).slice(0, 2), ["pendiente", "c_revision1"]);
+  assert.match(tb.columnas[2].id, /^c_/, "un id raro se reemplaza");
+  assert.strictEqual(tb.columnas[2].color, "gris", "color inválido -> gris");
+  assert.strictEqual(tb.columnas[0].t, "Para hacer");
+  // La tarea que estaba en «espera» (que se sacó) vuelve a la primera
+  assert.strictEqual(t.estado, "pendiente");
+  // Se puede mover a una columna nueva, y no a una que no existe
+  r = T.aplicar(db, { accion: "mover", id: t.id, estado: "c_revision1", orden: [t.id] }, "Brenda", P, false, ahora + 4);
+  assert.ok(!r.error);
+  assert.match(t.historial.slice(-1)[0].t, /Revisión/);
+  r = T.aplicar(db, { accion: "mover", id: t.id, estado: "espera", orden: [t.id] }, "Brenda", P, false, ahora + 5);
+  assert.strictEqual(r.status, 400);
+  // La vista manda las columnas; el resto de los tableros sigue con las de siempre
+  const v = T.vista(db, "Seba", P, {}, true);
+  assert.strictEqual(v.tableros.find((b) => b.id === "oficina").columnas.length, 5);
+  assert.strictEqual(v.tableros.find((b) => b.id === "presupuesto").columnas[2].id, "espera");
+  // Volver a las de siempre
+  T.aplicar(db, { accion: "columnas", id: "oficina", restablecer: true }, "Seba", P, true, ahora + 6);
+  assert.strictEqual(t.estado, "pendiente");
+  assert.ok(!tb.columnas);
+  // Nunca más de 8, y siempre empieza en pendiente y termina en terminada
+  const muchas = Array.from({ length: 12 }, (_, i) => ({ id: "c_col" + i, t: "C" + i }));
+  T.aplicar(db, { accion: "columnas", id: "oficina", columnas: muchas }, "Seba", P, true, ahora + 7);
+  assert.strictEqual(tb.columnas.length, 8);
+  assert.strictEqual(tb.columnas[0].id, "pendiente");
+  assert.strictEqual(tb.columnas[7].id, "terminada");
+});
