@@ -1,6 +1,6 @@
 // Versión del caché: subir este número cada vez que se publican cambios
 // importantes fuerza a los celulares a descartar la copia vieja.
-const CACHE_NAME = "parte-tecnico-v280";
+const CACHE_NAME = "parte-tecnico-v281";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,6 +15,8 @@ const APP_SHELL = [
   "./equipo-utils.js",
   "./croquis-3d.js",
   "./entregas-llaves.js",
+  "./tareas.js",
+  "./tareas.css",
 ];
 
 // Librerías de terceros guardadas dentro de la app (carpeta /vendor):

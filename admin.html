@@ -312,6 +312,7 @@
   .bk-pasos code { background: rgba(128,128,128,.15); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
   #tabRendicionesBtn:not(.active) .tab-icon { color: var(--acc-teal); }
   #tabCoordinacionBtn:not(.active) .tab-icon { color: var(--acc-amberdark); }
+  #tabTareasBtn:not(.active) .tab-icon { color: var(--acc-goldenrod); }
   #tabSemaforoBtn:not(.active) .tab-icon { color: var(--acc-sky); }
   #tabBateriasBtn:not(.active) .tab-icon { color: #E8961A; }
   #tabClavesClienteBtn:not(.active) .tab-icon { color: var(--acc-goldenrod); }
@@ -1190,6 +1191,7 @@ html[data-tema="noche"] :is([style*="background:#FFF6E0"], [style*="background: 
 html[data-tema="noche"] :is([style*="color:#F5A623"], [style*="color: #F5A623"]) { color: #FFC033 !important; }
 html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: #101820"]) { background: var(--amber) !important; color: #141311 !important; border-color: var(--amber) !important; }
 </style>
+<link rel="stylesheet" href="tareas.css">
 </head>
 <body>
 <datalist id="simInstalarClientesLista"></datalist>
@@ -1262,6 +1264,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       <button type="button" class="tab-btn" id="tabErroresBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4"/><path d="M12 17.5v.01"/></svg></span>Errores</button>
       <button type="button" class="tab-btn" id="tabAuditoriaBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h10a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V7"/><path d="M4 7a3 3 0 0 1 3-3h2v14"/><path d="M12 9h5M12 13h5M12 17h3"/></svg></span>Registro de cambios</button>
       <button type="button" class="tab-btn" id="tabRendicionesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v19l-3-2-3 2-3-2-3 2V2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg></span>Rendiciones</button>
+      <button type="button" class="tab-btn hidden" id="tabTareasBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg></span>Tareas<span class="tab-badge hidden" id="tareasBadge">0</span></button>
       <button type="button" class="tab-btn" id="tabCoordinacionBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Coordinación</button>
       <button type="button" class="tab-btn" id="tabBateriasBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="11" rx="2"/><path d="M22 11v3"/><path d="M6 11v3M10 11v3"/></svg></span>Baterías</button>
       <button type="button" class="tab-btn" id="tabSemaforoBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="20" rx="3"/><circle cx="12" cy="7" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="17" r="1.2"/></svg></span>Semáforo visitas</button>
@@ -2637,6 +2640,12 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       </div>
     </div>
 
+    <div id="panelTareas" class="hidden panel-tareas">
+      <h1>Tareas</h1>
+      <p class="subtitle">Tableros de la oficina tipo post-it: cargá tareas, asignalas y movelas entre columnas. Lo que marcás como <b>Realizada</b> le queda a quien la pidió para controlarla.</p>
+      <div id="tareasRaiz"></div>
+    </div>
+
     <div id="panelCoordinacion" class="hidden">
       <h1>Coordinación</h1>
       <p class="subtitle">
@@ -3177,6 +3186,7 @@ const TABS = [
   { btn: tabSeguimientosBtn, panel: panelSeguimientos, onShow: () => cargarSeguimientosAdmin() },
   { btn: tabRendicionesBtn, panel: panelRendiciones, onShow: () => cargarRendicionesAdmin() },
   { btn: tabCoordinacionBtn, panel: panelCoordinacion, onShow: () => cargarCoordinacionAdmin() },
+  { btn: document.getElementById("tabTareasBtn"), panel: document.getElementById("panelTareas"), onShow: () => tareasMostrarAdmin() },
   { btn: tabSemaforoBtn, panel: panelSemaforo, onShow: () => cargarSemaforoVisitas() },
   { btn: document.getElementById("tabBateriasBtn"), panel: document.getElementById("panelBaterias"), onShow: () => cargarBaterias() },
   { btn: tabClavesClienteBtn, panel: panelClavesCliente, onShow: () => cargarClavesClienteAdmin() },
@@ -3188,6 +3198,7 @@ const TABS = [
 
 TABS.forEach(({ btn, panel, onShow }) => {
   btn.addEventListener("click", () => {
+    if (btn.id !== "tabTareasBtn" && window.Tareas) window.Tareas.ocultar();
     TABS.forEach(({ btn: otroBtn, panel: otroPanel }) => {
       otroBtn.classList.toggle("active", otroBtn === btn);
       otroPanel.classList.toggle("hidden", otroPanel !== panel);
@@ -3198,7 +3209,7 @@ TABS.forEach(({ btn, panel, onShow }) => {
 // ---------- Menú agrupado ----------
 const GRUPOS_MENU = [
   ["", ["tabInicioBtn"]],
-  ["Día a día", ["tabServiciosBtn", "tabCronogramaBtn", "tabCoordinacionBtn", "tabEmergenciaBtn", "tabSeguimientosBtn", "tabSemaforoBtn", "tabBateriasBtn", "tabNotasBtn"]],
+  ["Día a día", ["tabTareasBtn", "tabServiciosBtn", "tabCronogramaBtn", "tabCoordinacionBtn", "tabEmergenciaBtn", "tabSeguimientosBtn", "tabSemaforoBtn", "tabBateriasBtn", "tabNotasBtn"]],
   ["Administración", ["tabRendicionesBtn", "tabVencimientosBtn", "tabComodatosBtn", "tabInstalacionesBtn", "tabEncuestasBtn"]],
   ["SIMs", ["tabSimsBtn", "tabSimsInstaladasBtn", "tabSimsControlBtn"]],
   ["Flota y herramientas", ["tabStockBtn", "tabVehiculosBtn", "tabHerramientasBtn"]],
@@ -3574,6 +3585,7 @@ const PERMISOS_TECNICO = [
   { clave: "agendar_emergencia", etiqueta: "Agendar servicios de emergencia (fuera de horario)" },
   { clave: "presupuesto_express", etiqueta: "Presupuesto express (armar y enviar presupuestos rápidos)" },
   { clave: "croquis", etiqueta: "Croquis (dibujar bocetos de planos desde el celular)" },
+  { clave: "tareas", etiqueta: "Tablero de tareas (oficina — también lo ve en la APP)" },
   { clave: "admin", etiqueta: "Panel de Administración" },
 ];
 
@@ -3822,6 +3834,25 @@ function entrarAlPanel() {
   emergenciaCargadaUnaVezAdmin = true;
   cargarEmergenciasAdmin();
   if (typeof abrirInicioAdmin === "function") abrirInicioAdmin();
+  tareasAlEntrarAdmin();
+}
+// ---------- Tareas (tablero de la oficina, ver tareas.js y lib/tareas.js) ----------
+function tareasIniciarAdmin() {
+  if (!window.Tareas) return false;
+  window.Tareas.iniciar({
+    raiz: document.getElementById("tareasRaiz"),
+    token: () => SERVICIOS_API_TOKEN,
+    alAbrirTablero: () => irAPestana("tabTareasBtn"),
+    alCambiarAvisos: (n) => { const b = document.getElementById("tareasBadge"); b.textContent = n; b.classList.toggle("hidden", !n); },
+  });
+  return true;
+}
+function tareasMostrarAdmin() { if (tareasIniciarAdmin()) window.Tareas.mostrar(); }
+async function tareasAlEntrarAdmin() {
+  // Solo si el usuario participa (permiso «Tablero de tareas» o «Panel de Administración» con su nombre).
+  if (!tareasIniciarAdmin() || !adminNombre || adminNombre === "Clave general") return;
+  const r = await window.Tareas.alEntrar().catch(() => ({ acceso: false }));
+  document.getElementById("tabTareasBtn").classList.toggle("hidden", !r.acceso);
 }
 // Al recargar (F5) con la sesión todavía vigente, entra directo.
 try { const av = sessionStorage.getItem("admin_aviso"); if (av) { sessionStorage.removeItem("admin_aviso"); document.getElementById("pwError").textContent = av; } } catch (e) { /* nada */ }
@@ -17501,5 +17532,6 @@ document.getElementById("miQr").addEventListener("click", () => {
   w.document.close();
 });
 </script>
+<script src="tareas.js"></script>
 </body>
 </html>

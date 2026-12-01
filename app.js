@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "4.94.0";
+const APP_VERSION = "4.95.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -335,6 +335,7 @@ const screens = {
   rendicion: document.getElementById("screen-rendicion"),
   presupuesto: document.getElementById("screen-presupuesto"),
   croquisLista: document.getElementById("screen-croquis-lista"),
+  tareas: document.getElementById("screen-tareas"),
   croquis: document.getElementById("screen-croquis"),
   ajustes: document.getElementById("screen-ajustes"),
   fichaCliente: document.getElementById("screen-ficha-cliente"),
@@ -1250,6 +1251,7 @@ function entrarComoTecnico(nombreTecnico) {
     actualizarProximoService();
   });
   precargarNotasYAvisar();
+  setTimeout(tareasAlEntrarApp, 2500);
   prepararAvisoSimsPendientes();
   Promise.allSettled([promesaServicios, precargarCronogramaParaSugerencias()]).then(() => { actualizarProximoService(); iniciarRecordatorioTestGeo(); });
   mostrarTestPendientesDeQuitar();
@@ -1721,6 +1723,9 @@ function actualizarAccesoSeccionesPanel() {
   if (tilePresu) tilePresu.classList.toggle("hidden", !permisos.presupuesto_express);
   const tileCroq = document.getElementById("tileCroquisBtn");
   if (tileCroq) tileCroq.classList.toggle("hidden", !permisos.croquis);
+  // Tareas es de la oficina: hace falta entrar con nombre y tener el permiso.
+  const tileTar = document.getElementById("tileTareasBtn");
+  if (tileTar) tileTar.classList.toggle("hidden", !(tecnicoLogueado && (permisos.tareas || permisos.admin)));
 }
 
 function actualizarAccesoDashboardFinanciero() {
@@ -12069,6 +12074,7 @@ let irPendienteVehiculo = (() => {
 let irPendienteMiStock = (() => { try { return new URLSearchParams(busquedaInicialApp).get("ir") === "mistock"; } catch (e) { return false; } })();
 let irPendienteDeposito = (() => { try { return new URLSearchParams(busquedaInicialApp).get("ir") === "deposito"; } catch (e) { return false; } })();
 const irAlDeposito = () => { const t = document.getElementById("tileDepositoBtn"); if (t && !t.classList.contains("hidden")) t.click(); };
+let irPendienteTareas = (() => { try { return new URLSearchParams(busquedaInicialApp).get("ir") === "tareas"; } catch (e) { return false; } })();
 let irPendientePropuestas = (() => { try { return new URLSearchParams(busquedaInicialApp).get("ir") === "propuestas"; } catch (e) { return false; } })();
 // La notificación de un dato nuevo del equipo abre ese dato.
 let irPendienteDato = (() => {
@@ -12079,6 +12085,7 @@ function consumirIrPendiente() {
   if (irPendienteDato !== null) { const id = irPendienteDato; irPendienteDato = null; abrirDatoEquipo(id); return; }
   if (irPendientePropuestas) { irPendientePropuestas = false; cqAbrirLista(); cqAbrirPropuestas(); return; }
   if (irPendienteMiStock) { irPendienteMiStock = false; document.getElementById("tileMiStockBtn").click(); return; }
+  if (irPendienteTareas) { irPendienteTareas = false; abrirTareasApp(); return; }
   if (irPendienteDeposito) { irPendienteDeposito = false; irAlDeposito(); return; }
   if (!irPendienteVehiculo) return;
   irPendienteVehiculo = false;
@@ -12090,6 +12097,7 @@ if (navigator.serviceWorker) {
     if (d.tipo === "abrir-url" && String(d.url || "").includes("ir=devolver-vehiculo") && tecnicoLogueado) irADevolverVehiculo();
     if (d.tipo === "abrir-url" && String(d.url || "").includes("ir=propuestas") && tecnicoLogueado) { cqAbrirLista(); cqAbrirPropuestas(); }
     if (d.tipo === "abrir-url" && String(d.url || "").includes("ir=mistock") && tecnicoLogueado) document.getElementById("tileMiStockBtn").click();
+    if (d.tipo === "abrir-url" && String(d.url || "").includes("ir=tareas") && tecnicoLogueado) abrirTareasApp();
     if (d.tipo === "abrir-url" && String(d.url || "").includes("ir=deposito") && tecnicoLogueado) irAlDeposito();
     if (d.tipo === "abrir-url" && String(d.url || "").includes("ir=dato-equipo") && tecnicoLogueado) {
       try { abrirDatoEquipo(new URL(d.url, location.href).searchParams.get("id") || ""); } catch (err) { /* nada */ }
@@ -18890,6 +18898,35 @@ async function cqFotoNueva(inputId) {
 cqEl("cqDesdeFotoBtn").addEventListener("click", () => cqFotoNueva("cqFotoInput"));
 cqEl("cqDesdeCamaraBtn").addEventListener("click", () => cqFotoNueva("cqCamaraInput"));
 cqEl("volverDeCroquisListaBtn").addEventListener("click", () => showScreen("home"));
+
+// ---------- Tareas: tablero de la oficina (tareas.js + /api/datos?coleccion=tareas) ----------
+function tareasIniciarApp() {
+  if (!window.Tareas) return false;
+  window.Tareas.iniciar({
+    raiz: document.getElementById("tareasRaizApp"),
+    token: () => SERVICIOS_API_TOKEN,
+    alAbrirTablero: () => abrirTareasApp(),
+    alCambiarAvisos: (n) => {
+      const t = document.getElementById("tileTareasBtn"); if (!t) return;
+      let b = t.querySelector(".tareas-tile-badge");
+      if (!b) { b = document.createElement("span"); b.className = "tareas-tile-badge"; t.appendChild(b); }
+      b.textContent = n; b.hidden = !n;
+    },
+  });
+  return true;
+}
+function abrirTareasApp() {
+  if (!tareasIniciarApp()) return;
+  if (screens.tareas.dataset.active !== "true") showScreen("tareas");
+  window.Tareas.mostrar();
+}
+async function tareasAlEntrarApp() {
+  const tile = document.getElementById("tileTareasBtn");
+  if (!tile || tile.classList.contains("hidden") || !tareasIniciarApp()) return;
+  await window.Tareas.alEntrar().catch(() => null);
+}
+document.getElementById("tileTareasBtn").addEventListener("click", abrirTareasApp);
+document.getElementById("volverDeTareasBtn").addEventListener("click", () => { if (window.Tareas) window.Tareas.ocultar(); showScreen("home"); });
 
 // ============================================================
 // STOCK EN LA CALLE: «Mi stock» (cada técnico) y «Depósito» (responsable de stock)

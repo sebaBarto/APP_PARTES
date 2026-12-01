@@ -2528,6 +2528,18 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     await manejarStock(req, res, autorizacion, cuerpoAccion);
     return;
   }
+  if (req.query && req.query.coleccion === "tareas") {
+    // Tablero de tareas de la oficina (ver lib/tareas.js).
+    if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    const { enviarASeleccionados } = require("../lib/push-sender");
+    await require("../lib/tareas").manejar(req, res, autorizacion, {
+      gh: { leer: leerArchivoDatos, escribir: escribirArchivoDatos },
+      leerTecnicos: leerTecnicosGuardados,
+      push: (nombres, aviso) => enviarASeleccionados(nombres, aviso),
+      cuerpo: cuerpoAccion,
+    });
+    return;
+  }
   if (req.query && req.query.coleccion === "vencimientos") {
     // Vencimientos de la oficina (matafuegos, seguros, habilitaciones...).
     if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }

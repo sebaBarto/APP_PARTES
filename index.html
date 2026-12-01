@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#101820">
-<meta name="app-version" content="4.94.0">
+<meta name="app-version" content="4.95.0">
 <meta name="description" content="Digitalizador de partes técnicos de servicio">
 <title>Servicio Técnico SAT</title>
 <link rel="manifest" href="manifest.json">
@@ -38,6 +38,7 @@
 })();
 </script>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="tareas.css">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
@@ -284,6 +285,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M12 11v7"/><path d="M14.2 12.6c-.4-.6-1.2-1-2.2-1-1.3 0-2 .6-2 1.4 0 1.9 4.4 1 4.4 3 0 .8-.8 1.5-2.3 1.5-1 0-1.9-.4-2.3-1.1"/></svg>
           </span>
           <span class="panel-tile-label">Presupuesto express</span>
+        </button>
+        <button type="button" class="panel-tile panel-tile-grid tile-tareas hidden" id="tileTareasBtn">
+          <span class="panel-tile-icon-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>
+          </span>
+          <span class="panel-tile-label">Tareas</span>
         </button>
         <button type="button" class="panel-tile panel-tile-grid tile-croquis hidden" id="tileCroquisBtn">
           <span class="panel-tile-icon-badge">
@@ -1966,6 +1973,17 @@
     </div>
   </section>
 
+  <!-- TAREAS (tablero de la oficina, ver tareas.js) -->
+  <section class="screen" id="screen-tareas">
+    <div class="review-scroll">
+      <p class="hint-eyebrow review-eyebrow">TAREAS</p>
+      <div id="tareasRaizApp"></div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-secondary" id="volverDeTareasBtn" type="button">Volver</button>
+    </div>
+  </section>
+
   <!-- CROQUIS: lista -->
   <section class="screen" id="screen-croquis-lista">
     <div class="review-scroll">
@@ -3038,6 +3056,7 @@
 <script src="croquis-utils.js"></script>
 <script src="equipo-utils.js"></script>
 <script src="croquis-3d.js"></script>
+<script src="tareas.js"></script>
 <script src="app.js"></script>
 <script src="entregas-llaves.js"></script>
 </body>
