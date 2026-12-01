@@ -250,3 +250,15 @@ test("Tareas: columnas configurables por tablero (renombrar, agregar, sacar, per
   assert.strictEqual(tb.columnas[0].id, "pendiente");
   assert.strictEqual(tb.columnas[7].id, "terminada");
 });
+
+test("Tareas: cada uno elige el fondo del tablero (corcho por defecto)", () => {
+  const db = base();
+  assert.strictEqual(T.vista(db, "Brenda", P, {}, false).fondo, "corcho");
+  let r = T.aplicar(db, { accion: "fondo", fondo: "pizarra" }, "Brenda", P, false, ahora);
+  assert.ok(!r.error);
+  assert.strictEqual(T.vista(db, "Brenda", P, {}, false).fondo, "pizarra");
+  assert.strictEqual(T.vista(db, "Norma", P, {}, false).fondo, "corcho", "no cambia el de los demás");
+  r = T.aplicar(db, { accion: "fondo", fondo: "<script>" }, "Brenda", P, false, ahora);
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual(T.normalizar(JSON.parse(JSON.stringify(db))).fondos.Brenda, "pizarra");
+});
