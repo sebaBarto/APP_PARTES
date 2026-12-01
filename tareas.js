@@ -115,14 +115,12 @@
   // ---------- dibujo ----------
   function estructura() {
     raiz.classList.add("tk");
-    raiz.innerHTML = `<div class="tk-tit"><span class="tk-sub">Arrastrá las notas entre columnas</span> <span data-q="mover"></span></div>
-      <div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
+    raiz.innerHTML = `<div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
       <div class="toolbar"><div class="chips" data-r="filtros"></div><input type="search" class="search" data-r="buscar" placeholder="Buscar tarea, cliente…">
         <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button></div>
       <div class="people" data-r="people"></div><div class="colnav" data-r="colnav"></div><div class="board" data-r="board"></div>`;
     board = raiz.querySelector('[data-r="board"]');
     raiz.querySelector('[data-r="buscar"]').addEventListener("input", (e) => { texto = e.target.value; render(); });
-    raiz.querySelector('[data-q="mover"]').innerHTML = q("mover");
     board.addEventListener("pointerdown", alApretar);
     raiz.addEventListener("click", alClick);
   }
@@ -160,7 +158,7 @@
       const ts = vis.filter((t) => t.estado === c.id).sort((a, b) => a.orden - b.orden || (a.creada || 0) - (b.creada || 0));
       return `<section class="col ${c.id === "terminada" ? "col-term" : ""}" data-col="${c.id}">
         <div class="col-head"><span class="dot" style="background:${c.c}"></span><span class="t">${c.t}</span><span class="c">${ts.length}</span>
-          ${c.id === "pendiente" ? `<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${c.hint}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
+          ${c.id === "pendiente" ? `${q("mover")}<button type="button" class="add" data-nueva="1" title="Nueva tarea">+</button>` : c.hint ? `<span class="hint">${c.hint}</span>` : ""}${c.id === "realizada" ? q("control") : ""}</div>
         <div class="list">${ts.map(card).join("") || `<div class="empty">${c.id === "realizada" ? "Nada para controlar" : "Soltá una tarea acá"}</div>`}</div>
         ${c.id === "terminada" ? `<div class="col-foot">Se archivan solas a los 7 días</div>` : ""}
       </section>`;
@@ -171,7 +169,7 @@
     const tot = (t.checklist || []).length, ok = (t.checklist || []).filter((x) => x.ok).length;
     return `<article class="task pr-${t.prioridad}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
       <span class="pin ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
-      <span class="tag" style="background:${et[0]};color:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Serv. de oficina" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
+      <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Serv. de oficina" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
       <p class="ttl">${esc(t.titulo)}</p>
       ${t.cliente ? `<div class="cli">🏢 ${esc(cliTexto(t.cliente))}</div>` : ""}
       <div class="meta">

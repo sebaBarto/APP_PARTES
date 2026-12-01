@@ -2,8 +2,12 @@
    TAREAS — estilos del tablero (ver tareas.js). Todo va dentro de .tk
    para no chocar con los estilos del panel ni de la APP.
    ===================================================================== */
+/* Letra del tablero (la misma de la muestra): Inter, guardada dentro de la app */
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('vendor/fonts/inter-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('vendor/fonts/inter-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600 800;font-display:swap;src:url('vendor/fonts/inter-latin-600-normal.woff2') format('woff2')}
 /* Limpieza: el panel y la APP les ponen estilo a todos los botones e inputs */
-.tk{font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);text-align:left;-webkit-tap-highlight-color:transparent}
+.tk{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);text-align:left;-webkit-tap-highlight-color:transparent}
 .tk button{width:auto;min-width:0;min-height:0;height:auto;margin:0;padding:0;border:none;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;line-height:inherit;letter-spacing:normal;text-transform:none;text-align:inherit;transition:none;cursor:pointer;opacity:1}
 .tk button:active{transform:none;opacity:1;box-shadow:none}
 .tk button:disabled{background:none;color:inherit;cursor:default;box-shadow:none}
@@ -474,3 +478,45 @@ body.tk-arrastrando,body.tk-arrastrando *{cursor:grabbing!important;user-select:
 .tk .col-head .t{white-space:nowrap}
 .tk .people>*{flex:0 0 auto}
 .tk .people .lbl{white-space:nowrap}
+
+/* ---- títulos y botones con la letra de la muestra (el panel le pone Barlow a todo) ---- */
+.tk :is(.ttl,.tbtn,.chip,.btn-new,.btn-areas,.col-head .t,.m-head input,.cartel-top h2,.btn-ok,.btn2,.estados button,.asig button){font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+.tk .cartel-top h2{font-style:normal;font-weight:700;letter-spacing:-.01em}
+.tk .col-head .t{font-size:15px;letter-spacing:-.01em}
+.tk .board{gap:14px}
+
+/* ---- modo noche del panel: el tablero (no las notas ni las ventanas) toma colores oscuros ---- */
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp){--ink:#ECE9E2;--steel:#A9A397;--border:#3B3832;color:var(--ink)}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) :is(.tbtn,.chip,.btn-areas,.search,.pfilter,.colnav button){background:#23211D;border-color:#3B3832;color:#ECE9E2}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) :is(.tbtn.on,.chip.on){background:#FFC033;border-color:#FFC033;color:#191816}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .chip .n{background:#3B3832;color:#ECE9E2}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .chip.on .n{background:rgba(0,0,0,.15);color:#191816}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .tbtn.nuevo{background:transparent}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .tinfo b{color:#ECE9E2}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .btn-new{background:#FFC033;color:#191816}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .q{background:#23211D;border-color:#4A463E;color:#A9A397}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col[data-col="pendiente"]{--colbg:#2C2A26}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col[data-col="proceso"]{--colbg:#1F2A36}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col[data-col="espera"]{--colbg:#33261C}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col[data-col="realizada"]{--colbg:#28301E}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col[data-col="terminada"]{--colbg:#1F2D22}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col-head .t{color:color-mix(in srgb,var(--col) 55%,#ECE9E2)}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col-head .c{background:rgba(255,255,255,.1);color:#ECE9E2}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .empty{border-color:#4A463E;color:#8A867C}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col .task{color:#2A2720}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .col .task .av{box-shadow:0 0 0 2px var(--note)}
+.tk .col[data-col="pendiente"] .col-head .q{margin-left:auto}
+.tk .col[data-col="pendiente"] .col-head .q+.add{margin-left:2px}
+
+/* Etiqueta del área: colores por variable (el modo noche del panel pisa los colores escritos en línea) */
+.tk .task .tag{background:var(--tg)!important;color:var(--tc)!important}
+.tk :is(.col,.tk-fantasma) .task .tag{background:color-mix(in srgb,var(--tg) 55%,rgba(255,255,255,.75))!important}
+/* Las notas siempre con tinta oscura, también de noche */
+.tk :is(.col,.tk-fantasma) .task{--steel:#5E5A52;--ink:#191816;--border:#D6D3CB;color:#2A2720}
+/* Si la columna es angosta, se esconde la aclaración («de un tercero», «a controlar») */
+.tk .col{container-type:inline-size}
+@container (max-width:240px){.tk .col-head .hint{display:none}}
+/* En la APP (estilo nuevo) también va la letra del tablero */
+html[data-inicio] body .tk,html[data-inicio] body .tk *:not(svg):not(svg *){font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important}
+.tk .tbtn .tab-badge{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#C0392B;color:#fff;font-weight:700;font-size:10.5px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--tk-fondo,#ECEBE7);margin:0;line-height:1}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp){--tk-fondo:#191816}
