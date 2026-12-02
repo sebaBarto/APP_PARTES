@@ -1,6 +1,6 @@
 // Versión del caché: subir este número cada vez que se publican cambios
 // importantes fuerza a los celulares a descartar la copia vieja.
-const CACHE_NAME = "parte-tecnico-v295";
+const CACHE_NAME = "parte-tecnico-v296";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -170,11 +170,21 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// En las PC de la oficina (donde se activaron los avisos desde el panel)
+// las notificaciones abren el panel de administración en vez de la APP.
+async function modoAdmin() {
+  try { const c = await caches.open("sat-prefs"); const r = await c.match("/__modo"); return !!r && (await r.text()) === "admin"; } catch (e) { return false; }
+}
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "./";
+  let url = (event.notification.data && event.notification.data.url) || "./";
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsList) => {
+    modoAdmin().then((admin) => {
+      if (admin && !/admin\.html/.test(url)) { const u = new URL(url, self.location.origin); url = "/admin.html" + u.search; }
+      return self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    }).then((todos) => {
+      // Si hay una ventana del panel abierta, se prefiere esa.
+      const clientsList = [...todos].sort((a, b) => (/admin\.html/.test(b.url) ? 1 : 0) - (/admin\.html/.test(a.url) ? 1 : 0));
       for (const client of clientsList) {
         if ("focus" in client) {
           // La app ya está abierta: le avisa a dónde ir (ej.: devolver el vehículo).
