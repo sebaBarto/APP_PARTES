@@ -798,3 +798,29 @@ html[data-tema="noche"] .tk .modal .m-head input:disabled{background:transparent
 html[data-tema="noche"] .tk .modal{--ink:#191816;color:#191816;color-scheme:light}
 html[data-tema="noche"] .tk .modal input[type="checkbox"]{background:#fff!important}
 html[data-tema="noche"] .tk .modal .chk:not(.done) span{color:#191816!important}
+
+
+/* =====================================================================
+   TABLEROS: el botón vibra con novedades hasta que se abre; orden y ⭐ inicio
+   ===================================================================== */
+.tk .tbtn.vibra{animation:tk-vibra 2.6s ease-in-out infinite;border-color:#E8741E;box-shadow:0 0 0 0 rgba(232,116,30,.5),var(--relieve)}
+.tk .tbtn.vibra .tab-badge{animation:tk-badge-late 1.3s ease-in-out infinite}
+@keyframes tk-vibra{
+  0%,62%,100%{transform:translate(0,0) rotate(0)}
+  65%{transform:translate(-2px,0) rotate(-2.5deg)} 68%{transform:translate(2px,0) rotate(2.5deg)}
+  71%{transform:translate(-2px,0) rotate(-2deg)} 74%{transform:translate(2px,0) rotate(2deg)}
+  77%{transform:translate(-1px,0) rotate(-1deg)} 80%{transform:translate(1px,0) rotate(1deg)} 83%{transform:none}
+}
+@keyframes tk-badge-late{0%,100%{transform:scale(1)}50%{transform:scale(1.18);box-shadow:0 0 0 4px rgba(232,116,30,.25)}}
+@media (prefers-reduced-motion:reduce){.tk .tbtn.vibra{animation:none;box-shadow:0 0 0 3px rgba(232,116,30,.45)}.tk .tbtn.vibra .tab-badge{animation:none}}
+.tk .tbtn .ini{font-size:11px;margin-left:2px}
+.tk .ord-lista{display:flex;flex-direction:column;gap:6px}
+.tk .ord-it{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #E4E1D8;border-radius:12px;background:#FBFAF7;box-shadow:var(--relieve);transition:background .3s}
+.tk .ord-it.movido{background:#FFF6D6}
+.tk .ord-it b{font-size:14px}
+.tk .ord-it small{color:#8A867C;font-size:11.5px}
+.tk .ord-it .sp{flex:1}
+.tk .ord-ini{width:30px;height:30px;border-radius:50%;border:1px solid #DDD9CF;background:#fff;font-size:14px;filter:grayscale(1);opacity:.45;display:grid;place-items:center;padding:0}
+.tk .ord-ini.on{filter:none;opacity:1;border-color:#F5C46A;background:#FFF3D0}
+.tk .ord-it .mini-b{width:30px;height:30px;border-radius:8px;border:1px solid #DDD9CF;background:linear-gradient(180deg,#fff,#ECEBE5);font-size:11px;color:#5E5A52;display:grid;place-items:center;padding:0}
+.tk .ord-it .mini-b:disabled{opacity:.3;cursor:not-allowed}

@@ -308,3 +308,21 @@ test("Presupuesto: sin columna Tipo, el pedido que dice presupuestar/cotizar cre
   assert.match(g.historial[0].t, /presupuestar\/cotizar/);
   assert.strictEqual(T.tareasDePresupuesto(db, servicios, ["Marcos Pellegrini"], ahora + 1).length, 0, "no se repite");
 });
+
+test("Tareas: cada uno elige el orden de los tableros, cuál abre al entrar y queda registrado cuándo vio cada uno", () => {
+  const db = base();
+  let v = T.vista(db, "Brenda", P, {}, false);
+  assert.deepStrictEqual(v.prefs, { orden: [], inicio: "", vistos: {} });
+  T.aplicar(db, { accion: "prefs", orden: ["presupuesto", "oficina", "<mal>"], inicio: "presupuesto" }, "Brenda", P, false, ahora);
+  T.aplicar(db, { accion: "prefs", visto: "oficina" }, "Brenda", P, false, ahora + 5);
+  v = T.vista(db, "Brenda", P, {}, false);
+  assert.deepStrictEqual(v.prefs.orden, ["presupuesto", "oficina"]);
+  assert.strictEqual(v.prefs.inicio, "presupuesto");
+  assert.strictEqual(v.prefs.vistos.oficina, ahora + 5);
+  // No pisa lo de los demás y sobrevive a normalizar
+  assert.deepStrictEqual(T.vista(db, "Norma", P, {}, false).prefs.orden, []);
+  assert.strictEqual(T.normalizar(JSON.parse(JSON.stringify(db))).prefs.Brenda.inicio, "presupuesto");
+  // Un tablero que no ve no aparece en sus preferencias
+  T.aplicar(db, { accion: "prefs", inicio: "secreto" }, "Brenda", P, false, ahora + 6);
+  assert.strictEqual(T.vista(db, "Brenda", P, {}, false).prefs.inicio, "");
+});

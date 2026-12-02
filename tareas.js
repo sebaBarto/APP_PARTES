@@ -80,7 +80,31 @@
   }
   const yo = () => (D && D.yo) || "";
   const tab = (id) => D.tableros.find((b) => b.id === id);
-  const misTableros = () => D.tableros.slice().sort((a, b) => (a.tipo === "privado") - (b.tipo === "privado") || (a.id === "oficina" ? -1 : b.id === "oficina" ? 1 : 0));
+  const ordenBase = (a, b) => (a.tipo === "privado") - (b.tipo === "privado") || (a.id === "oficina" ? -1 : b.id === "oficina" ? 1 : 0);
+  // Primero el orden que eligió cada uno; los tableros nuevos van al final.
+  const misTableros = () => {
+    const orden = (D.prefs && D.prefs.orden) || [];
+    const pos = (b) => { const i = orden.indexOf(b.id); return i < 0 ? 1e6 : i; };
+    return D.tableros.slice().sort((a, b) => pos(a) - pos(b) || ordenBase(a, b));
+  };
+  // Lo último que pasó en una tarea (creación, historial o comentario).
+  const ultimoCambio = (t) => Math.max(Number(t.creada) || 0, ...(t.historial || []).map((h) => Number(h.ts) || 0), ...(t.comentarios || []).map((c) => Number(c.ts) || 0));
+  // El tablero «vibra» si tiene novedades para mí posteriores a la última vez que lo abrí.
+  const vibra = (b) => {
+    if (b.id === tableroActual && visible) return false;
+    const visto = Number(D.prefs && D.prefs.vistos && D.prefs.vistos[b.id]) || 0;
+    return D.tareas.some((t) => t.tablero === b.id && (noLeida(t) || paraRevisar(t)) && ultimoCambio(t) > visto);
+  };
+  // Al abrir un tablero queda «visto» (se guarda en el servidor: vale en el admin y en la APP).
+  let vistoPend = null;
+  function marcarVisto(id) {
+    if (!D || !id) return;
+    const ant = Number(D.prefs && D.prefs.vistos && D.prefs.vistos[id]) || 0;
+    if (!D.tareas.some((t) => t.tablero === id && ultimoCambio(t) > ant)) return;
+    D.prefs = D.prefs || {}; D.prefs.vistos = { ...(D.prefs.vistos || {}), [id]: Date.now() };
+    clearTimeout(vistoPend);
+    vistoPend = setTimeout(() => pedir({ accion: "prefs", visto: id }).catch(() => {}), 800);
+  }
   const actual = () => tab(tableroActual);
   const tarea = (id) => D.tareas.find((t) => t.id === id);
   const esMia = (t) => t.asignados.includes(yo());
@@ -189,7 +213,8 @@
   }
   function recibir(d) {
     D = d;
-    if (!tab(tableroActual)) tableroActual = (misTableros()[0] || {}).id || "";
+    // Al entrar abre el tablero que cada uno eligió como predeterminado.
+    if (!tab(tableroActual)) tableroActual = (D.prefs && D.prefs.inicio && tab(D.prefs.inicio) ? D.prefs.inicio : (misTableros()[0] || {}).id) || "";
     avisarContador();
   }
   async function cargar() {
@@ -237,12 +262,14 @@
     raiz.classList.toggle("compacta", !!pref.get("compacta", false));
     const B = actual();
     if (!B) { $r("board").innerHTML = `<p class="empty">No estás en ningún tablero todavía.</p>`; return; }
+    if (visible) marcarVisto(B.id);
     $r("tableros").innerHTML = misTableros().map((b) => {
       const n = D.tareas.filter((t) => t.tablero === b.id && (noLeida(t) || paraRevisar(t))).length;
-      return `<button type="button" class="tbtn ${b.id === tableroActual ? "on" : ""}" data-tab="${esc(b.id)}"><span class="em">${esc(b.emoji)}</span>${esc(b.nombre)}
+      const vib = n && vibra(b), ini = D.prefs && D.prefs.inicio === b.id;
+      return `<button type="button" class="tbtn ${b.id === tableroActual ? "on" : ""} ${vib ? "vibra" : ""}" data-tab="${esc(b.id)}" ${vib ? `title="Hay novedades: abrilo para verlas"` : ""}><span class="em">${esc(b.emoji)}</span>${esc(b.nombre)}${ini ? `<span class="ini" title="Abre al entrar en Tareas">⭐</span>` : ""}
         ${b.tipo === "privado" ? `<span class="lock" title="Privado">🔒</span>` : `<span class="mini">${b.miembros.slice(0, 4).map((m) => av(m)).join("")}${b.miembros.length > 4 ? `<span class="av" style="background:#A9A397">+${b.miembros.length - 4}</span>` : ""}</span>`}
         ${n ? `<span class="tab-badge">${n}</span>` : ""}</button>`;
-    }).join("") + `<button type="button" class="tbtn nuevo" data-nuevotab="1">+ Nuevo tablero</button><span style="align-self:center;margin-left:2px">${q("tableros")}</span>`;
+    }).join("") + `<button type="button" class="tbtn nuevo" data-nuevotab="1">+ Nuevo tablero</button><button type="button" class="tbtn nuevo" data-ordentab="1" title="Elegir el orden de los tableros y cuál abre al entrar">↕ Ordenar</button><span style="align-self:center;margin-left:2px">${q("tableros")}</span>`;
     $r("tinfo").innerHTML = (B.tipo === "privado"
       ? `🔒 <span><b>Privado</b> — solo lo ves vos.</span>`
       : `👥 <span>${B.todos ? "Lo ve <b>toda la oficina</b>" : `Compartido con <b>${esc(B.miembros.filter((m) => m !== yo()).join(", ") || "nadie más")}</b>`}${B.creador ? ` · creado por ${B.creador === yo() ? "vos" : esc(B.creador)}` : ""}</span>`)
@@ -445,6 +472,7 @@
     if (e.target.closest("[data-areas]")) { editarAreas(); return; }
     if (e.target.closest("[data-columnas]")) { editarColumnas(actual()); return; }
     if (e.target.closest("[data-fondo-btn]")) { elegirFondo(); return; }
+    if (e.target.closest("[data-ordentab]")) { ordenarTableros(); return; }
     if (e.target.closest("[data-archivo]")) { verArchivo(); return; }
     const vs = e.target.closest("[data-vista]"); if (vs) { pref.set("compacta", vs.dataset.vista === "compacta"); render(); return; }
     if (e.target.closest("[data-sonido]")) { const on = !pref.get("sonido", true); pref.set("sonido", on); render(); if (on) sonar(); toast(on ? "🔊 Sonido prendido" : "🔇 Sonido apagado"); return; }
@@ -916,6 +944,34 @@
         return;
       }
       if (e.target === capa || e.target.closest("#arX")) capa.remove();
+    });
+  }
+
+  // ---------- orden de los tableros y cuál abre al entrar (lo elige cada uno) ----------
+  function ordenarTableros() {
+    let lista = misTableros().map((b) => b.id), inicio = (D.prefs && D.prefs.inicio) || lista[0];
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal" style="max-width:520px"><div class="m-head"><input value="Ordenar tableros" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="oX">×</button></div>
+      <div style="padding:4px 18px 10px"><div class="small-note" style="margin-bottom:12px">Ordenalos con las flechas como te quedan más cómodos y marcá con ⭐ el que se abre al entrar en Tareas. Es solo para vos: los demás tienen el suyo.</div>
+        <div id="oL" class="ord-lista"></div></div>
+      <div class="m-foot"><span class="sp"></span><button type="button" class="btn2" id="oC">Cancelar</button><button type="button" class="btn-ok" id="oOk">Guardar</button></div></div>`;
+    capas.appendChild(capa);
+    const $ = (x) => capa.querySelector(x);
+    const pinta = (mover) => {
+      $("#oL").innerHTML = lista.map((id, i) => { const b = tab(id); return `<div class="ord-it ${id === mover ? "movido" : ""}">
+        <button type="button" class="ord-ini ${inicio === id ? "on" : ""}" data-ini="${esc(id)}" title="${inicio === id ? "Abre al entrar" : "Que abra este al entrar"}" aria-pressed="${inicio === id}">⭐</button>
+        <span class="em">${esc(b.emoji)}</span><b>${esc(b.nombre)}</b>${inicio === id ? `<small>abre al entrar</small>` : ""}<span class="sp"></span>
+        <button type="button" class="mini-b" data-sube="${i}" ${i ? "" : "disabled"} aria-label="Subir">▲</button><button type="button" class="mini-b" data-baja="${i}" ${i < lista.length - 1 ? "" : "disabled"} aria-label="Bajar">▼</button></div>`; }).join("");
+    };
+    pinta();
+    capa.addEventListener("click", async (e) => {
+      const ini = e.target.closest("[data-ini]"); if (ini) { inicio = ini.dataset.ini; pinta(); return; }
+      const s = e.target.closest("[data-sube]"); if (s && !s.disabled) { const i = +s.dataset.sube; [lista[i - 1], lista[i]] = [lista[i], lista[i - 1]]; pinta(lista[i - 1]); return; }
+      const bj = e.target.closest("[data-baja]"); if (bj && !bj.disabled) { const i = +bj.dataset.baja; [lista[i + 1], lista[i]] = [lista[i], lista[i + 1]]; pinta(lista[i + 1]); return; }
+      if (e.target === capa || e.target.closest("#oX") || e.target.closest("#oC")) return capa.remove();
+      if (e.target.closest("#oOk")) {
+        try { await accion({ accion: "prefs", orden: lista, inicio }); capa.remove(); toast("Listo: tableros ordenados"); } catch (err) { /* ya avisó */ }
+      }
     });
   }
 
