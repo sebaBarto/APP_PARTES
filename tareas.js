@@ -279,7 +279,7 @@
     const tot = (t.checklist || []).length, ok = (t.checklist || []).filter((x) => x.ok).length;
     return `<article class="task pr-${t.prioridad}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
       <span class="pin ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
-      <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Serv. de oficina" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
+      <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Presupuesto" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
       <p class="ttl">${esc(t.titulo)}</p>
       ${t.cliente ? `<div class="cli">🏢 ${esc(cliTexto(t.cliente))}</div>` : ""}
       <div class="meta">
@@ -547,7 +547,7 @@
     const capa = document.createElement("div"); capa.className = "capa";
     capa.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
       <div class="m-head"><input id="mT" placeholder="¿Qué hay que hacer?" value="${esc(d.titulo)}" maxlength="140"><button type="button" class="x" id="mX" aria-label="Cerrar">×</button></div>
-      ${d.auto ? `<div class="auto-banner">${av(BOT, "sm")}<div style="flex:1"><b>La APP SAT cargó esta tarea automáticamente</b> ${d.auto.regla === "presupuesto" ? "porque entró un <b>servicio técnico de oficina</b> en los servicios pendientes" : "desde " + esc(d.auto.origen || "la APP")}.
+      ${d.auto ? `<div class="auto-banner">${av(BOT, "sm")}<div style="flex:1"><b>La APP SAT cargó esta tarea automáticamente</b> ${d.auto.regla === "presupuesto" ? "porque entró un <b>servicio que pide presupuestar o cotizar</b> en los servicios pendientes" : "desde " + esc(d.auto.origen || "la APP")}.
         Podés editar todo: la APP no pisa lo que cambies a mano.${d.auto.editadoPor ? ` <br><i>Última edición manual: ${esc(d.auto.editadoPor)}.</i>` : ""}</div></div>` : ""}
       <div class="m-body">
         <div>
@@ -1013,7 +1013,7 @@
   // ---------- ⚡ tareas automáticas (solo administradores) ----------
   const ICONOS_REGLA = { presupuesto: "🧾", stock: "📦", venc: "📅", sims: "📶", emerg: "🚨", resumen: "☀️" };
   const DETALLE_REGLA = {
-    presupuesto: "Cuando entra un «Serv. Téc. Oficina» en los servicios pendientes, crea el post-it para presupuestar.",
+    presupuesto: "Cuando entra en los servicios pendientes uno de «Serv. Téc. Oficina» o que pide presupuestar o cotizar, crea el post-it con la ficha del cliente.",
     stock: "Artículos del depósito por debajo del mínimo (Stock › Pedidos): una tarea por proveedor. Se tildan solos al marcarlos como pedidos.",
     venc: "Lo que entra en aviso o vence en Vencimientos. Va al responsable si usa el tablero; si no, a quien elijas. Se cierra sola al renovarlo.",
     sims: "Avisos de SIMs que dejan los instaladores y SIMs que figuran en stock y en un cliente a la vez. Se cierra sola al resolverse.",
@@ -1063,7 +1063,7 @@
           if (pr.dataset.probar === "presupuesto" && r.diag && !r.nuevas) {
             const g = r.diag;
             const msg = g.error ? `No pude leer los servicios: <b>${esc(g.error)}</b>`
-              : `Leí <b>${g.leidos}</b> servicio(s) pendiente(s), <b>${g.deOficina}</b> de oficina (ya tienen su post-it).<br><small>Columna de tipo: <b>${esc(g.columnaTipo || "no la encontré")}</b> · Tipos: ${g.tipos.map(([k, n]) => esc(k) + " (" + n + ")").join(" · ") || "ninguno"}<br>Origen: ${esc(g.archivo || "Drive")}${g.columnaTipo || !(g.columnas || []).length ? "" : "<br>Columnas: " + g.columnas.map(esc).join(", ")}</small>`;
+              : `Leí <b>${g.leidos}</b> servicio(s) pendiente(s), <b>${g.deOficina}</b> para presupuestar (de oficina o que dicen presupuestar/cotizar), y ya tienen su post-it.<br><small>Columna de tipo: <b>${esc(g.columnaTipo || "no la encontré")}</b> · Tipos: ${g.tipos.map(([k, n]) => esc(k) + " (" + n + ")").join(" · ") || "ninguno"}<br>Origen: ${esc(g.archivo || "Drive")}${g.columnaTipo || !(g.columnas || []).length ? "" : "<br>Columnas: " + g.columnas.map(esc).join(", ")}</small>`;
             toast(msg, 12000);
             return;
           }
