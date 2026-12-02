@@ -1,6 +1,6 @@
 // Aviso animado "Guardando…" para toda la APP y el admin.
 // Cuando algo que pidió la persona (un clic o un Enter) tarda más de un momento,
-// aparece abajo un cartelito con un post-it que gira y su chinche, y el botón que
+// aparece abajo un cartelito con el logo de SAT animado, y el botón que
 // tocó queda con una ruedita. Lo que la APP hace sola en segundo plano (sincronizar,
 // refrescar listas) no muestra nada, para no molestar.
 // El tablero de Tareas usa SatCargando.ocupado() con sus propios textos.
@@ -37,14 +37,14 @@
 .sat-oc.sale{animation:sat-oc-sale 240ms ease-in both}
 @keyframes sat-oc-entra{from{opacity:0;transform:translate(-50%,14px) scale(.92)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @keyframes sat-oc-sale{to{opacity:0;transform:translate(-50%,10px) scale(.95)}}
-.sat-oc-nota{position:relative;width:30px;height:30px;flex:0 0 30px;perspective:120px}
-.sat-oc-nota::before{content:"";position:absolute;inset:3px 2px 1px;border-radius:2px;
-  background:linear-gradient(135deg,#FFF3A8 0%,#FFE66B 70%,#E9C944 72%,#D9B52A 100%);box-shadow:0 2px 3px rgba(60,40,0,.3);
-  clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%);animation:sat-oc-gira 1.4s cubic-bezier(.45,.05,.55,.95) infinite;transform-origin:50% 0}
-.sat-oc-pin{position:absolute;left:50%;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;z-index:2;
-  background:radial-gradient(circle at 35% 30%,#FF8A80,#E53935 55%,#9E1E1A);box-shadow:0 2px 2px rgba(0,0,0,.35);animation:sat-oc-pin 1.4s ease-in-out infinite}
-@keyframes sat-oc-gira{0%{transform:rotateY(0) rotateZ(-6deg)}50%{transform:rotateY(180deg) rotateZ(6deg)}100%{transform:rotateY(360deg) rotateZ(-6deg)}}
-@keyframes sat-oc-pin{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-3px) scale(1.08)}55%{transform:translateY(1px) scale(.95)}}
+.sat-oc-logo{position:relative;flex:0 0 auto;display:grid;place-items:center;width:52px;height:26px;transform:skewX(-12deg);border-radius:6px;overflow:hidden;
+  background:linear-gradient(180deg,#2A2824,#111);box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.12)}
+.sat-oc-logo b{transform:skewX(12deg);font:900 italic 15px/1 Inter,system-ui,sans-serif;letter-spacing:.5px;color:#FFC033;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.sat-oc-logo::before{content:"";position:absolute;top:-10px;bottom:-10px;width:14px;left:-30px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  transform:rotate(18deg);animation:sat-oc-brillo 1.3s ease-in-out infinite}
+.sat-oc-logo::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:40%;background:#FFC033;border-radius:2px;animation:sat-oc-barra 1.1s ease-in-out infinite}
+@keyframes sat-oc-brillo{0%{left:-30px}60%,100%{left:70px}}
+@keyframes sat-oc-barra{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 .sat-oc-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sat-oc-pts{display:inline-flex;gap:3px;margin-left:-6px}
 .sat-oc-pts i{width:4px;height:4px;border-radius:50%;background:#B08A12;animation:sat-oc-pt 1s ease-in-out infinite}
@@ -55,7 +55,7 @@
 .sat-cargando::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;
   border:2.5px solid color-mix(in srgb,var(--sat-spc,#888) 30%,transparent);border-top-color:var(--sat-spc,#888);animation:sat-rueda .7s linear infinite}
 @keyframes sat-rueda{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.sat-oc-nota::before,.sat-oc-pin,.sat-oc-pts i{animation-duration:2.8s}}`;
+@media (prefers-reduced-motion:reduce){.sat-oc-logo::before,.sat-oc-logo::after,.sat-oc-pts i{animation-duration:2.8s}}`;
   const st = document.createElement("style"); st.id = "satCargandoCss"; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 
@@ -75,7 +75,7 @@
         timer = null; if (!ocupados.length || el || !document.body) return;
         el = document.createElement("div"); el.className = "sat-oc" + (esNoche() ? " noche" : "");
         el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
-        el.innerHTML = '<span class="sat-oc-nota"><span class="sat-oc-pin"></span></span><span class="sat-oc-t"></span><span class="sat-oc-pts"><i></i><i></i><i></i></span>';
+        el.innerHTML = '<span class="sat-oc-logo"><b>SAT</b></span><span class="sat-oc-t"></span><span class="sat-oc-pts"><i></i><i></i><i></i></span>';
         el.querySelector(".sat-oc-t").textContent = ocupados[ocupados.length - 1].texto;
         document.body.appendChild(el); desde = Date.now();
       }, ESPERA_MS);
