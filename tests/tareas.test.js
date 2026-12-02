@@ -288,3 +288,23 @@ test("Tareas: recuperar del archivo (y deshacer el archivado) vuelve al tablero 
   assert.strictEqual(db.tareas[0].estado, "pendiente");
   assert.strictEqual(T.separarViejas(db, ahora + 6).length, 0, "no se vuelve a archivar enseguida");
 });
+
+test("Presupuesto: sin columna Tipo, el pedido que dice presupuestar/cotizar crea el post-it con la ficha del cliente", () => {
+  const db = base();
+  const servicios = [
+    { numero_servicio: "38016", numero_cliente: "3311", cliente: "Guardia Florencia - Bosco Nicolas", direccion: "Pago Largo 438", localidad: "La Florida", tarea: "Presupuestar un comunicador nuevo" },
+    { numero_servicio: "38017", numero_cliente: "120", cliente: "Kiosco Pepe", tarea: "Cotizar 4 cámaras para el depósito" },
+    { numero_servicio: "38014", numero_cliente: "55", cliente: "Aguirre Esteban", tarea: "Revisar frente de portero que no funciona" },
+    { numero_servicio: "38018", cliente: "Otro", tarea: "Cambiar batería", tipo: "Serv. Téc. Oficina" },
+  ];
+  const nuevas = T.tareasDePresupuesto(db, servicios, ["Marcos Pellegrini", "Norma"], ahora);
+  assert.deepStrictEqual(nuevas.map((t) => t.auto.key).sort(), ["serv-oficina:38016", "serv-oficina:38017", "serv-oficina:38018"]);
+  const g = nuevas.find((t) => t.auto.key === "serv-oficina:38016");
+  assert.strictEqual(g.tablero, "presupuesto");
+  assert.deepStrictEqual(g.asignados, ["Marcos Pellegrini"]);
+  assert.strictEqual(g.cliente.numero, "3311");
+  assert.match(g.cliente.nombre, /Guardia Florencia/);
+  assert.match(g.desc, /Presupuestar un comunicador nuevo/);
+  assert.match(g.historial[0].t, /presupuestar\/cotizar/);
+  assert.strictEqual(T.tareasDePresupuesto(db, servicios, ["Marcos Pellegrini"], ahora + 1).length, 0, "no se repite");
+});
