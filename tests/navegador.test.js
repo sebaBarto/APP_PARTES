@@ -6407,10 +6407,15 @@ test("Vencimientos: vehículos, credenciales y los de la oficina en una lista; s
   await page.fill("#venNombre", "Habilitación municipal");
   await page.fill("#venCat", "Habilitaciones y permisos");
   await page.fill("#venFecha", iso(5));
-  await page.selectOption("#venResponsable", "Juan");
+  // A quién le llega el aviso: se pueden elegir varias personas.
+  await page.click("#venRespBtn");
+  await page.click('#venResp [data-n="Juan"]');
+  if (await page.locator("#venResp [data-n]").count() > 1) await page.locator("#venResp [data-n]:not([data-n='Juan'])").first().click();
+  await page.click('#venResp [data-resp="listo"]');
   await page.click("#venGuardarBtn");
   await page.waitForFunction(() => /guardado/.test(document.getElementById("venStatus").textContent));
   assert.strictEqual(posts[1].item.responsable, "Juan");
+  assert.ok(posts[1].item.responsables.includes("Juan"));
   assert.strictEqual(posts[1].item.aviso_dias, 30);
   assert.ok(await page.locator(".ven-tabla b", { hasText: "Habilitación municipal" }).count());
   assert.strictEqual(await page.inputValue("#venNombre"), "", "el formulario queda limpio");
