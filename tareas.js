@@ -182,7 +182,7 @@
   }
   async function pedirYa(cuerpo) {
     const tk = typeof opciones.token === "function" ? opciones.token() : "";
-    const r = await fetch(API, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify(cuerpo) } : { headers: { Authorization: "Bearer " + tk }, cache: "no-store" });
+    const r = await fetch(API, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify(cuerpo), sinIndicador: true } : { headers: { Authorization: "Bearer " + tk }, cache: "no-store", sinIndicador: true });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(d.error || "Error " + r.status); e.status = r.status; e.sinAcceso = !!d.sin_acceso; throw e; }
     return d;
@@ -511,7 +511,7 @@
   async function subirAdjunto(a) { return ocupado(subirAdjuntoYa(a), a.tipo === "pdf" ? "Subiendo el PDF" : "Subiendo la foto"); }
   async function subirAdjuntoYa(a) {
     const tk = typeof opciones.token === "function" ? opciones.token() : "";
-    const r = await fetch("/api/foto", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ base64: a.base64, tipo: a.tipo === "pdf" ? "pdf" : "imagen" }) });
+    const r = await fetch("/api/foto", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ base64: a.base64, tipo: a.tipo === "pdf" ? "pdf" : "imagen" }), sinIndicador: true });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.id) throw new Error(d.error || "No se pudo subir el archivo");
     return { id: d.id, tipo: a.tipo, nombre: a.nombre, por: yo(), ts: Date.now() };
@@ -530,7 +530,7 @@
     if (clientes) return clientes;
     try {
       const tk = typeof opciones.token === "function" ? opciones.token() : "";
-      const r = await fetch("/api/datos?coleccion=clientes", { headers: { Authorization: "Bearer " + tk }, cache: "no-store" });
+      const r = await fetch("/api/datos?coleccion=clientes", { headers: { Authorization: "Bearer " + tk }, cache: "no-store", sinIndicador: true });
       const d = await r.json(); clientes = Array.isArray(d) ? d : [];
     } catch (e) { clientes = []; }
     return clientes;
