@@ -6,7 +6,10 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Cargar servicios pendientes</title>
+<title>SAT · Panel de administración</title>
+<link rel="manifest" href="manifest-admin.json">
+<meta name="theme-color" content="#101820">
+<link rel="icon" href="icons/icon-192.png">
 <script>
   // Tema del panel (Día · Noche · Automático). Se aplica antes de dibujar, sin parpadeo.
   (function () {
@@ -684,6 +687,9 @@
 .nav-movil { display: none; }
 .admin-header { position: relative; }
 .btn-salir { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: auto; padding: 8px 16px; background: transparent; color: var(--ink); border: 1.5px solid var(--border); box-shadow: none; font-size: 13px; }
+.admin-header-der .btn-pwa { position: static; transform: none; white-space: nowrap; }
+.admin-header-der .btn-pwa.activo { border-color: #6BBF59; }
+@media (max-width: 900px) { .admin-header-der .btn-pwa { display: none; } }
 .aviso-cambios { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--r-md); background: #FFF6E0; border: 1px solid #F0C870; font-size: 13px; }
 .aviso-cambios .btn-secondary-admin { width: auto; padding: 7px 14px; }
 @media (min-width: 900px) {
@@ -17542,5 +17548,105 @@ document.getElementById("miQr").addEventListener("click", () => {
 });
 </script>
 <script src="tareas.js"></script>
+<script>
+// ---------- El panel como programa de PC + avisos de escritorio ----------
+// «⬇ Instalar en esta PC» aparece si el navegador (Chrome o Edge) lo permite.
+// «🔔 Activar avisos» suscribe esta PC a las notificaciones de la persona
+// que entró (las mismas que le llegan al celular: tareas, menciones, etc.).
+(function () {
+  const VAPID = "BHqngzDxmtV7PiUQO0zMKMaysybsccUB1ibD6UK7Kj2G0EICqt6ET-4RFV9mBU4PSxD10I6krHzrIFB2Ndxq_60";
+  const der = document.querySelector(".admin-header-der");
+  if (!der) return;
+  const antesDe = document.getElementById("adminUsuario");
+  const boton = (id, txt, title) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "btn-salir btn-pwa hidden"; b.textContent = txt; b.title = title; der.insertBefore(b, antesDe); return b; };
+  const bInst = boton("btnInstalarAdmin", "⬇ Instalar en esta PC", "Instalar el panel como un programa, con su ícono en el escritorio y la barra de tareas");
+  const bAvis = boton("btnAvisosAdmin", "🔔 Activar avisos", "Recibir ventanitas de aviso de SAT en esta PC");
+
+  // Instalar como programa
+  let diferido = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); diferido = e; bInst.classList.remove("hidden"); });
+  window.addEventListener("appinstalled", () => { diferido = null; bInst.classList.add("hidden"); });
+  bInst.addEventListener("click", async () => {
+    if (!diferido) return;
+    diferido.prompt();
+    try { await diferido.userChoice; } catch (e) { /* nada */ }
+    diferido = null; bInst.classList.add("hidden");
+  });
+
+  // Service worker (hace falta para instalarlo y para los avisos)
+  const hayPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.tipo === "abrir-url") irA(d.url); });
+  }
+  function irA(url) {
+    try {
+      const u = new URL(url, location.href);
+      if (u.searchParams.get("ir") === "tareas") esperarYClick("tabTareasBtn");
+    } catch (e) { /* nada */ }
+  }
+  function esperarYClick(id) {
+    let n = 0;
+    const t = setInterval(() => {
+      const b = document.getElementById(id);
+      const listo = b && !b.classList.contains("hidden") && !document.getElementById("mainCard").classList.contains("hidden");
+      if (listo) { clearInterval(t); b.click(); window.focus(); }
+      if (++n > 60) clearInterval(t);
+    }, 500);
+  }
+  if (new URLSearchParams(location.search).get("ir")) irA(location.href);
+
+  // Avisos de escritorio
+  const nombre = () => (typeof adminNombre === "string" && adminNombre !== "Clave general" ? adminNombre : "");
+  const clave = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+  async function registrar(sus) {
+    const r = await fetch("/api/datos?coleccion=push-subscripciones", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICIOS_API_TOKEN },
+      body: JSON.stringify({ ...sus.toJSON(), tecnico: nombre() }),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    localStorage.setItem("admin_push_de", nombre());
+    // Le avisa al service worker que en esta PC las notificaciones abren el panel (no la APP de los técnicos).
+    try { const c = await caches.open("sat-prefs"); await c.put("/__modo", new Response("admin")); } catch (e) { /* nada */ }
+  }
+  async function estado() {
+    if (!hayPush || !nombre() || !SERVICIOS_API_TOKEN) { bAvis.classList.add("hidden"); return; }
+    bAvis.classList.remove("hidden");
+    if (Notification.permission === "denied") { bAvis.textContent = "🔕 Avisos bloqueados"; bAvis.classList.remove("activo"); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sus = await reg.pushManager.getSubscription();
+    if (sus && Notification.permission === "granted") {
+      // Si entró otra persona en esta PC, los avisos pasan a ser de ella.
+      if (localStorage.getItem("admin_push_de") !== nombre()) { try { await registrar(sus); } catch (e) { /* se reintenta la próxima */ } }
+      bAvis.textContent = "🔔 Avisos activados"; bAvis.classList.add("activo"); bAvis.title = "Tocá para ver un aviso de prueba";
+    } else { bAvis.textContent = "🔔 Activar avisos"; bAvis.classList.remove("activo"); }
+  }
+  bAvis.addEventListener("click", async () => {
+    try {
+      if (Notification.permission === "denied") {
+        alert("Los avisos están bloqueados para esta página.\n\nPara habilitarlos: tocá el candado 🔒 a la izquierda de la dirección (o en la barra del programa), entrá a «Notificaciones» y elegí «Permitir». Después volvé a tocar este botón.");
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      let sus = await reg.pushManager.getSubscription();
+      if (sus && Notification.permission === "granted" && localStorage.getItem("admin_push_de") === nombre()) {
+        await reg.showNotification("SAT · Avisos activados", { body: "Así te van a aparecer los avisos en esta PC.", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: "/admin.html" } });
+        return;
+      }
+      const permiso = await Notification.requestPermission();
+      if (permiso !== "granted") { estado(); return; }
+      if (!sus) sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave(VAPID) });
+      await registrar(sus);
+      await reg.showNotification("SAT · Avisos activados", { body: "Listo, " + nombre() + ": te van a llegar acá las tareas, menciones y avisos.", icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: "/admin.html" } });
+    } catch (e) {
+      alert("No se pudieron activar los avisos: " + e.message);
+    }
+    estado();
+  });
+  // Se revisa al entrar al panel (cuando ya se sabe quién es).
+  let ultimo = "";
+  setInterval(() => { const n = nombre() + "|" + (SERVICIOS_API_TOKEN ? 1 : 0); if (n !== ultimo) { ultimo = n; estado().catch(() => {}); } }, 1000);
+})();
+</script>
 </body>
 </html>
