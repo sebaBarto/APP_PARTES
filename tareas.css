@@ -787,3 +787,14 @@ html[data-tema="noche"] .tk .ocupado{background:linear-gradient(180deg,#2E2C28,#
 @media (max-width:760px){.tk .ocupado{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 .tk button.cargando{opacity:1!important;filter:none!important;cursor:progress}
 .tk :is(.btn-ok,.btn-new).cargando{background:var(--oscuro)!important;border-color:#100F0D!important}
+
+/* Admin de noche: las ventanas de Tareas son claras, así que sus campos
+   no toman el estilo oscuro general del admin (quedaban negro sobre negro). */
+html[data-tema="noche"] .tk .modal :is(input[type="text"],input[type="search"],input[type="date"],input[type="number"],input:not([type]),select,textarea),
+html[data-tema="noche"] .tk .capa :is(input[type="text"],input[type="search"],input[type="date"],input[type="number"],input:not([type]),select,textarea){
+  background:#FFFFFF!important;color:#191816!important;border-color:#DDD9CF!important;-webkit-text-fill-color:#191816}
+html[data-tema="noche"] .tk .modal :is(input,textarea)::placeholder{color:#A39F95!important;-webkit-text-fill-color:#A39F95}
+html[data-tema="noche"] .tk .modal .m-head input:disabled{background:transparent!important}
+html[data-tema="noche"] .tk .modal{--ink:#191816;color:#191816;color-scheme:light}
+html[data-tema="noche"] .tk .modal input[type="checkbox"]{background:#fff!important}
+html[data-tema="noche"] .tk .modal .chk:not(.done) span{color:#191816!important}
