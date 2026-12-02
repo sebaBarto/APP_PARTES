@@ -1,0 +1,22 @@
+# «⏰ Recordar en 1 hora» de los avisos de Vencimientos.
+# Cada 10 minutos le pide al servidor que mande los recordatorios que ya
+# cumplieron la hora (ver lib/recordatorios.js). No necesita claves: el
+# servidor solo manda los recordatorios vencidos que guardó la propia APP.
+# GitHub puede atrasar unos minutos las tareas programadas.
+name: Recordatorios pospuestos
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Mandar los recordatorios vencidos
+        run: |
+          curl -fsS --max-time 60 "https://app-partes-sat15.vercel.app/api/cron-diario?solo=recordatorios" || echo "No respondió (se reintenta en la próxima vuelta)"

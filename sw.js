@@ -1,6 +1,6 @@
 // Versión del caché: subir este número cada vez que se publican cambios
 // importantes fuerza a los celulares a descartar la copia vieja.
-const CACHE_NAME = "parte-tecnico-v297";
+const CACHE_NAME = "parte-tecnico-v298";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -157,7 +157,9 @@ self.addEventListener("push", (event) => {
       body: datos.cuerpo || "",
       icon: "./icons/icon-192.png",
       badge: "./icons/icon-192.png",
-      data: { url: datos.url || "./" },
+      data: { url: datos.url || "./", posponer: datos.posponer || "" },
+      // Avisos de vencimientos: botón para que vuelva a avisar en una hora.
+      ...(datos.posponer ? { actions: [{ action: "posponer", title: "⏰ Recordar en 1 hora" }] } : {}),
       // "silent: false" asegura que suene con el sonido del sistema
       // (nunca se manda en silencio) — para el recordatorio a
       // técnicos "en la calle", además queda fija en pantalla hasta
@@ -177,6 +179,27 @@ async function modoAdmin() {
 }
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.action === "posponer") {
+    const token = event.notification.data && event.notification.data.posponer;
+    event.waitUntil((async () => {
+      let ok = false;
+      try {
+        const sus = await self.registration.pushManager.getSubscription();
+        const r = await fetch("/api/cron-diario?solo=posponer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, sub: sus && sus.toJSON(), minutos: 60 }) });
+        ok = r.ok;
+      } catch (e) { ok = false; }
+      const hora = new Date(Date.now() + 3600e3).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+      await self.registration.showNotification(ok ? "⏰ Te lo recuerdo en una hora" : "No se pudo posponer el aviso", {
+        body: ok ? `Vuelve a aparecer cerca de las ${hora}.` : "Revisá la conexión y tocá de nuevo «Recordar en 1 hora».",
+        icon: "./icons/icon-192.png", badge: "./icons/icon-192.png", tag: "sat-posponer", silent: true, data: { url: "./" },
+      });
+      // El cartelito de confirmación se va solo a los pocos segundos (el de error queda).
+      if (!ok) return;
+      await new Promise((r) => setTimeout(r, 4000));
+      (await self.registration.getNotifications({ tag: "sat-posponer" })).forEach((n) => n.close());
+    })());
+    return;
+  }
   let url = (event.notification.data && event.notification.data.url) || "./";
   event.waitUntil(
     modoAdmin().then((admin) => {
