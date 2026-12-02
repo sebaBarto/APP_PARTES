@@ -476,6 +476,54 @@
   #simsTablero.tsim-full .tsim-lista { flex:1; }
   #tsimFullBtn.on { background:#101820; color:#F5A623; border-color:#101820; }
   html[data-tema="noche"] #simsTablero.tsim-full { background:#151410; }
+  /* Tablero de SIMs de noche: superficies oscuras (antes quedaban tarjetas blancas con letra clara). */
+  html[data-tema="noche"] .tsim-col { background:#1D1C19; border-color:#34322D; }
+  html[data-tema="noche"] .tsim-col.sobre { background:#2A2416; border-color:#F5A623; }
+  html[data-tema="noche"] .tsim-cab { background:#262521; border-bottom-color:#34322D; color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-col.problema { background:#221A19; }
+  html[data-tema="noche"] .tsim-col.problema .tsim-cab { background:#2E1F1D; }
+  html[data-tema="noche"] .tsim-col.instaladas { background:#1A1F24; }
+  html[data-tema="noche"] .tsim-col.instaladas .tsim-cab { background:#222A32; }
+  html[data-tema="noche"] .tsim-col.oficina .tsim-cab { background:#2A2618; }
+  html[data-tema="noche"] .tsim-cab-txt b, html[data-tema="noche"] .tsim-cuenta { color:#F2EFE6; }
+  html[data-tema="noche"] .tsim-cab-txt small { color:#A9A397; }
+  html[data-tema="noche"] .tsim-alerta { color:#FF8A80; }
+  html[data-tema="noche"] .tsim-ava { background:#0E0E0C; box-shadow:0 0 0 1px #3A3833; }
+  html[data-tema="noche"] .tsim-reparto { background:#34322D; }
+  html[data-tema="noche"] .tsim-vacia { color:#A9A397; border-color:#3A3833; }
+  html[data-tema="noche"] .tsim-sim { background:#2A2925; border-color:#3A3833; color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-num { color:#F4F1E8; }
+  html[data-tema="noche"] .tsim-meta, html[data-tema="noche"] .tsim-mas, html[data-tema="noche"] .tsim-colmenu, html[data-tema="noche"] .tsim-filtro-btn { color:#A9A397; }
+  html[data-tema="noche"] .tsim-filtro-btn:hover { background:#34322D; color:#F2EFE6; }
+  html[data-tema="noche"] .tsim-filtro-btn.on { background:#4A3B12; color:#FFD27A; }
+  html[data-tema="noche"] .tsim-sim.elegida { background:#3A2F14; border-color:#F5A623; }
+  html[data-tema="noche"] .tsim-sim.coincide { border-color:#F5A623; }
+  html[data-tema="noche"] .tsim-sim.pend { background:repeating-linear-gradient(135deg,#2A2925,#2A2925 8px,#24231F 8px,#24231F 16px); }
+  html[data-tema="noche"] .tsim-sim.mala { background:#3A2422; border-color:#6B3A36; }
+  html[data-tema="noche"] .tsim-vieja { color:#E9B36B; }
+  html[data-tema="noche"] .tsim-notita { background:#3A3014; border-color:#6B5A24; color:#FFD27A; }
+  html[data-tema="noche"] .tsim-franja { background:#3A3014; border-color:#6B5A24; color:#FFD27A; }
+  html[data-tema="noche"] .tsim-franja button { color:#FFD27A; }
+  html[data-tema="noche"] .tsim-ayuda { color:#A9A397; }
+  html[data-tema="noche"] .tsim-recordar { background:#3A2422; color:#FFB4AB; border-color:#6B3A36; }
+  html[data-tema="noche"] .tsim-serv { background:#1D1C19; border-color:#34322D; }
+  html[data-tema="noche"] .tsim-serv-cab b { color:#F2EFE6; }
+  html[data-tema="noche"] .tsim-serv-cab small { color:#A9A397; }
+  html[data-tema="noche"] .tsim-serv-cab button { color:#EDEAE2; border-color:#3A3833; }
+  html[data-tema="noche"] .tsim-servcard { background:#1C2530; border-color:#3B5673; color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-servcard .d { color:#A9B4BE; }
+  html[data-tema="noche"] .tsim-servcard .t { color:#D0D6DC; }
+  html[data-tema="noche"] .tsim-servcard.sobre { background:#22344A; border-color:#5B9BEA; }
+  html[data-tema="noche"] .tsim-deshacer, html[data-tema="noche"] .tsim-ctx { background:#262521; border-color:#3A3833; color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-ctx button { color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-ctx button:hover, html[data-tema="noche"] .tsim-ctx button.abierto { background:#34322D; }
+  html[data-tema="noche"] .tsim-ctx .cab, html[data-tema="noche"] .tsim-ctx hr { border-color:#3A3833; }
+  html[data-tema="noche"] .tsim-ctx .cab small, html[data-tema="noche"] .tsim-ctx .atajo, html[data-tema="noche"] .tsim-ftit { color:#A9A397; }
+  html[data-tema="noche"] .tsim-ctx .peligro { color:#FF8A80; }
+  html[data-tema="noche"] .tsim-ctx .tsim-fop { background:#2A2925; border-color:#3A3833; color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-ctx .tsim-fop.on { background:#F5A623; color:#101820; border-color:#F5A623; }
+  html[data-tema="noche"] .tsim-cajon { background:#1D1C19; color:#EDEAE2; }
+  html[data-tema="noche"] .tsim-dato { border-bottom-color:#34322D; }
   body.tsim-full-abierto { overflow:hidden; }
   /* SIM volando mientras se guarda un movimiento */
   .tsim-vuelo { position:fixed; left:0; top:0; width:30px; height:38px; z-index:9400; pointer-events:none; filter:drop-shadow(0 6px 10px rgba(0,0,0,.25)); }
