@@ -824,3 +824,50 @@ html[data-tema="noche"] .tk .modal .chk:not(.done) span{color:#191816!important}
 .tk .ord-ini.on{filter:none;opacity:1;border-color:#F5C46A;background:#FFF3D0}
 .tk .ord-it .mini-b{width:30px;height:30px;border-radius:8px;border:1px solid #DDD9CF;background:linear-gradient(180deg,#fff,#ECEBE5);font-size:11px;color:#5E5A52;display:grid;place-items:center;padding:0}
 .tk .ord-it .mini-b:disabled{opacity:.3;cursor:not-allowed}
+
+
+/* =====================================================================
+   📱↻ VISTA APAISADA (APP en el teléfono): el tablero entero en pantalla
+   ===================================================================== */
+.tk .btn-apaisado{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1px solid #DDD9CF;background:linear-gradient(180deg,#fff,#ECEBE5);font-weight:700;font-size:13px;color:#2A2823;box-shadow:var(--relieve);white-space:nowrap}
+.tk .btn-apaisado:active{transform:scale(.95)}
+.tk .apaisado-salir{display:none}
+@media (max-width:760px){.tk .toolbar .btn-apaisado{order:-1;flex:1 1 auto;justify-content:center}.tk .toolbar .btn-new{flex:1 1 60%;width:auto}}
+/* La pantalla de Tareas ocupa todo; se esconde lo demás de la APP */
+body.tk-apaisado{overflow:hidden}
+body.tk-apaisado #screen-tareas .action-bar,body.tk-apaisado #screen-tareas .review-eyebrow{display:none!important}
+body.tk-apaisado #tareasRaizApp{position:fixed;inset:0;z-index:9000;overflow:auto;padding:6px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#ECEBE5;-webkit-overflow-scrolling:touch}
+html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tareasRaizApp{background:#151410}
+.tk.apaisado :is(.people,.tinfo,.colnav,.toolbar .search){display:none!important}
+.tk.apaisado .btn-apaisado{display:none}
+.tk.apaisado .apaisado-salir{display:inline-flex;position:fixed;top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:9100;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:none;background:var(--oscuro,#191816);color:#FFC033;font-weight:700;font-size:12.5px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.tk.apaisado .apaisado-salir:active{transform:scale(.94)}
+.tk.apaisado .tableros{flex-wrap:nowrap;overflow-x:auto;margin:0 130px 4px 0;padding-bottom:2px;gap:6px}
+.tk.apaisado .tableros .tbtn{padding:5px 10px;font-size:12.5px;flex:0 0 auto}
+.tk.apaisado .tableros .tbtn .mini,.tk.apaisado .tableros [data-ordentab],.tk.apaisado .tableros [data-nuevotab],.tk.apaisado .tableros .q{display:none}
+.tk.apaisado .toolbar{flex-wrap:nowrap;gap:6px;margin:0 0 6px}
+.tk.apaisado .toolbar .chips{flex-wrap:nowrap;overflow-x:auto}
+.tk.apaisado .toolbar .chip{padding:5px 10px;font-size:12px}
+.tk.apaisado .toolbar .btn-new{order:0;width:auto;flex:0 0 auto;padding:6px 12px;font-size:12.5px}
+/* Todas las columnas a lo ancho, sin desplazar */
+.tk.apaisado .board{display:grid!important;grid-template-columns:repeat(var(--ncol,5),minmax(0,1fr))!important;gap:6px;overflow:visible;margin:0;padding-top:4px;scroll-snap-type:none}
+.tk.apaisado:is([data-fondo="corcho"],[data-fondo="pizarra"],[data-fondo="blanca"],[data-fondo="madera"]) .board{border-width:6px;padding:8px 6px;margin:0}
+.tk.apaisado .col{flex:none;min-height:0;padding:6px 5px;border-radius:12px}
+.tk.apaisado .col.plegada{min-height:120px}
+.tk.apaisado .col-head{font-size:12px;padding:4px 6px;margin:0 0 6px;gap:4px}
+.tk.apaisado .col-head :is(.hint,.q,.pleg-b){display:none}
+.tk.apaisado .col-head .t{overflow:hidden;text-overflow:ellipsis}
+.tk.apaisado .col .list{gap:7px}
+.tk.apaisado .col .task{padding:7px 7px 6px 8px!important;font-size:11.5px}
+.tk.apaisado .task .ttl{font-size:12px;line-height:1.25;margin:2px 0 3px}
+.tk.apaisado .task :is(.from,.cli,.auto-tag){display:none}
+.tk.apaisado .task .tag{font-size:8.5px;padding:1px 5px}
+.tk.apaisado .task .meta{gap:3px;font-size:10.5px}
+.tk.apaisado .task .meta .av{width:16px;height:16px;font-size:7.5px}
+.tk.apaisado .task .pill{padding:1px 5px;font-size:10px}
+.tk.apaisado .task::before{width:11px!important;height:11px!important}
+.tk.apaisado .col-foot{display:none}
+.tk.apaisado .empty{padding:10px 4px;font-size:11px}
+/* Si todavía está parado, se avisa que lo gire (el tablero igual se ve) */
+@media (orientation:portrait){.tk.apaisado .board::before{content:"📱↻ Girá el teléfono";grid-column:1/-1;text-align:center;font-weight:700;font-size:13px;color:#7A5600;background:#FFF3D0;border-radius:10px;padding:8px;margin-bottom:4px}}
+.tk.apaisado .chip{white-space:nowrap;flex:0 0 auto}

@@ -242,7 +242,8 @@
     raiz.classList.add("tk");
     raiz.innerHTML = `<div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
       <div class="toolbar"><div class="chips" data-r="filtros"></div><input type="search" class="search" data-r="buscar" placeholder="Buscar tarea, cliente…">
-        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button></div>
+        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado">📱↻ Apaisado</button>` : ""}</div>
+      <button type="button" class="apaisado-salir" data-apaisado-salir="1" aria-label="Volver a la vista normal">✕ Vista normal</button>
       <div class="people" data-r="people"></div><div class="colnav" data-r="colnav"></div><div class="board" data-r="board"></div>`;
     board = raiz.querySelector('[data-r="board"]');
     raiz.querySelector('[data-r="buscar"]').addEventListener("input", (e) => { texto = e.target.value; render(); });
@@ -465,7 +466,33 @@
   }
 
   // ---------- clicks ----------
+  // ---------- 📱↻ vista apaisada (APP en el teléfono): el tablero entero de un vistazo ----------
+  const puedeApaisar = () => raiz && raiz.id === "tareasRaizApp" && window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  let apaisadoReal = false;
+  async function entrarApaisado() {
+    document.body.classList.add("tk-apaisado"); raiz.classList.add("apaisado");
+    apaisadoReal = false;
+    // En Android: pantalla completa y se gira sola. Si el teléfono no lo permite, se pide girarlo a mano.
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      if (screen.orientation && screen.orientation.lock) { await screen.orientation.lock("landscape"); apaisadoReal = true; }
+    } catch (e) { /* no se pudo girar solo */ }
+    if (!apaisadoReal) toast("📱↻ Girá el teléfono para verlo apaisado", 4500);
+    render();
+  }
+  async function salirApaisado() {
+    document.body.classList.remove("tk-apaisado"); raiz.classList.remove("apaisado");
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* nada */ }
+    try { if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen(); } catch (e) { /* nada */ }
+    apaisadoReal = false;
+    render();
+  }
+  // Si sale de pantalla completa con el gesto de «atrás», vuelve a la vista normal.
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && raiz && raiz.classList.contains("apaisado") && apaisadoReal) salirApaisado(); });
+
   function alClick(e) {
+    if (e.target.closest("[data-apaisado]")) { entrarApaisado(); return; }
+    if (e.target.closest("[data-apaisado-salir]")) { salirApaisado(); return; }
     const f = e.target.closest("[data-f]"); if (f) { filtro = f.dataset.f; render(); return; }
     const p = e.target.closest("[data-p]"); if (p) { persona = persona === p.dataset.p ? "" : p.dataset.p; render(); return; }
     const g = e.target.closest("[data-go]"); if (g) { const c = board.querySelector(`[data-col="${g.dataset.go}"]`); board.scrollTo({ left: c.offsetLeft - 10, behavior: "smooth" }); return; }
@@ -1250,7 +1277,7 @@
       try { await cargar(); if (JSON.stringify(D.tareas) !== antes) renderAnim(null); } catch (e) { /* sin señal: se reintenta */ }
     }, 40000);
   }
-  function ocultar() { visible = false; clearInterval(timerRefresco); }
+  function ocultar() { visible = false; clearInterval(timerRefresco); if (raiz && raiz.classList.contains("apaisado")) salirApaisado(); }
   // Al iniciar sesión: { acceso } dice si la persona usa el tablero; { cartel } si se mostraron novedades.
   async function alEntrar() {
     try { await cargar(); } catch (e) { return { acceso: false, cartel: false, error: e.message }; }
