@@ -636,7 +636,7 @@ async function chequearVencimientos(ghHeaders, headersBackendNuevo, estado, hoy)
   const avisar = async (clave, nivel, personas, titulo, cuerpo) => {
     const lista = (Array.isArray(personas) ? personas : [personas]).filter(Boolean);
     if (!lista.length || (nivel !== "pronto" && nivel !== "vencido") || estado.vencimientos[clave] === nivel) return;
-    await enviarASeleccionados(lista, { titulo, cuerpo, url: "/", importante: nivel === "vencido" });
+    await enviarASeleccionados(lista, { titulo, cuerpo, url: "/", importante: nivel === "vencido", posponible: true });
     estado.vencimientos[clave] = nivel;
     avisados.push(`${lista.join(", ")}: ${titulo}`);
   };
@@ -654,18 +654,18 @@ async function chequearVencimientos(ghHeaders, headersBackendNuevo, estado, hoy)
       if (e.fase === "antes") {
         const clave = `d|${v.id}|${e.inicio}|antes`;
         if (estado.vencimientos[clave]) continue;
-        await enviarASeleccionados(quienes, { titulo: `💳 ${v.nombre}`, cuerpo: `El período de carga de débitos empieza ${e.dias === 0 ? "hoy" : e.dias === 1 ? "mañana" : `en ${e.dias} días`} (del ${dm(e.inicio)} al ${dm(e.fin)}).`, url: "/" });
+        await enviarASeleccionados(quienes, { posponible: true, titulo: `💳 ${v.nombre}`, cuerpo: `El período de carga de débitos empieza ${e.dias === 0 ? "hoy" : e.dias === 1 ? "mañana" : `en ${e.dias} días`} (del ${dm(e.inicio)} al ${dm(e.fin)}).`, url: "/" });
         estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (empieza)`);
       } else if (e.fase === "ultimo") {
         const clave = `d|${v.id}|${e.fin}|fin`;
         if (estado.vencimientos[clave]) continue;
-        await enviarASeleccionados(quienes, { titulo: `💳 ${v.nombre}: último día`, cuerpo: `Hoy ${dm(e.fin)} finaliza el período de carga de débitos.`, url: "/", importante: true });
+        await enviarASeleccionados(quienes, { posponible: true, titulo: `💳 ${v.nombre}: último día`, cuerpo: `Hoy ${dm(e.fin)} finaliza el período de carga de débitos.`, url: "/", importante: true });
         estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (último día)`);
       } else if (e.fase === "falta") {
         // Terminó el último período cargado y no hay otro: hay que cargar el del mes que viene.
         const clave = `d|${v.id}|falta|${e.fin || "nada"}`;
         if (estado.vencimientos[clave]) continue;
-        await enviarASeleccionados(quienes, { titulo: `💳 ${v.nombre}`, cuerpo: "Falta cargar el próximo período de carga de débitos en Vencimientos (las fechas cambian cada mes).", url: "/" });
+        await enviarASeleccionados(quienes, { posponible: true, titulo: `💳 ${v.nombre}`, cuerpo: "Falta cargar el próximo período de carga de débitos en Vencimientos (las fechas cambian cada mes).", url: "/" });
         estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (falta período)`);
       }
       continue;
@@ -771,6 +771,28 @@ async function chequearPropuestas3d(ghHeaders) {
 }
 
 module.exports = async (req, res) => {
+  // «⏰ Recordar en 1 hora»: no usan CRON_SECRET. «posponer» solo acepta avisos firmados
+  // por este servidor, y «recordatorios» solo manda los que ya cumplieron la hora.
+  const solo = req.query && req.query.solo;
+  if (solo === "posponer" || solo === "recordatorios") {
+    const R = require("../lib/recordatorios");
+    const gh = require("../lib/tareas").ghDatos();
+    res.setHeader("Cache-Control", "no-store");
+    if (!gh) { res.status(500).json({ error: "Falta configurar el repo de datos" }); return; }
+    try {
+      if (solo === "posponer") {
+        if (req.method !== "POST") { res.status(405).json({ error: "Usá POST" }); return; }
+        const b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+        const r = await R.posponer({ gh, token: b.token, sub: b.sub, minutos: b.minutos });
+        res.status(r.error ? r.status || 400 : 200).json(r);
+        return;
+      }
+      const webpush = require("web-push");
+      webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:soporte@sat365.com.ar", process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+      res.status(200).json(await R.enviarVencidos({ gh, enviar: (sub, payload) => webpush.sendNotification(sub, payload) }));
+    } catch (e) { res.status(500).json({ error: String(e.message || e).slice(0, 200) }); }
+    return;
+  }
   const authHeader = req.headers["authorization"] || "";
   const esperado = `Bearer ${process.env.CRON_SECRET || ""}`;
   const igual = (x, y) => { const bx = Buffer.from(String(x)), by = Buffer.from(String(y)); return bx.length === by.length && require("crypto").timingSafeEqual(bx, by); };
