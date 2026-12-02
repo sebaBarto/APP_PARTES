@@ -633,17 +633,45 @@ async function chequearVencimientos(ghHeaders, headersBackendNuevo, estado, hoy)
   if (!estado.vencimientos) estado.vencimientos = {};
   const avisados = [];
   const dias = (e) => e.dias < 0 ? `venció hace ${-e.dias} día(s)` : e.dias === 0 ? "vence hoy" : `vence en ${e.dias} día(s)`;
-  const avisar = async (clave, nivel, persona, titulo, cuerpo) => {
-    if (!persona || (nivel !== "pronto" && nivel !== "vencido") || estado.vencimientos[clave] === nivel) return;
-    await enviarASeleccionados([persona], { titulo, cuerpo, url: "/", importante: nivel === "vencido" });
+  const avisar = async (clave, nivel, personas, titulo, cuerpo) => {
+    const lista = (Array.isArray(personas) ? personas : [personas]).filter(Boolean);
+    if (!lista.length || (nivel !== "pronto" && nivel !== "vencido") || estado.vencimientos[clave] === nivel) return;
+    await enviarASeleccionados(lista, { titulo, cuerpo, url: "/", importante: nivel === "vencido" });
     estado.vencimientos[clave] = nivel;
-    avisados.push(`${persona}: ${titulo}`);
+    avisados.push(`${lista.join(", ")}: ${titulo}`);
   };
   let propios = [];
   try { propios = (await leerJSON(ghHeaders, "vencimientos.json", [])).data; } catch (e) { propios = []; }
+  const { estadoDebito, responsablesDe } = require("../lib/vencimientos");
+  const dm = (f) => f.split("-").reverse().slice(0, 2).join("/");
   for (const v of Array.isArray(propios) ? propios : []) {
+    if (v && v.debito) {
+      // Débitos automáticos: un aviso X días antes de que empiece el período de carga
+      // y otro el último día («hoy finaliza el período de carga»). Una vez por período.
+      const e = estadoDebito(v, hoy);
+      const quienes = responsablesDe(v);
+      if (!quienes.length || !e.fase) continue;
+      if (e.fase === "antes") {
+        const clave = `d|${v.id}|${e.inicio}|antes`;
+        if (estado.vencimientos[clave]) continue;
+        await enviarASeleccionados(quienes, { titulo: `💳 ${v.nombre}`, cuerpo: `El período de carga de débitos empieza ${e.dias === 0 ? "hoy" : e.dias === 1 ? "mañana" : `en ${e.dias} días`} (del ${dm(e.inicio)} al ${dm(e.fin)}).`, url: "/" });
+        estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (empieza)`);
+      } else if (e.fase === "ultimo") {
+        const clave = `d|${v.id}|${e.fin}|fin`;
+        if (estado.vencimientos[clave]) continue;
+        await enviarASeleccionados(quienes, { titulo: `💳 ${v.nombre}: último día`, cuerpo: `Hoy ${dm(e.fin)} finaliza el período de carga de débitos.`, url: "/", importante: true });
+        estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (último día)`);
+      } else if (e.fase === "falta") {
+        // Terminó el último período cargado y no hay otro: hay que cargar el del mes que viene.
+        const clave = `d|${v.id}|falta|${e.fin || "nada"}`;
+        if (estado.vencimientos[clave]) continue;
+        await enviarASeleccionados(quienes, { titulo: `💳 ${v.nombre}`, cuerpo: "Falta cargar el próximo período de carga de débitos en Vencimientos (las fechas cambian cada mes).", url: "/" });
+        estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (falta período)`);
+      }
+      continue;
+    }
     const e = estadoVencimiento(v.fecha, v.aviso_dias, hoy);
-    await avisar(`v|${v.id}|${v.fecha}`, e.nivel, v.responsable, `📅 ${v.nombre}`, `${dias(e)} (${v.fecha.split("-").reverse().join("/")}).`);
+    await avisar(`v|${v.id}|${v.fecha}`, e.nivel, responsablesDe(v), `📅 ${v.nombre}`, `${dias(e)} (${v.fecha.split("-").reverse().join("/")}).`);
   }
   const creds = await fetchBackendArray("/api/credenciales", headersBackendNuevo);
   for (const c of creds) {
