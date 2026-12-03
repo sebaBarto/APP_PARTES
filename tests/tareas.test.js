@@ -326,3 +326,33 @@ test("Tareas: cada uno elige el orden de los tableros, cuál abre al entrar y qu
   T.aplicar(db, { accion: "prefs", inicio: "secreto" }, "Brenda", P, false, ahora + 6);
   assert.strictEqual(T.vista(db, "Brenda", P, {}, false).prefs.inicio, "");
 });
+
+test("Presupuestos: marcar aprobado / no aprobado, con monto; queda en el registro aunque se archive", () => {
+  const db = base();
+  let r = T.aplicar(db, { accion: "guardar_tarea", tarea: { titulo: "Presupuestar cámaras", tablero: "oficina", asignados: ["Brenda"], cliente: { numero: "77", nombre: "Gómez" } } }, "Norma", P, false, ahora);
+  const t = db.tareas.find((x) => x.id === r.id);
+  r = T.aplicar(db, { accion: "presupuesto", id: t.id, resultado: "aprobado", monto: "450.000,50", motivo: "" }, "Brenda", P, false, ahora + 1);
+  assert.deepStrictEqual(t.presupuesto, { resultado: "aprobado", monto: 450000.5, motivo: "", ts: ahora + 1, por: "Brenda" });
+  assert.strictEqual(r.avisos[0].titulo, "✅ Presupuesto aprobado");
+  assert.deepStrictEqual(r.avisos[0].a, ["Norma"], "le avisa a quien la pidió, no a quien lo marcó");
+  assert.ok(/APROBADO \(\$ 450\.000,5\)/.test(t.historial.slice(-1)[0].t));
+  assert.strictEqual(db.presupuestos.length, 1);
+  assert.strictEqual(db.presupuestos[0].cliente, "Gómez");
+  // Cambiar a no aprobado reemplaza (no duplica); monto numérico tal cual
+  T.aplicar(db, { accion: "presupuesto", id: t.id, resultado: "rechazado", monto: 1200.5, motivo: "Le pareció caro" }, "Brenda", P, false, ahora + 2);
+  assert.strictEqual(db.presupuestos.length, 1);
+  assert.strictEqual(db.presupuestos[0].resultado, "rechazado");
+  assert.strictEqual(db.presupuestos[0].monto, 1200.5);
+  // Archivar no borra el registro y la vista lo devuelve
+  T.aplicar(db, { accion: "archivar", id: t.id }, "Brenda", P, false, ahora + 3);
+  const v = T.vista(T.normalizar(JSON.parse(JSON.stringify(db))), "Paula", P, {}, false);
+  assert.strictEqual(v.presupuestos.length, 1);
+  // Borrar el resultado lo saca del registro
+  const db2 = base();
+  r = T.aplicar(db2, { accion: "guardar_tarea", tarea: { titulo: "Cotizar", tablero: "oficina", asignados: ["Brenda"] } }, "Brenda", P, false, ahora);
+  T.aplicar(db2, { accion: "presupuesto", id: r.id, resultado: "aprobado" }, "Brenda", P, false, ahora + 1);
+  r = T.aplicar(db2, { accion: "presupuesto", id: r.id, resultado: "" }, "Brenda", P, false, ahora + 2);
+  assert.strictEqual(db2.presupuestos.length, 0);
+  assert.strictEqual(db2.tareas[0].presupuesto, undefined);
+  assert.strictEqual(r.avisos.length, 0, "marcó él mismo y es el único: no avisa a nadie");
+});

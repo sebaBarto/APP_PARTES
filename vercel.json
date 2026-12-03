@@ -31,7 +31,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), interest-cohort=()"
+          "value": "camera=(self), geolocation=(self), microphone=(self), payment=(), usb=(), interest-cohort=()"
         },
         {
           "key": "Content-Security-Policy",

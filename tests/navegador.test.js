@@ -8745,3 +8745,120 @@ test("Stock (panel): «¿Dónde está?» busca por nombre, código, etiqueta o N
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Tareas: dictar una tarea por voz y marcar un presupuesto como aprobado (con resumen del mes)", async () => {
+  const T = require("../lib/tareas");
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  // Reconocimiento de voz de mentira: dice una frase y termina.
+  await page.addInitScript(() => {
+    window.__frase = "Llamar a Gómez por la alarma para Marcos mañana urgente";
+    class SR { start() { setTimeout(() => { const r = [{ 0: { transcript: window.__frase }, isFinal: true, length: 1 }]; this.onresult && this.onresult({ results: r }); this.onend && this.onend(); }, 60); } stop() { this.onend && this.onend(); } abort() {} }
+    window.SpeechRecognition = window.webkitSpeechRecognition = SR;
+  });
+  const P = ["Seba", "Marcos Pellegrini", "Brenda"];
+  const ahora = Date.now();
+  const db = T.normalizar(null); T.asegurarOficina(db);
+  db.tableros.push({ id: "presupuesto", nombre: "Presupuestos", emoji: "🧾", tipo: "compartido", creador: "Seba", todos: false, miembros: ["Seba", "Marcos Pellegrini"], altas: [] });
+  db.tareas.push({ id: "t1", titulo: "Presupuestar cámaras", desc: "", estado: "pendiente", creador: "APP SAT", tablero: "presupuesto", asignados: ["Marcos Pellegrini"], prioridad: "normal", vence: "", etiqueta: "Administración", cliente: { numero: "77", nombre: "Gómez" }, checklist: [], comentarios: [], historial: [], adjuntos: [], leidaPor: ["Seba"], v: 1, orden: 0, creada: ahora, estado_ts: ahora, auto: { regla: "presupuesto", origen: "Servicios pendientes" } });
+  db.prefs = { Seba: { inicio: "presupuesto" } };
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url();
+    const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=tareas")) {
+      let extra = {};
+      if (req.method() === "POST") {
+        const b = JSON.parse(req.postData() || "{}");
+        if (b.accion && b.accion !== "nada" && b.accion !== "visita") { const r = T.aplicar(db, b, "Seba", P, true, Date.now()); if (r.error) return route.fulfill({ status: r.status || 400, contentType: "application/json", body: JSON.stringify({ error: r.error }) }); extra = { id: r.id }; }
+      }
+      return json({ ...T.vista(db, "Seba", P, {}, false), ...extra });
+    }
+    if (u.includes("coleccion=clientes")) return json([{ numero_cliente: "77", nombre: "Gómez" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabTareasBtn").classList.remove("hidden"); document.getElementById("tabTareasBtn").click(); });
+  await page.waitForSelector(".presu-tira");
+  assert.match(await page.textContent(".presu-tira"), /0 aprobados[\s\S]*0 no aprobados[\s\S]*1 esperando respuesta/);
+  // Marcar el presupuesto como aprobado con monto
+  await page.click('.task[data-id="t1"]');
+  await page.waitForSelector("#mPr");
+  await page.click('[data-pr="aprobado"]');
+  await page.fill("#mPrM", "450.000");
+  await page.click("#mPrOk");
+  await page.waitForFunction(() => /Marcado por vos/.test(document.getElementById("mPr").textContent));
+  const t1 = db.tareas.find((t) => t.id === "t1");
+  assert.deepStrictEqual([t1.presupuesto.resultado, t1.presupuesto.monto], ["aprobado", 450000]);
+  await page.click("#mCancel");
+  assert.match(await page.textContent('.task[data-id="t1"]'), /Aprobado \$\s?450\.000/);
+  assert.match(await page.textContent(".presu-tira"), /1 aprobado · \$\s?450\.000[\s\S]*0 esperando respuesta[\s\S]*100% aprobados/);
+  await page.click("[data-presures]");
+  await page.waitForSelector(".presu-tabla");
+  await page.click("[data-vermes]");
+  assert.match(await page.textContent("#prDet"), /Presupuestar cámaras[\s\S]*Gómez/);
+  await page.click("#prX");
+  // Dictar una tarea nueva
+  await page.click("[data-dictar]");
+  await page.waitForFunction(() => /Entendí/.test((document.getElementById("mVoz") || {}).textContent || ""));
+  assert.strictEqual(await page.inputValue("#mT"), "Llamar a Gómez por la alarma");
+  const manana = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  assert.strictEqual(await page.inputValue("#mV"), manana);
+  assert.strictEqual(await page.inputValue("#mP"), "alta");
+  assert.match(await page.textContent("#mVoz"), /para Marcos Pellegrini · vence .* · prioridad alta/);
+  await page.click("#mOk");
+  await page.waitForFunction(() => !document.getElementById("mOk"));
+  const nueva = db.tareas.find((t) => t.titulo === "Llamar a Gómez por la alarma");
+  assert.ok(nueva, "se creó");
+  assert.deepStrictEqual([nueva.asignados, nueva.vence, nueva.prioridad, nueva.tablero], [["Marcos Pellegrini"], manana, "alta", "presupuesto"]);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
+test("Vencimientos: vista calendario con lo que vence, las próximas repeticiones y los períodos de débitos", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const hoy = new Date();
+  const dia = (n) => `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+  const sig = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 10);
+  const isoSig = `${sig.getFullYear()}-${String(sig.getMonth() + 1).padStart(2, "0")}-10`;
+  const propios = [
+    { id: "a1", nombre: "Seguro del local", categoria: "Seguros", fecha: dia(15), aviso_dias: 5, repetir: 1, responsables: ["Juan"], nota: "", historial: [] },
+    { id: "a2", nombre: "Débitos Banco", categoria: "Débitos automáticos", fecha: dia(5), aviso_dias: 3, debito: { periodos: [{ desde: dia(5), hasta: dia(8) }] }, historial: [] },
+  ];
+  await page.route("**/api/**", (route) => {
+    const u = route.request().url();
+    const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=vencimientos")) return json(propios);
+    if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { localStorage.removeItem("ven_vista"); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabVencimientosBtn").click(); });
+  await page.waitForSelector("#venLista .ven-tabla, #venLista .status");
+  await page.click('[data-venvista="cal"]');
+  await page.waitForSelector(".vcal-dia");
+  assert.ok(await page.locator("#venLista").isHidden());
+  assert.match(await page.textContent(`[data-vdia="${dia(15)}"]`), /Seguro del local/);
+  assert.match(await page.textContent(`[data-vdia="${dia(5)}"]`), /Empieza · Débitos Banco/);
+  assert.match(await page.textContent(`[data-vdia="${dia(6)}"]`), /Débitos Banco/);
+  assert.match(await page.textContent(`[data-vdia="${dia(8)}"]`), /Último día · Débitos Banco/);
+  assert.doesNotMatch(await page.textContent(`[data-vdia="${dia(9)}"]`), /Débitos/);
+  // Tocar un día muestra el detalle, con «Editar»
+  await page.click(`[data-vdia="${dia(15)}"]`);
+  assert.match(await page.textContent("#venCalDet"), /Seguro del local[\s\S]*avisa a Juan/);
+  await page.click("#venCalDet [data-vced]");
+  assert.strictEqual(await page.inputValue("#venNombre"), "Seguro del local");
+  // El mes que viene aparece la próxima vez (se repite cada mes)
+  await page.click('[data-vcal="1"]');
+  await page.waitForSelector(`[data-vdia="${isoSig}"]`);
+  const prox = `${sig.getFullYear()}-${String(sig.getMonth() + 1).padStart(2, "0")}-15`;
+  assert.match(await page.textContent(`[data-vdia="${prox}"] .vcal-it.proy`), /↻ Seguro del local/);
+  // Recuerda la vista elegida
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem("ven_vista")), "cal");
+  await page.click('[data-venvista="lista"]');
+  assert.ok(await page.locator("#venCalVista").isHidden());
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
