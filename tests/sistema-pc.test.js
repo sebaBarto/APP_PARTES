@@ -4,7 +4,7 @@ process.env.SESION_SECRET = "secreto-de-prueba";
 const SP = require("../lib/sistema-pc");
 
 const PARTES = [
-  { id: "p1", numero_servicio: "38032", numero_cliente: "5325", cliente: "Calvo Jorge", fecha: "2026-12-03", hora_entrada: "09:10", hora_salida: "10:40", tecnico: "Sebastian Purello", tecnico_segundo: "Cristian", tarea: "Se instaló sensor cortina.\nSe probó con el monitoreo.", observaciones: "Cliente conforme", costo_final: 150000, pasado_sistema_offline: 0 },
+  { id: "p1", numero_servicio: "38032", numero_cliente: "5325", cliente: "Calvo Jorge", fecha: "2026-12-03", hora_entrada: "09:10", hora_salida: "10:40", tecnico: "Sebastian Purello", tecnico_segundo: "Cristian", tarea: "Se instaló sensor cortina.\nSe probó con el monitoreo.", observaciones: "Cliente conforme", costo_final: 150000, forma_pago: "Efectivo", pasado_sistema_offline: 0 },
   { id: "p0", numero_servicio: "037990", numero_cliente: "5325", fecha: "2026-11-20", hora_entrada: "23:30", hora_salida: "00:15", tecnico: "Marcos Torres", tarea: "Cambio de batería", importe: 20000, descuento_pct: 100, pasado_sistema_offline: 1 },
   { id: "p9", numero_servicio: "040001", numero_cliente: "999", fecha: "2026-12-01", tecnico: "Cristian", tarea: "x" },
 ];
@@ -28,6 +28,10 @@ test("Busca por Nº de servicio aunque el sistema lo muestre con ceros adelante"
     [p.fecha, p.horas, p.horas_decimal, p.tecnicos, p.con_cargo, p.pasado],
     ["03-12-2026", "1:30", "1,5", ["Sebastian Purello", "Cristian"], true, false]
   );
+  assert.strictEqual(p.monto, "150000");
+  assert.strictEqual(SP.montoSistema({ importe: "$ 20.000", descuento_pct: 50 }), "10000");
+  assert.strictEqual(SP.montoSistema({ costo_final: 1234.5 }), "1234,50");
+  assert.strictEqual(SP.montoSistema({ importe: 20000, descuento_pct: 100 }), "", "sin cargo: sin monto");
 });
 
 test("Si no encuentra el servicio, ofrece los del cliente (primero los que no se pasaron)", () => {
