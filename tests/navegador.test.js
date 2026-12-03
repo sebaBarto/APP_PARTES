@@ -8866,3 +8866,15 @@ test("Vencimientos: vista calendario con lo que vence, las próximas repeticione
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Admin: «Volver a la APP» lleva al inicio de la APP en la misma ventana (no la cierra)", async () => {
+  const { ctx, page } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => { window.close = () => { throw new Error("no debe cerrar la ventana"); }; });
+  await Promise.all([page.waitForURL(base + "/"), page.click("#volverAppBtn")]);
+  assert.ok(!page.isClosed());
+  assert.strictEqual(new URL(page.url()).pathname, "/");
+  await ctx.close();
+});
