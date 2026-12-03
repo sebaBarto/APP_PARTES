@@ -272,6 +272,7 @@ async function atenderLlavePc(req, res, token) {
   const gh = require("../lib/tareas").ghDatos();
   let vigente = false;
   try { if (llave && gh) vigente = SP.llaveVigente((await gh.leer(SP.RUTA_LLAVES, [])).data, llave); } catch (e) { res.status(502).json({ error: "No se pudo verificar la llave" }); return; }
+  if (vigente && !SP.puedeAutocompletar(llave.nombre)) vigente = false;
   if (!vigente) { res.status(401).json({ error: "Llave no válida o anulada. Generá una nueva en el panel de admin." }); return; }
   const { BACKEND_NUEVO_URL, BACKEND_NUEVO_TOKEN } = process.env;
   const hb = { Authorization: `Bearer ${BACKEND_NUEVO_TOKEN}` };
@@ -569,8 +570,8 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
       // no gastar otro de los 12 slots de funciones de Vercel).
       // Genera (o reemplaza) la llave de esta persona para el programita de la PC.
       if (body.accion === "llave_pc" || body.accion === "llave_pc_anular") {
-        if (quienAuth.tipo !== "sesion" || quienAuth.rol !== "admin" || !quienAuth.nombre) { res.status(403).json({ error: "Solo desde el panel de admin, con tu usuario" }); return; }
         const SP = require("../lib/sistema-pc");
+        if (quienAuth.tipo !== "sesion" || quienAuth.rol !== "admin" || !SP.puedeAutocompletar(quienAuth.nombre)) { res.status(403).json({ error: "El autocompletado del sistema SAT no está habilitado para tu usuario" }); return; }
         const gh = require("../lib/tareas").ghDatos();
         if (!gh) { res.status(500).json({ error: "Falta configurar el repo de datos" }); return; }
         for (let intento = 0; intento < 3; intento++) {

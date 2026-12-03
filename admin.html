@@ -18059,7 +18059,9 @@ document.getElementById("volverAppBtn").addEventListener("click", () => {
   const bAvis = boton("btnAvisosAdmin", "🔔 Activar avisos", "Recibir ventanitas de aviso de SAT en esta PC");
   // Autocompletar el sistema SAT (programa de la oficina) desde los partes de la APP — solo PC con Windows
   const bAuto = boton("btnAutocompletarSat", "🧩 Autocompletar SAT", "Llenar la ficha del sistema SAT con los datos del parte de la APP");
-  if (/Windows/i.test(navigator.userAgent)) bAuto.classList.remove("hidden");
+  // Solo para Seba (el servidor también lo controla)
+  const verAuto = () => { let n = ""; try { n = sessionStorage.getItem("admin_nombre") || ""; } catch (e) { /* nada */ } bAuto.classList.toggle("hidden", !(/Windows/i.test(navigator.userAgent) && n.trim().toLowerCase() === "sebastian bartolozzi")); };
+  verAuto(); setInterval(verAuto, 3000);
   bAuto.addEventListener("click", abrirAutocompletar);
   function abrirAutocompletar() {
     const capa = document.createElement("div");

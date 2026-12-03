@@ -8956,8 +8956,14 @@ test("Admin: «🧩 Autocompletar SAT» explica cómo instalarlo y genera la lla
     if (req.url().includes("/api/historial") && req.method() === "POST") { pedido = JSON.parse(req.postData()); return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, llave: "p1.abc.def" }) }); }
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
+  await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }));
   await page.goto(base + "/admin.html");
-  await page.evaluate(() => document.getElementById("btnAutocompletarSat").classList.remove("hidden"));
+  assert.ok(await page.locator("#btnAutocompletarSat").isHidden(), "sin usuario no aparece");
+  await page.evaluate(() => sessionStorage.setItem("admin_nombre", "Brenda"));
+  await page.waitForTimeout(3300);
+  assert.ok(await page.locator("#btnAutocompletarSat").isHidden(), "otra persona no lo ve");
+  await page.evaluate(() => sessionStorage.setItem("admin_nombre", "Sebastian Bartolozzi"));
+  await page.waitForSelector("#btnAutocompletarSat:not(.hidden)", { timeout: 5000 });
   await page.click("#btnAutocompletarSat");
   await page.waitForSelector(".autosat");
   assert.match(await page.textContent(".autosat"), /Ctrl[\s\S]*Shift[\s\S]*V[\s\S]*AutoHotkey v2/);

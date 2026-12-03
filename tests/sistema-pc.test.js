@@ -82,4 +82,13 @@ test("Endpoint: la llave de la PC solo lee partes para el sistema y marca pasado
   assert.strictEqual(r.status, 401, "anulada");
   r = await llamar("GET", { tipo: "para_sistema" }, null, "p1.falsa.firma");
   assert.strictEqual(r.status, 401);
+  // Solo Seba: una llave de otra persona (aunque esté vigente) no sirve, y no puede generarla
+  const otra = SP.crearLlavePc("Brenda");
+  vigentes = [{ id: otra.id, nombre: "Brenda" }];
+  r = await llamar("GET", { tipo: "para_sistema", numero_servicio: "038032" }, null, otra.llave);
+  assert.strictEqual(r.status, 401);
+  const { crearSesion } = require("../lib/sesion");
+  r = await llamar("POST", {}, { accion: "llave_pc" }, crearSesion({ nombre: "Brenda", rol: "admin" }));
+  assert.strictEqual(r.status, 403);
+  assert.ok(SP.puedeAutocompletar("sebastian bartolozzi") && !SP.puedeAutocompletar("Brenda"));
 });
