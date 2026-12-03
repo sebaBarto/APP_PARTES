@@ -18023,11 +18023,9 @@ document.getElementById("miQr").addEventListener("click", () => {
 // «Volver a la APP»: si el panel se abrió desde la APP (en otra pestaña o ventana),
 // se cierra y queda la APP adelante; si no, va al inicio de la APP en esta misma ventana.
 document.getElementById("volverAppBtn").addEventListener("click", () => {
-  // Una pestaña que se abrió desde un enlace de la APP se puede cerrar desde acá.
-  try { if (window.opener && !window.opener.closed) window.opener.focus(); } catch (e) { /* nada */ }
-  try { window.close(); } catch (e) { /* nada */ }
-  // Si la ventana no se pudo cerrar (o no venía de la APP), se va al inicio de la APP.
-  setTimeout(() => { location.href = "/"; }, 150);
+  // Va al inicio de la APP en esta misma ventana (nunca la cierra: en la PC, con el
+  // panel instalado como programa, cerrarla dejaba al usuario sin nada).
+  location.href = "/";
 });
 </script>
 <script>
