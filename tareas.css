@@ -921,3 +921,20 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 :is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.no{color:#F08A7E}
 :is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.esp{color:#FFC94D}
 :is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.tasa{background:#2E3B1E;color:#B7E08A}
+
+/* ===== Íconos: micrófono y rotar pantalla; resumen de presupuestos en un modal ===== */
+.tk .ic-mic{width:22px;height:22px;display:block}
+.tk .tk-mic,.tk .btn-voz{background:linear-gradient(180deg,#FFD266,#FFC033);border-color:#E2A91F;color:#3A2A00;box-shadow:var(--relieve,0 2px 4px rgba(0,0,0,.15))}
+.tk .tk-mic:hover,.tk .btn-voz:hover{filter:brightness(1.04)}
+.tk .tk-mic.escuchando{color:#fff;background:#C0392B;border-color:#C0392B}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .btn-voz{background:linear-gradient(180deg,#FFD266,#FFC033);border-color:#E2A91F;color:#3A2A00}
+.tk .ic-rot{width:20px;height:20px;flex:none}
+.tk .presu-mes{background:#FBF8F0;border:1px solid #EAE2CD;border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.tk .presu-mes-t{font-weight:700;font-size:14px;margin-bottom:8px;color:#191816}
+.tk .presu-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tk .kpi{background:#fff;border-radius:10px;padding:8px;text-align:center;border:1px solid #EFE9DA;display:flex;flex-direction:column;gap:1px}
+.tk .kpi b{font-size:22px;line-height:1.1}
+.tk .kpi span{font-size:11.5px;color:var(--steel)}
+.tk .kpi small{font-size:11.5px;font-weight:600}
+.tk .kpi.ok b,.tk .kpi.ok small{color:#35570B}.tk .kpi.no b,.tk .kpi.no small{color:#A8322A}.tk .kpi.esp b{color:#7A5600}.tk .kpi.tasa b{color:#1F6DB5}
+@media (max-width:520px){.tk .presu-kpis{grid-template-columns:repeat(2,1fr)}}

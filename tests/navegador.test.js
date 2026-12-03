@@ -8779,8 +8779,12 @@ test("Tareas: dictar una tarea por voz y marcar un presupuesto como aprobado (co
   await page.goto(base + "/admin.html");
   await page.waitForTimeout(300);
   await page.evaluate(() => { document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabTareasBtn").classList.remove("hidden"); document.getElementById("tabTareasBtn").click(); });
-  await page.waitForSelector(".presu-tira");
-  assert.match(await page.textContent(".presu-tira"), /0 aprobados[\s\S]*0 no aprobados[\s\S]*1 esperando respuesta/);
+  await page.waitForSelector("[data-presures]");
+  assert.match(await page.textContent("[data-presures]"), /Resumen de presupuestos/);
+  await page.click("[data-presures]");
+  await page.waitForSelector(".presu-kpis");
+  assert.match(await page.textContent(".presu-kpis"), /0\s*Aprobados[\s\S]*0\s*No aprobados[\s\S]*1\s*Esperando respuesta/);
+  await page.click("#prX");
   // Marcar el presupuesto como aprobado con monto
   await page.click('.task[data-id="t1"]');
   await page.waitForSelector("#mPr");
@@ -8792,9 +8796,9 @@ test("Tareas: dictar una tarea por voz y marcar un presupuesto como aprobado (co
   assert.deepStrictEqual([t1.presupuesto.resultado, t1.presupuesto.monto], ["aprobado", 450000]);
   await page.click("#mCancel");
   assert.match(await page.textContent('.task[data-id="t1"]'), /Aprobado \$\s?450\.000/);
-  assert.match(await page.textContent(".presu-tira"), /1 aprobado · \$\s?450\.000[\s\S]*0 esperando respuesta[\s\S]*100% aprobados/);
   await page.click("[data-presures]");
   await page.waitForSelector(".presu-tabla");
+  assert.match(await page.textContent(".presu-kpis"), /1\s*Aprobado\s*\$\s?450\.000[\s\S]*0\s*Esperando respuesta[\s\S]*100%/);
   await page.click("[data-vermes]");
   assert.match(await page.textContent("#prDet"), /Presupuestar cámaras[\s\S]*Gómez/);
   await page.click("#prX");
