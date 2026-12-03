@@ -15,7 +15,7 @@
 #SingleInstance Force
 SetTitleMatchMode 2
 
-global VERSION := "1.1"
+global VERSION := "1.3"
 global CARPETA := A_AppData "\SAT Autocompletar"
 global INI := CARPETA "\config.ini"
 global VENTANA := "SERVICIO TECNICO de"
@@ -147,9 +147,9 @@ PedirLlave(cambiar) {
 }
 
 ElegirFormatoHoras() {
-  actual := IniRead(INI, "general", "formato_horas", "h:mm")
-  r := InputBox("¿Cómo carga las horas el sistema?`n  h:mm   → 1:30`n  hh:mm  → 01:30`n  decimal → 1,5", "Formato de las horas", "w360 h190", actual)
-  if (r.Result = "OK" && RegExMatch(r.Value, "^(h:mm|hh:mm|decimal)$"))
+  actual := IniRead(INI, "general", "formato_horas", "h.mm")
+  r := InputBox("¿Cómo carga las horas el sistema?`n  h.mm   → 1.20  (1 hora 20 minutos)`n  h:mm   → 1:20`n  hh:mm  → 01:20`n  decimal → 1,33", "Formato de las horas", "w380 h210", actual)
+  if (r.Result = "OK" && RegExMatch(r.Value, "^(h\.mm|h:mm|hh:mm|decimal)$"))
     IniWrite r.Value, INI, "general", "formato_horas"
 }
 
@@ -206,6 +206,20 @@ ControlEn(hwndVentana, clave) {
       mejor := h, area := w * hh
   }
   return mejor
+}
+
+; Si el punto cayó en la cajita de texto de un desplegable, devolver el desplegable.
+ComboDe(h) {
+  if !h
+    return 0
+  try {
+    if InStr(WinGetClass(h), "COMBOBOX")
+      return h
+    p := DllCall("GetParent", "Ptr", h, "Ptr")
+    if (p && InStr(WinGetClass(p), "COMBOBOX"))
+      return p
+  }
+  return h
 }
 
 Normalizar(s) {
@@ -361,10 +375,12 @@ Llenar(hwnd, parte) {
     else
       faltan.Push("Fecha Solución")
   }
-  fmt := IniRead(INI, "general", "formato_horas", "h:mm")
+  fmt := IniRead(INI, "general", "formato_horas", "h.mm")
   horas := fmt = "decimal" ? parte["horas_decimal"] : parte["horas"]
   if (fmt = "hh:mm" && RegExMatch(horas, "^\d:"))
     horas := "0" horas
+  if (fmt = "h.mm")
+    horas := StrReplace(horas, ":", ".")   ; 1:20 → 1.20
   if (horas != "") {
     h := ControlEn(hwnd, "horas")
     if (h && PonerTexto(h, horas))
@@ -377,18 +393,28 @@ Llenar(hwnd, parte) {
   for i, nombre in tecs {
     if (i > 4)
       break
-    h := ControlEn(hwnd, "tec" i)
-    idx := 0
+    h := ComboDe(ControlEn(hwnd, "tec" i))
+    idx := 0, items := []
     if h
-      try idx := BuscarTecnico(ControlGetItems(h), nombre)
+      try items := ControlGetItems(h), idx := BuscarTecnico(items, nombre)
     if (h && idx) {
       try {
         ControlChooseIndex idx, h
-        hechos.Push("Técnico " i ": " nombre)
+        if (ControlGetIndex(h) = idx) {
+          hechos.Push("Técnico " i ": " items[idx])
+          continue
+        }
+      }
+      try {   ; plan B: escribirlo en el desplegable como si fuera a mano
+        ControlFocus h
+        Send "{Home}+{End}"
+        SendText items[idx]
+        Send "{Tab}"
+        hechos.Push("Técnico " i ": " items[idx])
         continue
       }
     }
-    faltan.Push("Técnico " i " (" nombre ")")
+    faltan.Push("Técnico " i " (" nombre (h && !idx ? ": no lo encontré en la lista" : "") ")")
   }
   ; Con / sin cargo
   h := ControlEn(hwnd, parte["con_cargo"] = "1" ? "con" : "sin")
@@ -453,8 +479,12 @@ Diagnostico() {
   out .= "Ventana: " WinGetTitle(hwnd) "`nTamaño ventana: " ww "x" wh "  ·  área interna: " cw "x" ch " (corrimiento " cx - wx "," cy - wy ")  ·  DPI: " A_ScreenDPI "`n`n"
   for clave, pt in PUNTOS {
     h := ControlEn(hwnd, clave), t := ""
+    if InStr(clave, "tec")
+      h := ComboDe(h)
     if h
       try t := WinGetClass(h) "  texto=«" SubStr(StrReplace(ControlGetText(h), "`r`n", " "), 1, 40) "»"
+    if (h && InStr(clave, "tec"))
+      try t .= "  opciones=" ControlGetItems(h).Length
     out .= Format("{:-8}", clave) " → " (h ? t : "NO ENCONTRADO") "`n"
   }
   out .= "`nTodos los controles visibles:`n"
