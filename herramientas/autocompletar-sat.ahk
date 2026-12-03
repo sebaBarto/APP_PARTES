@@ -15,7 +15,7 @@
 #SingleInstance Force
 SetTitleMatchMode 2
 
-global VERSION := "1.0"
+global VERSION := "1.1"
 global CARPETA := A_AppData "\SAT Autocompletar"
 global INI := CARPETA "\config.ini"
 global VENTANA := "SERVICIO TECNICO de"
@@ -48,14 +48,89 @@ A_TrayMenu.Add()
 A_TrayMenu.Add("Salir", (*) => ExitApp())
 A_TrayMenu.Default := "Autocompletar la ficha abierta (Ctrl+Shift+V)"
 
+; Si el sistema SAT corre «como administrador», Windows no deja que un programa común le mande
+; teclas: hace falta que este también corra como administrador (se recuerda la elección).
+if (!A_IsAdmin && IniRead(INI, "general", "como_admin", "0") = "1") {
+  try Run '*RunAs "' A_AhkPath '" /restart "' A_ScriptFullPath '"'
+  ExitApp
+}
 if (Llave() = "")
   PedirLlave(false)
+SetTimer VigilarElevado, 1500
 TrayTip "Listo. Abrí un servicio en el sistema SAT y apretá Ctrl+Shift+V.", "Autocompletar SAT", "Mute"
 
-#HotIf WinActive(VENTANA)
+#HotIf EnFicha()
 ^+v::Autocompletar()
 ^+d::Diagnostico()
 #HotIf
+
+; ---------------------------------------------------------------------
+; La ficha puede ser una ventana suelta o una ventana ADENTRO del sistema SAT (MDI).
+BuscarFicha() {
+  ; 1) ventana suelta
+  if (h := WinExist(VENTANA))
+    return h
+  ; 2) ventana hija dentro de la ventana activa (o de cualquier ventana)
+  lista := []
+  try lista.Push(WinExist("A"))
+  for w in WinGetList()
+    lista.Push(w)
+  for w in lista {
+    try {
+      for c in WinGetControlsHwnd(w)
+        if InStr(WinGetTitle(c), VENTANA)
+          return c
+    }
+  }
+  return 0
+}
+EnFicha() {
+  try {
+    a := WinExist("A")
+    if InStr(WinGetTitle(a), VENTANA)
+      return true
+    for c in WinGetControlsHwnd(a)
+      if InStr(WinGetTitle(c), VENTANA)
+        return true
+  }
+  return false
+}
+; ¿El programa de la ventana activa corre como administrador?
+ProcesoElevado(pid) {
+  hP := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", pid, "Ptr")
+  if !hP
+    return false
+  elev := 0, hT := 0
+  if DllCall("advapi32\OpenProcessToken", "Ptr", hP, "UInt", 0x8, "Ptr*", &hT) {
+    buf := Buffer(4, 0), largo := 0
+    if DllCall("advapi32\GetTokenInformation", "Ptr", hT, "Int", 20, "Ptr", buf, "UInt", 4, "UInt*", &largo)
+      elev := NumGet(buf, 0, "UInt")
+    DllCall("CloseHandle", "Ptr", hT)
+  }
+  DllCall("CloseHandle", "Ptr", hP)
+  return elev != 0
+}
+VigilarElevado() {
+  static avisado := false
+  if (A_IsAdmin || avisado)
+    return
+  try {
+    a := WinExist("A")
+    t := WinGetTitle(a)
+    esSat := InStr(t, VENTANA) || InStr(t, "SAT")
+    if !esSat
+      return
+    if !ProcesoElevado(WinGetPID(a))
+      return
+  } catch
+    return
+  avisado := true
+  if (MsgBox("El sistema SAT está abierto «como administrador», y así Windows no me deja completarlo.`n`n¿Me reinicio como administrador? (Windows te va a pedir permiso; lo recuerdo para la próxima.)", "Autocompletar SAT", "YesNo Icon?") = "Yes") {
+    IniWrite "1", INI, "general", "como_admin"
+    try Run '*RunAs "' A_AhkPath '" /restart "' A_ScriptFullPath '"'
+    ExitApp
+  }
+}
 
 ; ---------------------------------------------------------------------
 Llave() => IniRead(INI, "general", "llave", "")
@@ -113,17 +188,18 @@ LeerPartes(texto) {
 
 ; ---------- encontrar los casilleros de la ficha ----------
 ControlEn(hwndVentana, clave) {
+  ; Todo en coordenadas de pantalla: sirve igual si la ficha es una ventana suelta
+  ; o si está adentro de la ventana principal del sistema.
   WinGetPos &wx, &wy, &ww, &wh, hwndVentana
-  WinGetClientPos &cx, &cy, , , hwndVentana
   pt := PUNTOS[clave]
-  px := Round(pt[1] * ww / REF_W) - (cx - wx)
-  py := Round(pt[2] * wh / REF_H) - (cy - wy)
+  px := wx + Round(pt[1] * ww / REF_W)
+  py := wy + Round(pt[2] * wh / REF_H)
   mejor := 0, area := 0x7FFFFFFF
   for h in WinGetControlsHwnd(hwndVentana) {
     try {
       if !ControlGetVisible(h)
         continue
-      ControlGetPos &x, &y, &w, &hh, h
+      WinGetPos &x, &y, &w, &hh, h
     } catch
       continue
     if (px >= x && px <= x + w && py >= y && py <= y + hh && w * hh < area && w * hh < ww * wh / 4)
@@ -200,7 +276,7 @@ PonerFecha(h, fecha) {
 
 ; ---------- lo principal ----------
 Autocompletar() {
-  if !(hwnd := WinExist(VENTANA)) {
+  if !(hwnd := BuscarFicha()) {
     MsgBox "Abrí primero el servicio en el sistema SAT (la ventana «SERVICIO TECNICO de ...»).", "Autocompletar SAT", "Icon!"
     return
   }
@@ -251,7 +327,7 @@ Autocompletar() {
     return
   if (parte["pasado"] = "1" && MsgBox("Este parte ya figura como PASADO AL SISTEMA en la APP.`n¿Lo completo igual?", "Autocompletar SAT", "YesNo Icon?") != "Yes")
     return
-  WinActivate hwnd
+  try WinActivate DllCall("GetAncestor", "Ptr", hwnd, "UInt", 2, "Ptr")
   Llenar(hwnd, parte)
 }
 
@@ -365,13 +441,15 @@ Unir(arr, sep) {
 
 ; ---------- diagnóstico: lista los controles de la ficha ----------
 Diagnostico() {
-  if !(hwnd := WinExist(VENTANA)) {
+  if !(hwnd := BuscarFicha()) {
     MsgBox "Abrí primero una ficha de servicio en el sistema SAT.", "Autocompletar SAT", "Icon!"
     return
   }
   WinGetPos &wx, &wy, &ww, &wh, hwnd
-  WinGetClientPos &cx, &cy, &cw, &ch, hwnd
+  cx := wx, cy := wy, cw := ww, ch := wh
+  try WinGetClientPos &cx, &cy, &cw, &ch, hwnd
   out := "Autocompletar SAT " VERSION "  ·  " FormatTime(, "yyyy-MM-dd HH:mm") "`n"
+  out .= "Corre como admin: " (A_IsAdmin ? "sí" : "no") "  ·  sistema SAT como admin: " (ProcesoElevado(WinGetPID(hwnd)) ? "sí" : "no") "  ·  ventana suelta: " (WinExist(VENTANA) ? "sí" : "no (adentro del sistema)") "`n"
   out .= "Ventana: " WinGetTitle(hwnd) "`nTamaño ventana: " ww "x" wh "  ·  área interna: " cw "x" ch " (corrimiento " cx - wx "," cy - wy ")  ·  DPI: " A_ScreenDPI "`n`n"
   for clave, pt in PUNTOS {
     h := ControlEn(hwnd, clave), t := ""
@@ -384,7 +462,8 @@ Diagnostico() {
     try {
       if !ControlGetVisible(h)
         continue
-      ControlGetPos &x, &y, &w, &hh, h
+      WinGetPos &x, &y, &w, &hh, h
+      x -= wx, y -= wy
       out .= Format("{:-28}", WinGetClass(h)) " x=" x " y=" y " w=" w " h=" hh "  «" SubStr(StrReplace(ControlGetText(h), "`r`n", " "), 1, 40) "»`n"
     }
   }
