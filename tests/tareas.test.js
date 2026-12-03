@@ -356,3 +356,28 @@ test("Presupuestos: marcar aprobado / no aprobado, con monto; queda en el regist
   assert.strictEqual(db2.tareas[0].presupuesto, undefined);
   assert.strictEqual(r.avisos.length, 0, "marcó él mismo y es el único: no avisa a nadie");
 });
+
+test("Nota pegada arriba del post-it: avisa a quien hace la tarea y, al sacarla, a quien la pegó", () => {
+  const db = base();
+  let r = T.aplicar(db, { accion: "guardar_tarea", tarea: { titulo: "Instalar cámaras", tablero: "oficina", asignados: ["Brenda"] } }, "Norma", P, false, ahora);
+  const t = db.tareas.find((x) => x.id === r.id);
+  r = T.aplicar(db, { accion: "nota", id: t.id, texto: "  Ojo: el cliente cambió el horario a la tarde  " }, "Paula", P, false, ahora + 1);
+  assert.deepStrictEqual(t.nota, { texto: "Ojo: el cliente cambió el horario a la tarde", por: "Paula", ts: ahora + 1 });
+  assert.deepStrictEqual(r.avisos[0].a, ["Brenda"]);
+  assert.strictEqual(r.avisos[0].titulo, "📌 Nota de Paula");
+  assert.deepStrictEqual(t.leidaPor, ["Paula"], "queda como no leída para el resto");
+  assert.ok(/pegó una nota/.test(t.historial.slice(-1)[0].t));
+  // Brenda la lee y la saca: le avisa a Paula
+  r = T.aplicar(db, { accion: "nota", id: t.id, texto: "" }, "Brenda", P, false, ahora + 2);
+  assert.strictEqual(t.nota, undefined);
+  assert.deepStrictEqual(r.avisos[0].a, ["Paula"]);
+  assert.strictEqual(r.avisos[0].titulo, "✓ Brenda leyó tu nota");
+  assert.ok(/leyó y sacó la nota de Paula/.test(t.historial.slice(-1)[0].t));
+  // Sin nota no hace nada
+  r = T.aplicar(db, { accion: "nota", id: t.id, texto: "" }, "Brenda", P, false, ahora + 3);
+  assert.strictEqual(r.avisos.length, 0);
+  // Se guarda al recargar
+  T.aplicar(db, { accion: "nota", id: t.id, texto: "Llamar antes" }, "Norma", P, false, ahora + 4);
+  const v = T.vista(T.normalizar(JSON.parse(JSON.stringify(db))), "Brenda", P, {}, false);
+  assert.strictEqual(v.tareas.find((x) => x.id === t.id).nota.texto, "Llamar antes");
+});

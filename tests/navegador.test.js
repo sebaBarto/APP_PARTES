@@ -8878,3 +8878,71 @@ test("Admin: «Volver a la APP» lleva al inicio de la APP en la misma ventana (
   assert.strictEqual(new URL(page.url()).pathname, "/");
   await ctx.close();
 });
+
+test("Tareas: clip grande en los post-it con archivos (también en compacta) y nota pegada arriba", async () => {
+  const T = require("../lib/tareas");
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  // Reconocimiento de voz de mentira: dice una frase y termina.
+  await page.addInitScript(() => {
+    window.__frase = "Llamar a Gómez por la alarma para Marcos mañana urgente";
+    class SR { start() { setTimeout(() => { const r = [{ 0: { transcript: window.__frase }, isFinal: true, length: 1 }]; this.onresult && this.onresult({ results: r }); this.onend && this.onend(); }, 60); } stop() { this.onend && this.onend(); } abort() {} }
+    window.SpeechRecognition = window.webkitSpeechRecognition = SR;
+  });
+  const P = ["Seba", "Marcos Pellegrini", "Brenda"];
+  const ahora = Date.now();
+  const db = T.normalizar(null); T.asegurarOficina(db);
+  db.tableros.push({ id: "presupuesto", nombre: "Presupuestos", emoji: "🧾", tipo: "compartido", creador: "Seba", todos: false, miembros: ["Seba", "Marcos Pellegrini"], altas: [] });
+  db.tareas.push({ id: "t1", titulo: "Presupuestar cámaras", desc: "", estado: "pendiente", creador: "APP SAT", tablero: "presupuesto", asignados: ["Marcos Pellegrini"], prioridad: "normal", vence: "", etiqueta: "Administración", cliente: { numero: "77", nombre: "Gómez" }, checklist: [], comentarios: [], historial: [], adjuntos: [], leidaPor: ["Seba"], v: 1, orden: 0, creada: ahora, estado_ts: ahora, auto: { regla: "presupuesto", origen: "Servicios pendientes" }, adjuntos: [{ id: "a1", nombre: "plano.pdf", tipo: "application/pdf", url: "x" }, { id: "a2", nombre: "foto.jpg", tipo: "image/jpeg", url: "y" }] });
+  db.tareas.push({ ...db.tareas[0], id: "t2", titulo: "Sin archivos", adjuntos: [], auto: null, creador: "Seba", orden: 1 });
+  db.prefs = { Seba: { inicio: "presupuesto" } };
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url();
+    const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=tareas")) {
+      let extra = {};
+      if (req.method() === "POST") {
+        const b = JSON.parse(req.postData() || "{}");
+        if (b.accion && b.accion !== "nada" && b.accion !== "visita") { const r = T.aplicar(db, b, "Seba", P, true, Date.now()); if (r.error) return route.fulfill({ status: r.status || 400, contentType: "application/json", body: JSON.stringify({ error: r.error }) }); extra = { id: r.id }; }
+      }
+      return json({ ...T.vista(db, "Seba", P, {}, false), ...extra });
+    }
+    if (u.includes("coleccion=clientes")) return json([{ numero_cliente: "77", nombre: "Gómez" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { localStorage.removeItem("tk_compacta"); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabTareasBtn").classList.remove("hidden"); document.getElementById("tabTareasBtn").click(); });
+  await page.waitForSelector('.task[data-id="t1"]');
+  assert.strictEqual(await page.locator('.task[data-id="t1"] .clip-adj').count(), 1);
+  assert.strictEqual(await page.textContent('.task[data-id="t1"] .clip-adj b'), "2");
+  assert.strictEqual(await page.locator('.task[data-id="t2"] .clip-adj').count(), 0);
+  const tam = await page.locator('.task[data-id="t1"] .clip-adj svg').boundingBox();
+  assert.ok(tam.width >= 28, "el clip se ve grande");
+  // Pegar una nota desde el detalle
+  await page.click('.task[data-id="t1"] .ttl');
+  await page.waitForSelector("#mNotaEd");
+  await page.click("#mNotaEd");
+  await page.fill("#mNotaT", "Ojo: el cliente pidió que vayan a la tarde");
+  await page.click("#mNotaOk");
+  await page.waitForSelector(".nota-grande");
+  assert.match(await page.textContent(".nota-grande"), /Ojo: el cliente pidió[\s\S]*Nota de vos[\s\S]*Sacar nota/);
+  assert.strictEqual(db.tareas.find((t) => t.id === "t1").nota.por, "Seba");
+  await page.click("#mCancel");
+  assert.match(await page.textContent('.task[data-id="t1"] .nota-pegada'), /Ojo: el cliente pidió que vayan a la tarde/);
+  // Vista compacta: se ven el clip y la nota
+  await page.click('[data-vista="compacta"]');
+  await page.waitForSelector(".tk.compacta");
+  assert.ok(await page.locator('.task[data-id="t1"] .clip-adj').isVisible());
+  assert.ok(await page.locator('.task[data-id="t1"] .nota-pegada').isVisible());
+  await page.click('[data-vista="notas"]');
+  // Sacar la nota
+  await page.click('.task[data-id="t1"] .ttl');
+  await page.click("#mNotaQuitar");
+  await page.waitForSelector("#mNotaEd");
+  assert.strictEqual(db.tareas.find((t) => t.id === "t1").nota, undefined);
+  await page.click("#mCancel");
+  assert.strictEqual(await page.locator('.task[data-id="t1"] .nota-pegada').count(), 0);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
