@@ -15,7 +15,7 @@
 #SingleInstance Force
 SetTitleMatchMode 2
 
-global VERSION := "1.3"
+global VERSION := "1.4"
 global CARPETA := A_AppData "\SAT Autocompletar"
 global INI := CARPETA "\config.ini"
 global VENTANA := "SERVICIO TECNICO de"
@@ -208,6 +208,35 @@ ControlEn(hwndVentana, clave) {
   return mejor
 }
 
+; El casillero de texto que está a la derecha de un rótulo («Monto:», «Forma Pago:»).
+CampoAlLadoDe(hwndVentana, rotulo) {
+  lbl := 0
+  for h in WinGetControlsHwnd(hwndVentana) {
+    try {
+      if (ControlGetVisible(h) && InStr(WinGetClass(h), "STATIC") && RegExReplace(Trim(ControlGetText(h)), ":$") = rotulo) {
+        lbl := h
+        break
+      }
+    }
+  }
+  if !lbl
+    return 0
+  WinGetPos &lx, &ly, &lw, &lh, lbl
+  mejor := 0, dist := 0x7FFFFFFF
+  for h in WinGetControlsHwnd(hwndVentana) {
+    try {
+      if (!ControlGetVisible(h) || !InStr(WinGetClass(h), "EDIT"))
+        continue
+      WinGetPos &x, &y, &w, &hh, h
+    } catch
+      continue
+    medio := y + hh / 2
+    if (x >= lx + lw - 4 && medio >= ly - 4 && medio <= ly + lh + 4 && x - lx < dist)
+      mejor := h, dist := x - lx
+  }
+  return mejor
+}
+
 ; Si el punto cayó en la cajita de texto de un desplegable, devolver el desplegable.
 ComboDe(h) {
   if !h
@@ -231,8 +260,14 @@ Normalizar(s) {
 
 ; Busca en el desplegable de técnicos el que corresponde al nombre de la APP.
 ; Se puede forzar en config.ini, sección [tecnicos]:  Cristian=Cristian Procopio
+; Nombres de la APP que en el sistema son ambiguos (hay más de uno parecido).
+global ALIAS_TECNICOS := Map(
+  "cristian", "Cristian Alberto Rossetti"    ; es el 109 (no confundir con 17 - Cristian Procopio)
+)
 BuscarTecnico(items, nombreApp) {
   forzado := IniRead(INI, "tecnicos", nombreApp, "")
+  if (forzado = "" && ALIAS_TECNICOS.Has(Normalizar(nombreApp)))
+    forzado := ALIAS_TECNICOS[Normalizar(nombreApp)]
   buscado := Normalizar(forzado != "" ? forzado : nombreApp)
   palabras := StrSplit(buscado, " ")
   candidatos := []
@@ -388,20 +423,40 @@ Llenar(hwnd, parte) {
     else
       faltan.Push("Horas Empleadas")
   }
-  ; Técnicos
+  ; Técnicos. A veces el primero viene fijo («Técnico Asignado», gris): ese no se toca, y si es
+  ; uno de los del parte, no se vuelve a cargar.
   tecs := parte["tecnicos"] = "" ? [] : StrSplit(parte["tecnicos"], "|")
-  for i, nombre in tecs {
-    if (i > 4)
-      break
-    h := ComboDe(ControlEn(hwnd, "tec" i))
+  slots := [], fijo := ""
+  loop 4 {
+    h := ComboDe(ControlEn(hwnd, "tec" A_Index))
+    if !h
+      continue
+    cls := ""
+    try cls := WinGetClass(h)
+    if InStr(cls, "COMBOBOX")
+      slots.Push(h)
+    else
+      try fijo .= " " ControlGetText(h)
+  }
+  pendientes := []
+  for nombre in tecs
+    if !(fijo != "" && BuscarTecnico([fijo], nombre))
+      pendientes.Push(nombre)
+    else
+      hechos.Push("Técnico asignado: ya estaba (" Trim(fijo) ")")
+  for i, nombre in pendientes {
+    if (i > slots.Length) {
+      faltan.Push("Técnico " nombre " (no hay más lugares)")
+      continue
+    }
+    h := slots[i]
     idx := 0, items := []
-    if h
-      try items := ControlGetItems(h), idx := BuscarTecnico(items, nombre)
-    if (h && idx) {
+    try items := ControlGetItems(h), idx := BuscarTecnico(items, nombre)
+    if idx {
       try {
         ControlChooseIndex idx, h
         if (ControlGetIndex(h) = idx) {
-          hechos.Push("Técnico " i ": " items[idx])
+          hechos.Push("Técnico: " items[idx])
           continue
         }
       }
@@ -410,11 +465,11 @@ Llenar(hwnd, parte) {
         Send "{Home}+{End}"
         SendText items[idx]
         Send "{Tab}"
-        hechos.Push("Técnico " i ": " items[idx])
+        hechos.Push("Técnico: " items[idx])
         continue
       }
     }
-    faltan.Push("Técnico " i " (" nombre (h && !idx ? ": no lo encontré en la lista" : "") ")")
+    faltan.Push("Técnico " nombre (idx ? "" : ": no lo encontré en la lista (o hay más de uno con ese nombre)"))
   }
   ; Con / sin cargo
   h := ControlEn(hwnd, parte["con_cargo"] = "1" ? "con" : "sin")
@@ -426,6 +481,25 @@ Llenar(hwnd, parte) {
       faltan.Push("Con/Sin cargo")
   } else
     faltan.Push("Con/Sin cargo")
+  ; Con cargo: el sistema muestra «Monto» y «Forma Pago» recién después de marcarlo.
+  if (parte["con_cargo"] = "1") {
+    Sleep 400
+    if (parte["monto"] != "") {
+      h := CampoAlLadoDe(hwnd, "Monto")
+      if (h && PonerTexto(h, parte["monto"]))
+        hechos.Push("Monto $ " parte["monto"])
+      else
+        faltan.Push("Monto ($ " parte["monto"] ")")
+    } else
+      faltan.Push("Monto (el parte no tiene importe)")
+    if (parte["forma_pago"] != "") {
+      h := CampoAlLadoDe(hwnd, "Forma Pago")
+      if (h && PonerTexto(h, parte["forma_pago"]))
+        hechos.Push("Forma de pago: " parte["forma_pago"])
+      else
+        faltan.Push("Forma Pago (" parte["forma_pago"] ")")
+    }
+  }
   ; Textos
   if (parte["tarea"] != "") {
     h := ControlEn(hwnd, "tarea")
