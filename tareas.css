@@ -871,3 +871,53 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 /* Si todavía está parado, se avisa que lo gire (el tablero igual se ve) */
 @media (orientation:portrait){.tk.apaisado .board::before{content:"📱↻ Girá el teléfono";grid-column:1/-1;text-align:center;font-weight:700;font-size:13px;color:#7A5600;background:#FFF3D0;border-radius:10px;padding:8px;margin-bottom:4px}}
 .tk.apaisado .chip{white-space:nowrap;flex:0 0 auto}
+
+/* ===== DICTAR TAREA (🎤) ===== */
+.tk .tk-mic,.tk .btn-voz{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border,#ddd);background:#fff;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .12s,box-shadow .2s,background .2s}
+.tk .btn-voz{margin-left:6px;width:38px;height:38px}
+.tk .tk-mic:active,.tk .btn-voz:active{transform:scale(.92)}
+.tk .tk-mic.escuchando{background:#C0392B;border-color:#C0392B;box-shadow:0 0 0 0 rgba(192,57,43,.5);animation:tk-mic 1.2s ease-out infinite}
+@keyframes tk-mic{0%{box-shadow:0 0 0 0 rgba(192,57,43,.45)}100%{box-shadow:0 0 0 14px rgba(192,57,43,0)}}
+.tk .voz-ayuda{margin:0 18px 6px;padding:8px 12px;border-radius:10px;background:#F6F1E4;color:#5b5241;font-size:13px;line-height:1.4}
+.tk .voz-ayuda.escuchando{background:#FDECEA;color:#8E2A20;display:flex;gap:8px;align-items:center}
+.tk .voz-ayuda.listo{background:#E7F3DC;color:#35570B}
+.tk .voz-ayuda.error{background:#FFF3D1;color:#7A5600}
+.tk .voz-punto{width:10px;height:10px;border-radius:50%;background:#C0392B;flex:none;animation:tk-voz-p 1s ease-in-out infinite}
+@keyframes tk-voz-p{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.tk .tk-mic.escuchando,.tk .voz-punto{animation:none}}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .btn-voz{background:#23211D;border-color:#3B3832;color:#ECE9E2}
+
+/* ===== PRESUPUESTOS: aprobado / no aprobado ===== */
+.tk .pill.presu.ok{background:#E7F3DC;color:#35570B;border-color:#B9D99A}
+.tk .pill.presu.no{background:#FBE4E1;color:#A8322A;border-color:#F0B7AF}
+.tk .presu-sec{background:#FBF8F0;border:1px solid #EAE2CD;border-radius:12px;padding:10px 12px}
+.tk .presu-btns{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.tk .presu-btns button{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;border:1.5px solid #DDD5C3;background:#fff;color:#4a4436;cursor:pointer}
+.tk .presu-btns button.on{background:#FFF3D1;border-color:#C99A06;color:#5c4500}
+.tk .presu-btns button.on.ok{background:#E7F3DC;border-color:#6B9E10;color:#35570B}
+.tk .presu-btns button.on.no{background:#FBE4E1;border-color:#C0392B;color:#8E2A20}
+.tk .presu-campos{display:grid;grid-template-columns:minmax(110px,1fr) 2fr;gap:8px;margin-bottom:8px}
+.tk .presu-campos label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--steel)}
+.tk .presu-campos input{font:inherit;font-size:14px;padding:7px 9px;border:1.5px solid #DDD5C3;border-radius:8px;background:#fff;color:#191816}
+.tk .presu-ok{padding:8px 14px;font-size:13px}
+@media (max-width:520px){.tk .presu-campos{grid-template-columns:1fr}}
+.tk .presu-tira{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.82);border:1px solid var(--border);color:#4a4436;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tk .presu-tira b{color:#191816}
+.tk .presu-tira .pt{font-weight:600;font-size:12.5px}
+.tk .presu-tira .pt.ok{color:#35570B}.tk .presu-tira .pt.no{color:#A8322A}.tk .presu-tira .pt.esp{color:#7A5600}
+.tk .presu-tira .pt.tasa{background:#E7F3DC;color:#35570B;padding:2px 8px;border-radius:999px}
+.tk .presu-tabla{width:100%;border-collapse:collapse;font-size:14px}
+.tk .presu-tabla th{text-align:left;font-size:12px;color:var(--steel);font-weight:600;padding:6px 8px;border-bottom:1.5px solid #E6DFCE}
+.tk .presu-tabla td{padding:8px;border-bottom:1px solid #EFE9DA;vertical-align:top}
+.tk .presu-tabla td small{display:block;color:var(--steel);font-size:12px}
+.tk .presu-tabla .lnk{font:inherit;font-weight:700;background:none;border:none;padding:0;color:#1F6DB5;cursor:pointer;text-decoration:underline}
+.tk .presu-lista{display:flex;flex-direction:column;gap:6px}
+.tk .presu-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid #EAE2CD;background:#FBF8F0;color:#191816;cursor:pointer}
+.tk .presu-it small{color:var(--steel);font-size:12px}
+.tk .presu-it.ok{border-left:4px solid #6B9E10}.tk .presu-it.no{border-left:4px solid #C0392B}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira{background:#23211D;border-color:#3B3832;color:#CFC9BC}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira b{color:#ECE9E2}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.ok{color:#9FD36A}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.no{color:#F08A7E}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.esp{color:#FFC94D}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .presu-tira .pt.tasa{background:#2E3B1E;color:#B7E08A}

@@ -242,7 +242,7 @@
     raiz.classList.add("tk");
     raiz.innerHTML = `<div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
       <div class="toolbar"><div class="chips" data-r="filtros"></div><input type="search" class="search" data-r="buscar" placeholder="Buscar tarea, cliente…">
-        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado">📱↻ Apaisado</button>` : ""}</div>
+        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${vozDisponible() ? `<button type="button" class="btn-voz" data-dictar="1" title="Dictar una tarea nueva" aria-label="Dictar una tarea nueva">🎤</button>` : ""}${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado">📱↻ Apaisado</button>` : ""}</div>
       <button type="button" class="apaisado-salir" data-apaisado-salir="1" aria-label="Volver a la vista normal">✕ Vista normal</button>
       <div class="people" data-r="people"></div><div class="colnav" data-r="colnav"></div><div class="board" data-r="board"></div>`;
     board = raiz.querySelector('[data-r="board"]');
@@ -276,7 +276,7 @@
       : `👥 <span>${B.todos ? "Lo ve <b>toda la oficina</b>" : `Compartido con <b>${esc(B.miembros.filter((m) => m !== yo()).join(", ") || "nadie más")}</b>`}${B.creador ? ` · creado por ${B.creador === yo() ? "vos" : esc(B.creador)}` : ""}</span>`)
       + `<button type="button" class="btn-areas" data-conftab="1">⚙ ${B.configura ? "Configurar tablero" : "Ver tablero"}</button>`
       + (B.configura ? `<button type="button" class="btn-areas" data-columnas="1">▦ Columnas</button>` : "")
-      + `<button type="button" class="btn-areas" data-archivo="1">🗄 Archivo</button>`;
+      + `<button type="button" class="btn-areas" data-archivo="1">🗄 Archivo</button>` + tirillaPresu(B);
     $r("filtros").innerHTML = FILTROS.map((f) => {
       const n = D.tareas.filter((t) => t.tablero === tableroActual && f.f(t)).length;
       return `<button type="button" class="chip ${filtro === f.id ? "on" : ""} ${f.alert && n ? "alert" : ""}" data-f="${f.id}">${f.t}${f.id === "todas" ? "" : ` <span class="n">${n}</span>`}</button>`;
@@ -316,6 +316,7 @@
         ${(t.comentarios || []).length ? `<span>💬 ${t.comentarios.length}</span>` : ""}
         ${(t.adjuntos || []).length ? `<span title="Adjuntos">📎 ${t.adjuntos.length}</span>` : ""}
         ${t.repetir ? `<span class="rep" title="Se repite ${t.repetir === "semanal" ? "cada semana" : "cada mes"}">🔁</span>` : ""}
+        ${t.presupuesto ? `<span class="pill presu ${t.presupuesto.resultado === "aprobado" ? "ok" : "no"}">${t.presupuesto.resultado === "aprobado" ? "✅ Aprobado" : "❌ No aprobado"}${t.presupuesto.monto ? " " + pesos(t.presupuesto.monto) : ""}</span>` : ""}
         ${diasTrabada(t) ? `<span class="pill trabada" title="Hace ${diasTrabada(t)} días que no se mueve de esta columna">⏳ ${diasTrabada(t)} días</span>` : ""}
         <span class="sp"></span><span class="avs">${t.asignados.map((a) => av(a, "sm")).join("")}</span>
       </div>
@@ -492,6 +493,7 @@
 
   function alClick(e) {
     if (e.target.closest("[data-apaisado]")) { entrarApaisado(); return; }
+    if (e.target.closest("[data-presures]")) { verResumenPresu(); return; }
     if (e.target.closest("[data-apaisado-salir]")) { salirApaisado(); return; }
     const f = e.target.closest("[data-f]"); if (f) { filtro = f.dataset.f; render(); return; }
     const p = e.target.closest("[data-p]"); if (p) { persona = persona === p.dataset.p ? "" : p.dataset.p; render(); return; }
@@ -522,6 +524,7 @@
     if (e.target.closest("[data-nuevotab]")) { editarTablero(null); return; }
     if (e.target.closest("[data-conftab]")) { editarTablero(actual()); return; }
     if (e.target.closest("[data-nueva]")) { abrir(null); return; }
+    if (e.target.closest("[data-dictar]")) { abrir(null, { dictar: true }); return; }
     const ok = e.target.closest("[data-ok]");
     if (ok) {
       const t = tarea(ok.dataset.ok); if (!t) return;
@@ -593,21 +596,24 @@
   const numCli = (c) => String(c.numero_cliente || c.numero || "");
 
   // ---------- detalle / nueva tarea ----------
-  function abrir(t) {
+  function abrir(t, opAbrir) {
     if (t === undefined) return;
+    opAbrir = opAbrir || {};
     const nueva = !t;
     const B0 = actual();
     const d = t ? JSON.parse(JSON.stringify(t)) : { titulo: "", desc: "", estado: "pendiente", creador: yo(), tablero: tableroActual, asignados: B0 && B0.tipo === "privado" ? [yo()] : [], prioridad: "normal", vence: "", etiqueta: Object.keys(D.areas)[0] || "Administración", cliente: null, checklist: [], comentarios: [], historial: [], adjuntos: [], repetir: "" };
     if (t && noLeida(t)) { t.leidaPor = [...(t.leidaPor || []), yo()]; avisarContador(); render(); pedir({ accion: "leida", id: t.id }).catch(() => {}); }
     const capa = document.createElement("div"); capa.className = "capa";
     capa.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
-      <div class="m-head"><input id="mT" placeholder="¿Qué hay que hacer?" value="${esc(d.titulo)}" maxlength="140"><button type="button" class="x" id="mX" aria-label="Cerrar">×</button></div>
+      <div class="m-head"><input id="mT" placeholder="¿Qué hay que hacer?" value="${esc(d.titulo)}" maxlength="140">${nueva && vozDisponible() ? `<button type="button" class="tk-mic" id="mMic" title="Dictar la tarea" aria-label="Dictar la tarea">🎤</button>` : ""}<button type="button" class="x" id="mX" aria-label="Cerrar">×</button></div>
+      ${nueva && vozDisponible() ? `<div class="voz-ayuda" id="mVoz">🎤 Podés dictarla entera: <i>«Llamar a Gómez por el presupuesto, para Marcos, mañana, urgente, cliente 1234»</i></div>` : ""}
       ${d.auto ? `<div class="auto-banner">${av(BOT, "sm")}<div style="flex:1"><b>La APP SAT cargó esta tarea automáticamente</b> ${d.auto.regla === "presupuesto" ? "porque entró un <b>servicio que pide presupuestar o cotizar</b> en los servicios pendientes" : "desde " + esc(d.auto.origen || "la APP")}.
         Podés editar todo: la APP no pisa lo que cambies a mano.${d.auto.editadoPor ? ` <br><i>Última edición manual: ${esc(d.auto.editadoPor)}.</i>` : ""}</div></div>` : ""}
       <div class="m-body">
         <div>
           <div class="m-sec"><span class="m-lbl">Estado</span><div class="estados" id="mE"></div></div>
           <div class="m-sec"><label class="m-lbl" for="mD">Detalle</label><textarea id="mD" placeholder="Lo que haga falta saber para hacerla…" maxlength="2000">${esc(d.desc)}</textarea></div>
+          ${!nueva && esPresu(d) ? `<div class="m-sec presu-sec" id="mPr"></div>` : ""}
           <div class="m-sec"><span class="m-lbl">Checklist</span><div id="mC"></div>
             <div class="addrow"><input type="text" id="mCi" placeholder="Agregar paso…" maxlength="200"><button type="button" id="mCa">Agregar</button></div></div>
           <div class="m-sec"><span class="m-lbl">Adjuntos ${q("adjuntos")}</span><div class="adj" id="mAdj"></div>
@@ -671,7 +677,22 @@
       $("#mAdj").innerHTML = d.adjuntos.map((a, i) => `<div class="adj-it" data-ver="${i}" title="${esc(a.nombre)}">
         ${a.subiendo ? `<span class="pdf">…</span>` : a.tipo === "pdf" ? `<span class="pdf">PDF</span>` : `<img src="${urlAdjunto(a)}" alt="" loading="lazy">`}<small>${esc(a.nombre)}</small><button type="button" class="adj-x" data-adjx="${i}" aria-label="Quitar">×</button></div>`).join("");
     };
-    pintaE(); pintaA(); pintaC(); pintaCo(); pintaCl(); pintaAdj();
+    // Resultado del presupuesto (se guarda al toque, aparte del resto de la tarea)
+    let prSel = d.presupuesto ? d.presupuesto.resultado : "";
+    const pintaPr = () => {
+      const el = $("#mPr"); if (!el) return;
+      const p = (tarea(d.id) || d).presupuesto;
+      el.innerHTML = `<span class="m-lbl">Resultado del presupuesto</span>
+        <div class="presu-btns">
+          <button type="button" class="${prSel === "aprobado" ? "on ok" : ""}" data-pr="aprobado">✅ Aprobado</button>
+          <button type="button" class="${prSel === "rechazado" ? "on no" : ""}" data-pr="rechazado">❌ No aprobado</button>
+          <button type="button" class="${!prSel ? "on" : ""}" data-pr="">⏳ Esperando respuesta</button></div>
+        ${prSel ? `<div class="presu-campos"><label>Monto <input type="text" inputmode="decimal" id="mPrM" placeholder="$ 0" value="${p && p.monto && p.resultado === prSel ? esc(String(p.monto).replace(".", ",")) : ""}"></label>
+          <label>${prSel === "rechazado" ? "Motivo" : "Nota"} <input type="text" id="mPrN" maxlength="200" placeholder="${prSel === "rechazado" ? "Ej: le pareció caro, eligió otra empresa…" : "Opcional"}" value="${p && p.resultado === prSel ? esc(p.motivo || "") : ""}"></label></div>` : ""}
+        ${(prSel || "") !== ((p && p.resultado) || "") || prSel ? `<button type="button" class="btn-ok presu-ok" id="mPrOk">Guardar resultado</button>` : ""}
+        ${p ? `<div class="small-note">Marcado por ${p.por === yo() ? "vos" : esc(p.por)} · ${new Date(p.ts).toLocaleDateString("es-AR")}</div>` : ""}`;
+    };
+    pintaE(); pintaA(); pintaC(); pintaCo(); pintaCl(); pintaAdj(); pintaPr();
 
     const sugCl = $("#mClSug");
     $("#mCl").addEventListener("input", async (e) => {
@@ -738,13 +759,88 @@
       if (e.target.closest("#mCa")) return agregarPaso();
       if (e.target.closest("#mCoa")) return agregarCom();
       if (e.target.closest("#mDel")) { if (confirm("¿Archivar esta tarea? Deja de verse en el tablero.")) { cerrar(); const estadoViejo = t.estado; accion({ accion: "archivar", id: t.id }).then(() => toast("Tarea archivada", 0, { txt: "↩ Deshacer", fn: () => accion({ accion: "restaurar", id: t.id, estado: estadoViejo, deshacer: true }, { anim: t.id }).then(() => toast("Listo, volvió al tablero")).catch(() => {}) })).catch(() => {}); } return; }
+      const prb = e.target.closest("[data-pr]"); if (prb) { prSel = prb.dataset.pr; pintaPr(); const m = $("#mPrM"); if (m && !m.value) m.focus(); return; }
+      if (e.target.closest("#mPrOk")) {
+        const btn = $("#mPrOk"); botonOcupado(btn, true);
+        try {
+          await accion({ accion: "presupuesto", id: d.id, resultado: prSel, monto: $("#mPrM") ? $("#mPrM").value : "", motivo: $("#mPrN") ? $("#mPrN").value : "" });
+          d.v = tarea(d.id).v; pintaPr(); pintaCo();
+          toast(prSel === "aprobado" ? "✅ Presupuesto marcado como aprobado" : prSel === "rechazado" ? "❌ Presupuesto marcado como no aprobado" : "Resultado borrado: queda esperando respuesta");
+        } catch (err) { botonOcupado(btn, false); }
+        return;
+      }
       if (e.target.closest("#mOk")) return guardar();
     });
     capa.addEventListener("change", (e) => { const c = e.target.closest("[data-c]"); if (c) { d.checklist[+c.dataset.c].ok = c.checked; pintaC(); } });
     $("#mCi").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarPaso(); } });
     if ($("#mCoi")) $("#mCoi").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarCom(); } });
     const onKey = (e) => { if (e.key === "Escape") cerrar(); }; document.addEventListener("keydown", onKey);
-    if (nueva) setTimeout(() => $("#mT").focus(), 50);
+    if (nueva && !opAbrir.dictar) setTimeout(() => $("#mT").focus(), 50);
+
+    // ---- Dictar la tarea (🎤) ----
+    let voz = null;
+    const pararVoz = () => { if (voz) { const v = voz; voz = null; try { v.abort(); } catch (e) { /* nada */ } } const b = $("#mMic"); if (b) b.classList.remove("escuchando"); };
+    function dictar() {
+      if (voz) { try { voz.stop(); } catch (e) { pararVoz(); } return; }
+      if (window.__pararDictado) window.__pararDictado();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new SR(); voz = rec;
+      rec.lang = "es-AR"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+      const btn = $("#mMic"), ay = $("#mVoz"), antes = $("#mT").value;
+      let dicho = "";
+      btn.classList.add("escuchando");
+      ay.className = "voz-ayuda escuchando"; ay.innerHTML = `<span class="voz-punto"></span> Escuchando… decí la tarea, para quién y para cuándo. Tocá 🎤 para terminar.`;
+      rec.onresult = (ev) => {
+        let fin = "", par = "";
+        for (let i = 0; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) fin += " " + x[0].transcript; else par += " " + x[0].transcript; }
+        dicho = (fin + " " + par).replace(/\s+/g, " ").trim();
+        $("#mT").value = dicho;
+      };
+      rec.onerror = (ev) => {
+        const e = ev && ev.error; if (voz !== rec) return;
+        const msg = e === "not-allowed" || e === "service-not-allowed" ? "Para dictar hay que permitir el micrófono (en los permisos del navegador)."
+          : e === "network" ? "El dictado necesita señal. Podés usar el micrófono del teclado."
+          : e === "no-speech" ? "No escuché nada. Tocá 🎤 y probá de nuevo." : e === "aborted" ? "" : "El dictado se cortó. Tocá 🎤 para probar de nuevo.";
+        if (msg) { ay.className = "voz-ayuda error"; ay.textContent = "⚠ " + msg; }
+      };
+      rec.onend = () => {
+        const fue = voz === rec; voz = null; btn.classList.remove("escuchando");
+        if (!fue) return;
+        if (!dicho) { $("#mT").value = antes; if (!/error/.test(ay.className)) { ay.className = "voz-ayuda"; ay.innerHTML = "🎤 No escuché nada. Tocá el micrófono y probá de nuevo."; } return; }
+        aplicarVoz(dicho);
+      };
+      try { rec.start(); } catch (e) { pararVoz(); toast("No se pudo empezar el dictado"); }
+    }
+    async function aplicarVoz(dicho) {
+      const B = tab(d.tablero), priv = B && B.tipo === "privado";
+      const todos = [...new Set([...(miembrosDe() || []), ...(D.participantes || [])])];
+      const r = window.TareasVoz.interpretar(dicho, { personas: todos, yo: yo() });
+      $("#mT").value = r.titulo || dicho;
+      const ent = [];
+      const fuera = [];
+      if (r.asignados.length && !priv) {
+        const ok = r.asignados.filter((n) => miembrosDe().includes(n));
+        r.asignados.filter((n) => !ok.includes(n)).forEach((n) => fuera.push(n));
+        if (ok.length) { d.asignados = ok; pintaA(); ent.push("para <b>" + esc(ok.map((n) => (n === yo() ? "vos" : n)).join(" y ")) + "</b>"); }
+      }
+      if (r.vence) { $("#mV").value = r.vence; ent.push("vence <b>" + esc(fmtFecha(r.vence)) + "</b>"); }
+      if (r.prioridad) { $("#mP").value = r.prioridad; ent.push("prioridad <b>" + (r.prioridad === "alta" ? "alta" : "baja") + "</b>"); }
+      if (r.desc && !$("#mD").value.trim()) $("#mD").value = r.desc;
+      if (r.clienteNumero) {
+        const c = (await cargarClientes()).find((x) => numCli(x) === String(r.clienteNumero));
+        d.cliente = { numero: String(r.clienteNumero), nombre: c ? c.nombre || "" : "" }; pintaCl();
+        ent.push("cliente <b>" + esc(c ? c.nombre || r.clienteNumero : "nº " + r.clienteNumero) + "</b>");
+      }
+      const ay = $("#mVoz");
+      ay.className = "voz-ayuda listo";
+      ay.innerHTML = (ent.length ? "✓ Entendí: " + ent.join(" · ") + "." : "✓ Listo. No escuché para quién ni para cuándo: elegilo abajo.")
+        + (fuera.length ? ` <br>⚠ ${esc(fuera.join(" y "))} no ${fuera.length > 1 ? "están" : "está"} en este tablero.` : "")
+        + " Revisá y tocá <b>Crear tarea</b>.";
+    }
+    if ($("#mMic")) {
+      $("#mMic").addEventListener("click", (e) => { e.preventDefault(); dictar(); });
+      if (opAbrir.dictar) setTimeout(dictar, 120);
+    }
 
     async function guardar() {
       d.titulo = $("#mT").value.trim(); if (!d.titulo) { $("#mT").focus(); $("#mT").style.borderColor = "#C0392B"; return; }
@@ -762,8 +858,9 @@
         return r;
       } catch (e) { botonOcupado(btn, false); }
     }
-    function cerrar() { capa.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); }
+    function cerrar() { pararVoz(); capa.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); }
   }
+  function vozDisponible() { return !!((window.SpeechRecognition || window.webkitSpeechRecognition) && window.TareasVoz); }
 
   // ---------- cartel de novedades al entrar ----------
   function novedades() {
@@ -933,6 +1030,61 @@
   }
 
   // ---------- 🗄 archivo ----------
+  // ---------- presupuestos: aprobado / no aprobado ----------
+  const RE_PRESU = /presupuest|cotiz/i;
+  const tableroPresu = (B) => !!B && (B.id === "presupuesto" || RE_PRESU.test(B.nombre || ""));
+  const esPresu = (t) => !!t && (!!t.presupuesto || (t.auto && t.auto.regla === "presupuesto") || RE_PRESU.test(t.titulo || "") || tableroPresu(tab(t.tablero)));
+  const pesos = (n) => "$ " + Number(n || 0).toLocaleString("es-AR", { maximumFractionDigits: 0 });
+  const MESES_N = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const mesDe = (ts) => { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  // Resumen por mes (según cuándo se marcó el resultado) de un tablero
+  function resumenPresu(tablero) {
+    const por = {};
+    (D.presupuestos || []).filter((p) => p.tablero === tablero).forEach((p) => {
+      const k = mesDe(p.ts); const m = por[k] || (por[k] = { mes: k, ap: 0, apM: 0, re: 0, reM: 0, items: [] });
+      if (p.resultado === "aprobado") { m.ap++; m.apM += p.monto || 0; } else { m.re++; m.reM += p.monto || 0; }
+      m.items.push(p);
+    });
+    return Object.values(por).sort((a, b) => (a.mes < b.mes ? 1 : -1));
+  }
+  const esperandoPresu = (tablero) => D.tareas.filter((t) => t.tablero === tablero && esPresu(t) && !t.presupuesto && t.estado !== "terminada");
+  function tirillaPresu(B) {
+    if (!tableroPresu(B)) return "";
+    const m = resumenPresu(B.id).find((x) => x.mes === mesDe(Date.now())) || { ap: 0, apM: 0, re: 0 };
+    const esp = esperandoPresu(B.id).length, tot = m.ap + m.re;
+    return `<div class="presu-tira"><b>🧾 ${MESES_N[new Date().getMonth()]}:</b>
+      <span class="pt ok">✅ ${m.ap} aprobado${m.ap === 1 ? "" : "s"}${m.apM ? ` · ${pesos(m.apM)}` : ""}</span>
+      <span class="pt no">❌ ${m.re} no aprobado${m.re === 1 ? "" : "s"}</span>
+      <span class="pt esp">⏳ ${esp} esperando respuesta</span>
+      ${tot ? `<span class="pt tasa">${Math.round((m.ap / tot) * 100)}% aprobados</span>` : ""}
+      <button type="button" class="btn-areas" data-presures="1">📊 Resumen por mes</button></div>`;
+  }
+  function verResumenPresu() {
+    const B = actual(); const meses = resumenPresu(B.id);
+    const esp = esperandoPresu(B.id);
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal" style="max-width:680px"><div class="m-head"><input value="Presupuestos · resumen por mes" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="prX">×</button></div>
+      <div style="padding:4px 18px 18px">
+        <div class="small-note" style="margin-bottom:10px">Cuenta los presupuestos de <b>${esc(B.emoji + " " + B.nombre)}</b> según el mes en que se marcó el resultado (aunque la tarea ya esté archivada). Para marcarlo, abrí el post-it y elegí <b>Aprobado</b> o <b>No aprobado</b>.</div>
+        ${meses.length ? `<table class="presu-tabla"><thead><tr><th>Mes</th><th>✅ Aprobados</th><th>❌ No aprobados</th><th>% aprob.</th></tr></thead><tbody>
+          ${meses.slice(0, 12).map((m) => { const [a, mm] = m.mes.split("-"); const tot = m.ap + m.re; return `<tr data-mes="${m.mes}"><td><button type="button" class="lnk" data-vermes="${m.mes}">${MESES_N[+mm - 1]} ${a}</button></td><td>${m.ap}${m.apM ? `<small>${pesos(m.apM)}</small>` : ""}</td><td>${m.re}${m.reM ? `<small>${pesos(m.reM)}</small>` : ""}</td><td>${tot ? Math.round((m.ap / tot) * 100) + "%" : "—"}</td></tr>`; }).join("")}
+        </tbody></table>` : `<div class="empty" style="margin:6px 0">Todavía no se marcó ningún presupuesto como aprobado o no aprobado.</div>`}
+        <div id="prDet"></div>
+        ${esp.length ? `<div class="m-lbl" style="margin-top:14px">⏳ Esperando respuesta (${esp.length})</div><div class="presu-lista">${esp.map((t) => `<button type="button" class="presu-it" data-abrir="${esc(t.id)}"><b>${esc(t.titulo)}</b>${t.cliente ? `<small>🏢 ${esc(cliTexto(t.cliente))}</small>` : ""}</button>`).join("")}</div>` : ""}
+      </div></div>`;
+    capas.appendChild(capa);
+    const cerrar = () => capa.remove();
+    capa.addEventListener("click", (e) => {
+      if (e.target === capa || e.target.closest("#prX")) return cerrar();
+      const ab = e.target.closest("[data-abrir]"); if (ab) { cerrar(); abrir(tarea(ab.dataset.abrir)); return; }
+      const vm = e.target.closest("[data-vermes]");
+      if (vm) {
+        const m = meses.find((x) => x.mes === vm.dataset.vermes);
+        capa.querySelector("#prDet").innerHTML = `<div class="presu-lista" style="margin-top:12px">${m.items.slice().sort((a, b) => b.ts - a.ts).map((p) => `<div class="presu-it ${p.resultado === "aprobado" ? "ok" : "no"}"><b>${p.resultado === "aprobado" ? "✅" : "❌"} ${esc(p.titulo)}</b><small>${p.cliente ? "🏢 " + esc(p.cliente) + " · " : ""}${p.monto ? pesos(p.monto) + " · " : ""}${esc(p.por)} · ${new Date(p.ts).toLocaleDateString("es-AR")}${p.motivo ? " · " + esc(p.motivo) : ""}</small></div>`).join("")}</div>`;
+      }
+    });
+  }
+
   function verArchivo() {
     const capa = document.createElement("div"); capa.className = "capa";
     capa.innerHTML = `<div class="modal" style="max-width:640px"><div class="m-head"><input value="Archivo" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="arX">×</button></div>

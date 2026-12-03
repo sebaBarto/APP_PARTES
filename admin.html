@@ -527,6 +527,65 @@
   html[data-tema="noche"] .ven-cal-dias button.rango { background:#3A2F14; }
   html[data-tema="noche"] #venDebitoRow, html[data-tema="noche"] #venMonitoreoRow { background:#23221F !important; }
   html[data-tema="noche"] .ven-periodo-btn { background:#2A2925; color:#EDEAE2; border-color:#3A3833; }
+  /* Vista calendario de Vencimientos */
+  .ven-vistas { display:inline-flex; border:1px solid #DADDD5; border-radius:999px; overflow:hidden; margin-left:auto; }
+  .ven-vistas button { width:auto; margin:0; border:none; border-radius:0; background:#fff; color:#3D4650; font-weight:600; padding:8px 14px; font-size:13px; }
+  .ven-vistas button.on { background:#101820; color:#fff; }
+  .vcal-nav { display:flex; align-items:center; gap:8px; margin:4px 0 10px; }
+  .vcal-nav b { font-size:17px; color:#101820; text-transform:capitalize; flex:1; text-align:center; }
+  .vcal-nav button { width:auto; margin:0; padding:6px 12px; background:#fff; color:#101820; border:1px solid #DADDD5; border-radius:10px; font-weight:700; }
+  .vcal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+  .vcal-dsem { font-size:11px; font-weight:700; color:#6B7680; text-align:center; text-transform:uppercase; padding:2px 0; }
+  .vcal-dia { min-height:92px; background:#fff; border:1px solid #E6E8E2; border-radius:10px; padding:4px; display:flex; flex-direction:column; gap:2px; cursor:pointer; text-align:left; font:inherit; color:inherit; width:auto; margin:0; overflow:hidden; }
+  .vcal-dia:hover { border-color:#B9BEB3; }
+  .vcal-dia.fuera { background:#F6F7F4; opacity:.55; }
+  .vcal-dia.hoy { border:2px solid #FFC033; box-shadow:0 0 0 2px rgba(255,192,51,.25); }
+  .vcal-dia.sel { outline:2px solid #2E86DE; outline-offset:1px; }
+  .vcal-n { font-size:12px; font-weight:700; color:#3D4650; }
+  .vcal-it { display:block; font-size:11px; line-height:1.25; padding:2px 5px; border-radius:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+  .vcal-it.vencido { background:#FDE2E0; color:#B3261E; }
+  .vcal-it.pronto { background:#FFF1D6; color:#8A5A00; }
+  .vcal-it.ok { background:#E6F4EA; color:#1F6B34; }
+  .vcal-it.sin { background:#EEF0F2; color:#6B7680; }
+  .vcal-it.proy { background:transparent; border:1px dashed #B9BEB3; color:#55595F; font-weight:500; }
+  .vcal-it.deb { background:#E2EFFA; color:#1F5E99; border-radius:0; margin:0 -4px; padding-left:9px; }
+  .vcal-it.deb.ini { border-top-left-radius:6px; border-bottom-left-radius:6px; margin-left:0; padding-left:5px; }
+  .vcal-it.deb.fin { border-top-right-radius:6px; border-bottom-right-radius:6px; margin-right:0; background:#FAD9C9; color:#9A3A12; }
+  .vcal-mas { font-size:11px; color:#6B7680; padding-left:4px; }
+  .vcal-ref { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:#55595F; margin:10px 0 0; }
+  .vcal-ref span { display:inline-flex; align-items:center; gap:5px; }
+  .vcal-ref i { display:inline-block; width:14px; height:10px; border-radius:3px; }
+  .vcal-det { margin-top:12px; border-top:1px solid #E6E8E2; padding-top:10px; }
+  .vcal-det h4 { margin:0 0 8px; font-size:15px; text-transform:capitalize; }
+  .vcal-det-it { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border:1px solid #E6E8E2; border-radius:10px; margin-bottom:6px; background:#fff; }
+  .vcal-det-it small { color:#55595F; }
+  .vcal-det-it button { width:auto; margin:0 0 0 auto; padding:6px 12px; }
+  @media (max-width:640px) {
+    .vcal { gap:2px; }
+    .vcal-dia { min-height:58px; padding:3px; border-radius:7px; }
+    .vcal-it { font-size:0; padding:0; height:6px; border-radius:3px; margin:0; }
+    .vcal-it.deb { margin:0 -3px; }
+    .vcal-mas { font-size:10px; padding:0; }
+    .ven-vistas { margin-left:0; }
+  }
+  html[data-tema="noche"] .ven-vistas { border-color:#3A3833; }
+  html[data-tema="noche"] .ven-vistas button { background:#2A2925; color:#EDEAE2; }
+  html[data-tema="noche"] .ven-vistas button.on { background:#FFC033; color:#191816; }
+  html[data-tema="noche"] .vcal-nav b { color:#F2EFE6; }
+  html[data-tema="noche"] .vcal-nav button { background:#2E2D29; border-color:#3A3833; color:#EDEAE2; }
+  html[data-tema="noche"] .vcal-dia { background:#262521; border-color:#3A3833; }
+  html[data-tema="noche"] .vcal-dia.fuera { background:#1E1D1A; }
+  html[data-tema="noche"] .vcal-n, html[data-tema="noche"] .vcal-dsem { color:#C9C4B8; }
+  html[data-tema="noche"] .vcal-it.vencido { background:#4A1F1B; color:#FFB4AB; }
+  html[data-tema="noche"] .vcal-it.pronto { background:#4A3B12; color:#FFD98A; }
+  html[data-tema="noche"] .vcal-it.ok { background:#1E3A26; color:#A6E3B5; }
+  html[data-tema="noche"] .vcal-it.sin { background:#34322D; color:#C9C4B8; }
+  html[data-tema="noche"] .vcal-it.proy { color:#C9C4B8; border-color:#5A574F; }
+  html[data-tema="noche"] .vcal-it.deb { background:#1C3550; color:#A9CFF5; }
+  html[data-tema="noche"] .vcal-it.deb.fin { background:#4A2615; color:#FFC2A3; }
+  html[data-tema="noche"] .vcal-ref, html[data-tema="noche"] .vcal-det-it small { color:#C9C4B8; }
+  html[data-tema="noche"] .vcal-det, html[data-tema="noche"] .vcal-det-it { border-color:#3A3833; }
+  html[data-tema="noche"] .vcal-det-it { background:#262521; color:#EDEAE2; }
   html[data-tema="noche"] .ven-cal { background:#262521; border-color:#3A3833; }
   html[data-tema="noche"] .ven-cal-tit { color:#F2EFE6; }
   html[data-tema="noche"] .ven-cal-dias button { background:#2E2D29; border-color:#3A3833; color:#EDEAE2; }
@@ -2600,9 +2659,11 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
           <div><label>Mostrar</label><select id="venFiltro"><option value="atencion">Vencidos y próximos</option><option value="todos">Todos</option></select></div>
           <div><label>Categoría</label><select id="venCategoria"><option value="">Todas</option></select></div>
           <button type="button" class="btn-secondary-admin" id="venExcelBtn" style="width:auto;">⬇ Excel</button>
+          <div class="ven-vistas" role="tablist" aria-label="Cómo ver los vencimientos"><button type="button" role="tab" data-venvista="lista" class="on">📋 Lista</button><button type="button" role="tab" data-venvista="cal">📅 Calendario</button></div>
         </div>
         <p class="status" id="venStatus"></p>
         <div id="venLista"></div>
+        <div id="venCalVista" class="hidden"></div>
       </div>
       <div class="card" id="venFormCard">
         <h3 style="margin-top:0;" id="venFormTitulo">Agregar un vencimiento de la oficina</h3>
@@ -10367,6 +10428,12 @@ function venRender() {
   const etiqueta = { vencido: "Vencido", pronto: "Por vencer", ok: "Al día", sin: "Sin fecha" };
   const origen = { vehiculo: "de Vehículos", credencial: "de Credenciales", oficina: "" };
   const cont = document.getElementById("venLista");
+  const enCal = venVista === "cal";
+  document.querySelectorAll("[data-venvista]").forEach((b) => { b.classList.toggle("on", b.dataset.venvista === venVista); b.setAttribute("aria-selected", b.dataset.venvista === venVista ? "true" : "false"); });
+  document.getElementById("venFiltro").disabled = enCal;
+  cont.classList.toggle("hidden", enCal);
+  document.getElementById("venCalVista").classList.toggle("hidden", !enCal);
+  if (enCal) { venPintarCalendario(todas.filter((f) => !catActual || f.categoria === catActual)); return; }
   cont.innerHTML = !filas.length ? `<p class="status ok">${soloAtencion ? "No hay nada vencido ni por vencer." : "No hay vencimientos cargados."}</p>`
     : `<div class="sims-tabla-wrap"><table class="sims-tabla ven-tabla"><tbody>${filas.map((f, i) => `<tr>
       <td style="white-space:normal;"><span class="ven-estado ${f.debito ? (f.fase === "ultimo" ? "vencido" : f.fase === "abierto" ? "abierto" : f.nivel) : f.nivel}">${f.debito ? (f.fase === "ultimo" ? "Último día" : f.fase === "abierto" ? "Cargando débitos" : f.fase === "antes" ? "Empieza pronto" : f.fase === "falta" ? "Falta cargar" : "Al día") : etiqueta[f.nivel]}</span> <b>${escapeHtmlAdmin(f.nombre)}</b><br><small>${escapeHtmlAdmin(venCuando(f))} · ${escapeHtmlAdmin(f.categoria)}${f.debito ? ` · ${venPeriodoTxt(f.debito)}` : f.abono && VEN_ABONO[f.abono] ? ` · ${VEN_ABONO[f.abono].txt}` : venRepiteTxt(f) ? ` · se repite ${venRepiteTxt(f)}` : ""}${(f.responsables || []).length ? " · avisa a " + escapeHtmlAdmin(f.responsables.join(", ")) : f.responsable ? " · avisa a " + escapeHtmlAdmin(f.responsable) : ""}</small>${f.nota ? `<br><small class="ven-origen">${escapeHtmlAdmin(f.nota)}</small>` : ""}${origen[f.origen] ? `<br><small class="ven-origen">Se edita ${origen[f.origen]}</small>` : ""}</td>
@@ -10393,6 +10460,121 @@ function venRender() {
     await venAccion({ accion: "renovar", id: f.id, fecha }, `«${f.nombre}» renovado.`, b);
   }));
 }
+// ---- Vista calendario: un mes, con lo que vence cada día y los períodos de débitos ----
+let venVista = (() => { try { return localStorage.getItem("ven_vista") === "cal" ? "cal" : "lista"; } catch (e) { return "lista"; } })();
+let venVcMes = null, venVcDia = "";
+// Suma meses sin pasarse de fin de mes (31/01 + 1 mes = 28/02).
+function venSumarMeses(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const ult = new Date(y, m - 1 + n + 1, 0).getDate();
+  return venIso(new Date(y, m - 1 + n, Math.min(d, ult)));
+}
+// Qué cae en cada día entre «desde» y «hasta» (ISO). Los que se repiten se proyectan hacia adelante.
+function venItemsRango(filas, desde, hasta) {
+  const dias = {};
+  const poner = (iso, it) => { if (iso >= desde && iso <= hasta) (dias[iso] = dias[iso] || []).push(it); };
+  filas.forEach((f) => {
+    if (f.debito) {
+      venPeriodos({ debito: f.debito }).forEach((p) => {
+        if (p.hasta < desde || p.desde > hasta) return;
+        for (let x = p.desde > desde ? p.desde : desde, k = 0; x <= p.hasta && x <= hasta && k < 62; k++) {
+          poner(x, { f, tipo: "deb", ini: x === p.desde, fin: x === p.hasta, periodo: p });
+          const [y, m, d] = x.split("-").map(Number); x = venIso(new Date(y, m - 1, d + 1));
+        }
+      });
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.fecha || ""))) return;
+    poner(f.fecha, { f, tipo: "fecha" });
+    // Próximas veces (solo lo de la oficina que se repite)
+    if (f.origen !== "oficina") return;
+    const meses = Number(f.repetir) || 0, cadaDias = Number(f.repetir_dias) || 0;
+    if (!meses && !cadaDias) return;
+    for (let k = 1; k < 400; k++) {
+      let x;
+      if (cadaDias) { const [y, m, d] = f.fecha.split("-").map(Number); x = venIso(new Date(y, m - 1, d + cadaDias * k)); }
+      else x = venSumarMeses(f.fecha, meses * k);
+      if (x > hasta) break;
+      poner(x, { f, tipo: "proy" });
+    }
+  });
+  return dias;
+}
+function venCalEtiqueta(it) {
+  const f = it.f;
+  if (it.tipo === "deb") return (it.fin ? "Último día · " : it.ini ? "Empieza · " : "") + f.nombre;
+  return (it.tipo === "proy" ? "↻ " : "") + f.nombre;
+}
+function venCalClase(it) {
+  if (it.tipo === "deb") return "deb" + (it.ini ? " ini" : "") + (it.fin ? " fin" : "");
+  if (it.tipo === "proy") return "proy";
+  return it.f.nivel || "sin";
+}
+function venPintarCalendario(filas) {
+  const caja = document.getElementById("venCalVista");
+  const hoy = new Date(), hoyIso = venIso(hoy);
+  if (!venVcMes) venVcMes = { y: hoy.getFullYear(), m: hoy.getMonth() };
+  const { y, m } = venVcMes;
+  const primero = new Date(y, m, 1), corrimiento = (primero.getDay() + 6) % 7; // semana de lunes a domingo
+  const inicio = new Date(y, m, 1 - corrimiento);
+  const celdas = Math.ceil((corrimiento + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+  const fin = new Date(y, m, 1 - corrimiento + celdas - 1);
+  const items = venItemsRango(filas, venIso(inicio), venIso(fin));
+  const MAX = 3;
+  let html = `<div class="vcal-nav"><button type="button" data-vcal="-1" aria-label="Mes anterior">‹</button><b>${VEN_MESES[m]} ${y}</b><button type="button" data-vcal="0">Hoy</button><button type="button" data-vcal="1" aria-label="Mes siguiente">›</button></div>
+    <div class="vcal">${["lun", "mar", "mié", "jue", "vie", "sáb", "dom"].map((d) => `<div class="vcal-dsem">${d}</div>`).join("")}`;
+  for (let i = 0; i < celdas; i++) {
+    const d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i), iso = venIso(d);
+    const its = (items[iso] || []).sort((a, b) => (a.tipo === "deb") - (b.tipo === "deb") || (a.tipo === "proy") - (b.tipo === "proy"));
+    html += `<button type="button" class="vcal-dia ${d.getMonth() !== m ? "fuera" : ""} ${iso === hoyIso ? "hoy" : ""} ${iso === venVcDia ? "sel" : ""}" data-vdia="${iso}" aria-label="${d.getDate()} de ${VEN_MESES[d.getMonth()]}${its.length ? ": " + its.length + " vencimiento" + (its.length === 1 ? "" : "s") : ""}">
+      <span class="vcal-n">${d.getDate()}</span>${its.slice(0, MAX).map((it) => `<span class="vcal-it ${venCalClase(it)}" title="${escapeHtmlAdmin(venCalEtiqueta(it))}">${escapeHtmlAdmin(venCalEtiqueta(it))}</span>`).join("")}${its.length > MAX ? `<span class="vcal-mas">+${its.length - MAX} más</span>` : ""}</button>`;
+  }
+  html += `</div>
+    <div class="vcal-ref"><span><i style="background:#FDE2E0"></i>Vencido</span><span><i style="background:#FFF1D6"></i>Por vencer</span><span><i style="background:#E6F4EA"></i>Al día</span><span><i style="border:1px dashed #B9BEB3"></i>↻ Próxima vez (se repite)</span><span><i style="background:#E2EFFA"></i>Período de carga de débitos</span><span><i style="background:#FAD9C9"></i>Último día de carga</span></div>
+    <div class="vcal-det" id="venCalDet">${venVcDia ? "" : `<small style="color:#6B7680;">Tocá un día para ver el detalle.</small>`}</div>`;
+  caja.innerHTML = html;
+  if (venVcDia) venPintarDiaCal(venVcDia, items[venVcDia] || []);
+  caja.onclick = (e) => {
+    const nav = e.target.closest("[data-vcal]");
+    if (nav) {
+      const k = Number(nav.dataset.vcal);
+      if (!k) { venVcMes = { y: hoy.getFullYear(), m: hoy.getMonth() }; venVcDia = hoyIso; }
+      else { const n = new Date(venVcMes.y, venVcMes.m + k, 1); venVcMes = { y: n.getFullYear(), m: n.getMonth() }; venVcDia = ""; }
+      venPintarCalendario(filas); return;
+    }
+    const ed = e.target.closest("[data-vced]");
+    if (ed) { const it = (items[venVcDia] || [])[Number(ed.dataset.vced)]; if (it) { venEditar(it.f); document.getElementById("venFormCard").scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    const ir = e.target.closest("[data-vcir]"); if (ir) { document.getElementById(ir.dataset.vcir).click(); return; }
+    const dia = e.target.closest("[data-vdia]");
+    if (dia) {
+      venVcDia = dia.dataset.vdia;
+      caja.querySelectorAll(".vcal-dia.sel").forEach((x) => x.classList.remove("sel")); dia.classList.add("sel");
+      venPintarDiaCal(venVcDia, items[venVcDia] || []);
+      if (window.matchMedia("(max-width:640px)").matches) document.getElementById("venCalDet").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  };
+}
+function venPintarDiaCal(iso, its) {
+  const det = document.getElementById("venCalDet"); if (!det) return;
+  const [y, m, d] = iso.split("-").map(Number);
+  const titulo = new Date(y, m - 1, d).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  det.innerHTML = `<h4>${escapeHtmlAdmin(titulo)}</h4>` + (its.length ? its.map((it, i) => {
+    const f = it.f;
+    const que = it.tipo === "deb" ? (it.fin ? "Último día del período de carga" : it.ini ? "Empieza el período de carga" : "Período de carga abierto") + ` (${venDM(it.periodo.desde)} al ${venDM(it.periodo.hasta)})`
+      : it.tipo === "proy" ? "Próxima vez que vence (se repite " + venRepiteTxt(f) + ")" : venCuando(f);
+    const resp = (f.responsables || []).length ? " · avisa a " + f.responsables.join(", ") : "";
+    const btn = f.origen === "oficina" ? `<button type="button" class="btn-secondary-admin" data-vced="${i}">Editar</button>`
+      : `<button type="button" class="btn-secondary-admin" data-vcir="${f.origen === "vehiculo" ? "tabVehiculosBtn" : "tabCredencialesBtn"}">Ir a ${f.origen === "vehiculo" ? "Vehículos" : "Credenciales"}</button>`;
+    return `<div class="vcal-det-it"><span class="vcal-it ${venCalClase(it)}" style="font-size:12px;height:auto;padding:2px 8px;margin:0;">${it.tipo === "deb" ? "Débitos" : it.tipo === "proy" ? "↻" : { vencido: "Vencido", pronto: "Por vencer", ok: "Al día", sin: "Sin fecha" }[f.nivel] || ""}</span>
+      <div><b>${escapeHtmlAdmin(f.nombre)}</b><br><small>${escapeHtmlAdmin(que)} · ${escapeHtmlAdmin(f.categoria)}${escapeHtmlAdmin(resp)}</small></div>${btn}</div>`;
+  }).join("") : `<small style="color:#6B7680;">No vence nada este día.</small>`);
+}
+document.querySelectorAll("[data-venvista]").forEach((b) => b.addEventListener("click", () => {
+  venVista = b.dataset.venvista;
+  try { localStorage.setItem("ven_vista", venVista); } catch (e) { /* nada */ }
+  venRender();
+}));
+
 async function venAccion(cuerpo, mensaje, boton) {
   const st = document.getElementById("venStatus");
   if (boton) boton.disabled = true;
@@ -17835,6 +18017,7 @@ document.getElementById("miQr").addEventListener("click", () => {
   w.document.close();
 });
 </script>
+<script src="tareas-voz.js"></script>
 <script src="tareas.js"></script>
 <script>
 // «Volver a la APP»: si el panel se abrió desde la APP (en otra pestaña o ventana),
