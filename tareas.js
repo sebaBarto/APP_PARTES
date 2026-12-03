@@ -305,7 +305,10 @@
   function card(t) {
     const et = etiq(t.etiqueta), v = estadoVence(t);
     const tot = (t.checklist || []).length, ok = (t.checklist || []).filter((x) => x.ok).length;
-    return `<article class="task pr-${t.prioridad}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
+    const nAdj = (t.adjuntos || []).length;
+    return `<article class="task pr-${t.prioridad} ${t.nota ? "con-nota" : ""} ${nAdj ? "con-adj" : ""}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
+      ${t.nota ? `<div class="nota-pegada" style="--rn:${(rotDe(t.id + "n") * 1.6).toFixed(1)}deg" title="Nota de ${esc(t.nota.por)}: ${esc(t.nota.texto)}"><span class="np-ico">📌</span><span class="np-t">${esc(t.nota.texto)}</span><small class="np-por">— ${t.nota.por === yo() ? "vos" : esc(t.nota.por)}</small></div>` : ""}
+      ${nAdj ? `<span class="clip-adj" title="${nAdj} archivo${nAdj === 1 ? "" : "s"} adjunto${nAdj === 1 ? "" : "s"}" aria-label="${nAdj} archivo${nAdj === 1 ? "" : "s"} adjunto${nAdj === 1 ? "" : "s"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5v9.2a4.5 4.5 0 0 1-9 0V5.8a3 3 0 0 1 6 0v9.4a1.5 1.5 0 0 1-3 0V7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>${nAdj > 1 ? `<b>${nAdj}</b>` : ""}</span>` : ""}
       <span class="pin ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
       <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Presupuesto" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
       <p class="ttl">${esc(t.titulo)}</p>
@@ -314,7 +317,6 @@
         ${t.vence ? `<span class="pill ${v}">${v === "vencida" ? "⚠ Venció " : v === "hoy" ? "Hoy " : "📅 "}${v === "hoy" ? "" : fmtFecha(t.vence)}</span>` : ""}
         ${tot ? `<span class="pill ${ok === tot ? "ok" : ""}">☑ ${ok}/${tot}</span>` : ""}
         ${(t.comentarios || []).length ? `<span>💬 ${t.comentarios.length}</span>` : ""}
-        ${(t.adjuntos || []).length ? `<span title="Adjuntos">📎 ${t.adjuntos.length}</span>` : ""}
         ${t.repetir ? `<span class="rep" title="Se repite ${t.repetir === "semanal" ? "cada semana" : "cada mes"}">🔁</span>` : ""}
         ${t.presupuesto ? `<span class="pill presu ${t.presupuesto.resultado === "aprobado" ? "ok" : "no"}">${t.presupuesto.resultado === "aprobado" ? "✅ Aprobado" : "❌ No aprobado"}${t.presupuesto.monto ? " " + pesos(t.presupuesto.monto) : ""}</span>` : ""}
         ${diasTrabada(t) ? `<span class="pill trabada" title="Hace ${diasTrabada(t)} días que no se mueve de esta columna">⏳ ${diasTrabada(t)} días</span>` : ""}
@@ -609,6 +611,7 @@
       ${nueva && vozDisponible() ? `<div class="voz-ayuda" id="mVoz">🎤 Podés dictarla entera: <i>«Llamar a Gómez por el presupuesto, para Marcos, mañana, urgente, cliente 1234»</i></div>` : ""}
       ${d.auto ? `<div class="auto-banner">${av(BOT, "sm")}<div style="flex:1"><b>La APP SAT cargó esta tarea automáticamente</b> ${d.auto.regla === "presupuesto" ? "porque entró un <b>servicio que pide presupuestar o cotizar</b> en los servicios pendientes" : "desde " + esc(d.auto.origen || "la APP")}.
         Podés editar todo: la APP no pisa lo que cambies a mano.${d.auto.editadoPor ? ` <br><i>Última edición manual: ${esc(d.auto.editadoPor)}.</i>` : ""}</div></div>` : ""}
+      ${!nueva ? `<div class="m-nota" id="mNota"></div>` : ""}
       <div class="m-body">
         <div>
           <div class="m-sec"><span class="m-lbl">Estado</span><div class="estados" id="mE"></div></div>
@@ -692,7 +695,32 @@
         ${(prSel || "") !== ((p && p.resultado) || "") || prSel ? `<button type="button" class="btn-ok presu-ok" id="mPrOk">Guardar resultado</button>` : ""}
         ${p ? `<div class="small-note">Marcado por ${p.por === yo() ? "vos" : esc(p.por)} · ${new Date(p.ts).toLocaleDateString("es-AR")}</div>` : ""}`;
     };
-    pintaE(); pintaA(); pintaC(); pintaCo(); pintaCl(); pintaAdj(); pintaPr();
+    // Nota pegada (se guarda al toque)
+    let notaEditando = false;
+    const pintaNota = () => {
+      const el = $("#mNota"); if (!el) return;
+      const n = (tarea(d.id) || d).nota;
+      if (notaEditando) {
+        el.innerHTML = `<div class="nota-form"><label for="mNotaT">📌 Nota para quien hace la tarea</label>
+          <textarea id="mNotaT" maxlength="300" rows="2" placeholder="Ej: Ojo, el cliente pidió que vayan a la tarde · Priorizar esto hoy · Falta el OK de Alfredo">${n ? esc(n.texto) : ""}</textarea>
+          <div class="nota-acc"><button type="button" class="btn2" id="mNotaNo">Cancelar</button><button type="button" class="btn-ok" id="mNotaOk">📌 Pegar nota</button></div>
+          <small>Le llega un aviso a ${d.asignados.length ? esc(d.asignados.filter((x) => x !== yo()).join(", ") || "nadie más") : "quien la pidió"}. Queda pegada arriba del post-it hasta que alguien la saque.</small></div>`;
+        setTimeout(() => { const t = $("#mNotaT"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 30);
+      } else if (n) {
+        el.innerHTML = `<div class="nota-grande"><div class="ng-txt">📌 ${esc(n.texto)}</div>
+          <div class="ng-pie"><small>Nota de ${n.por === yo() ? "vos" : esc(n.por)} · ${new Date(n.ts).toLocaleString("es-AR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
+          <span class="ng-acc"><button type="button" class="btn2" id="mNotaEd">Cambiar</button><button type="button" class="btn-ok" id="mNotaQuitar">${n.por === yo() ? "Sacar nota" : "✓ Entendido, sacar nota"}</button></span></div></div>`;
+      } else el.innerHTML = `<button type="button" class="btn-nota" id="mNotaEd">📌 Pegar una nota arriba</button>`;
+    };
+    async function guardarNota(texto, btn) {
+      botonOcupado(btn, true);
+      try {
+        await accion({ accion: "nota", id: d.id, texto });
+        d.v = tarea(d.id).v; notaEditando = false; pintaNota(); pintaCo();
+        toast(texto ? "📌 Nota pegada" : "Nota sacada");
+      } catch (err) { botonOcupado(btn, false); }
+    }
+    pintaE(); pintaA(); pintaC(); pintaCo(); pintaCl(); pintaAdj(); pintaPr(); pintaNota();
 
     const sugCl = $("#mClSug");
     $("#mCl").addEventListener("input", async (e) => {
@@ -759,6 +787,10 @@
       if (e.target.closest("#mCa")) return agregarPaso();
       if (e.target.closest("#mCoa")) return agregarCom();
       if (e.target.closest("#mDel")) { if (confirm("¿Archivar esta tarea? Deja de verse en el tablero.")) { cerrar(); const estadoViejo = t.estado; accion({ accion: "archivar", id: t.id }).then(() => toast("Tarea archivada", 0, { txt: "↩ Deshacer", fn: () => accion({ accion: "restaurar", id: t.id, estado: estadoViejo, deshacer: true }, { anim: t.id }).then(() => toast("Listo, volvió al tablero")).catch(() => {}) })).catch(() => {}); } return; }
+      if (e.target.closest("#mNotaEd")) { notaEditando = true; pintaNota(); return; }
+      if (e.target.closest("#mNotaNo")) { notaEditando = false; pintaNota(); return; }
+      if (e.target.closest("#mNotaOk")) { const tx = $("#mNotaT").value.trim(); if (!tx) { $("#mNotaT").focus(); return; } await guardarNota(tx, $("#mNotaOk")); return; }
+      if (e.target.closest("#mNotaQuitar")) { await guardarNota("", $("#mNotaQuitar")); return; }
       const prb = e.target.closest("[data-pr]"); if (prb) { prSel = prb.dataset.pr; pintaPr(); const m = $("#mPrM"); if (m && !m.value) m.focus(); return; }
       if (e.target.closest("#mPrOk")) {
         const btn = $("#mPrOk"); botonOcupado(btn, true);
