@@ -242,7 +242,7 @@
     raiz.classList.add("tk");
     raiz.innerHTML = `<div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
       <div class="toolbar"><div class="chips" data-r="filtros"></div><input type="search" class="search" data-r="buscar" placeholder="Buscar tarea, cliente…">
-        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${vozDisponible() ? `<button type="button" class="btn-voz" data-dictar="1" title="Dictar una tarea nueva" aria-label="Dictar una tarea nueva">🎤</button>` : ""}${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado">📱↻ Apaisado</button>` : ""}</div>
+        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${vozDisponible() ? `<button type="button" class="btn-voz" data-dictar="1" title="Dictar una tarea nueva" aria-label="Dictar una tarea nueva"><svg class="ic-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" opacity=".18"/><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 17.5v3M9 20.5h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>` : ""}${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado"><svg class="ic-rot" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="15" rx="2" transform="rotate(-38 12 10.5)"/><path d="M3.2 14.5a9 9 0 0 0 6.3 6.3"/><path d="M7.2 21.3l2.3-.5-.6-2.3"/><path d="M20.8 9.5a9 9 0 0 0-6.3-6.3"/><path d="M16.8 2.7l-2.3.5.6 2.3"/></svg><span>Rotar pantalla</span></button>` : ""}</div>
       <button type="button" class="apaisado-salir" data-apaisado-salir="1" aria-label="Volver a la vista normal">✕ Vista normal</button>
       <div class="people" data-r="people"></div><div class="colnav" data-r="colnav"></div><div class="board" data-r="board"></div>`;
     board = raiz.querySelector('[data-r="board"]');
@@ -605,7 +605,7 @@
     if (t && noLeida(t)) { t.leidaPor = [...(t.leidaPor || []), yo()]; avisarContador(); render(); pedir({ accion: "leida", id: t.id }).catch(() => {}); }
     const capa = document.createElement("div"); capa.className = "capa";
     capa.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
-      <div class="m-head"><input id="mT" placeholder="¿Qué hay que hacer?" value="${esc(d.titulo)}" maxlength="140">${nueva && vozDisponible() ? `<button type="button" class="tk-mic" id="mMic" title="Dictar la tarea" aria-label="Dictar la tarea">🎤</button>` : ""}<button type="button" class="x" id="mX" aria-label="Cerrar">×</button></div>
+      <div class="m-head"><input id="mT" placeholder="¿Qué hay que hacer?" value="${esc(d.titulo)}" maxlength="140">${nueva && vozDisponible() ? `<button type="button" class="tk-mic" id="mMic" title="Dictar la tarea" aria-label="Dictar la tarea"><svg class="ic-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" opacity=".18"/><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 17.5v3M9 20.5h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>` : ""}<button type="button" class="x" id="mX" aria-label="Cerrar">×</button></div>
       ${nueva && vozDisponible() ? `<div class="voz-ayuda" id="mVoz">🎤 Podés dictarla entera: <i>«Llamar a Gómez por el presupuesto, para Marcos, mañana, urgente, cliente 1234»</i></div>` : ""}
       ${d.auto ? `<div class="auto-banner">${av(BOT, "sm")}<div style="flex:1"><b>La APP SAT cargó esta tarea automáticamente</b> ${d.auto.regla === "presupuesto" ? "porque entró un <b>servicio que pide presupuestar o cotizar</b> en los servicios pendientes" : "desde " + esc(d.auto.origen || "la APP")}.
         Podés editar todo: la APP no pisa lo que cambies a mano.${d.auto.editadoPor ? ` <br><i>Última edición manual: ${esc(d.auto.editadoPor)}.</i>` : ""}</div></div>` : ""}
@@ -1050,21 +1050,19 @@
   const esperandoPresu = (tablero) => D.tareas.filter((t) => t.tablero === tablero && esPresu(t) && !t.presupuesto && t.estado !== "terminada");
   function tirillaPresu(B) {
     if (!tableroPresu(B)) return "";
-    const m = resumenPresu(B.id).find((x) => x.mes === mesDe(Date.now())) || { ap: 0, apM: 0, re: 0 };
-    const esp = esperandoPresu(B.id).length, tot = m.ap + m.re;
-    return `<div class="presu-tira"><b>🧾 ${MESES_N[new Date().getMonth()]}:</b>
-      <span class="pt ok">✅ ${m.ap} aprobado${m.ap === 1 ? "" : "s"}${m.apM ? ` · ${pesos(m.apM)}` : ""}</span>
-      <span class="pt no">❌ ${m.re} no aprobado${m.re === 1 ? "" : "s"}</span>
-      <span class="pt esp">⏳ ${esp} esperando respuesta</span>
-      ${tot ? `<span class="pt tasa">${Math.round((m.ap / tot) * 100)}% aprobados</span>` : ""}
-      <button type="button" class="btn-areas" data-presures="1">📊 Resumen por mes</button></div>`;
+    return `<button type="button" class="btn-areas btn-presures" data-presures="1">📊 Resumen de presupuestos</button>`;
   }
   function verResumenPresu() {
     const B = actual(); const meses = resumenPresu(B.id);
     const esp = esperandoPresu(B.id);
     const capa = document.createElement("div"); capa.className = "capa";
-    capa.innerHTML = `<div class="modal" style="max-width:680px"><div class="m-head"><input value="Presupuestos · resumen por mes" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="prX">×</button></div>
+    capa.innerHTML = `<div class="modal" style="max-width:680px"><div class="m-head"><input value="Resumen de presupuestos" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="prX">×</button></div>
       <div style="padding:4px 18px 18px">
+        ${(() => { const m = meses.find((x) => x.mes === mesDe(Date.now())) || { ap: 0, apM: 0, re: 0, reM: 0 }; const tot = m.ap + m.re; return `<div class="presu-mes"><div class="presu-mes-t">${MESES_N[new Date().getMonth()]} ${new Date().getFullYear()}</div>
+          <div class="presu-kpis"><div class="kpi ok"><b>${m.ap}</b><span>Aprobado${m.ap === 1 ? "" : "s"}</span>${m.apM ? `<small>${pesos(m.apM)}</small>` : ""}</div>
+          <div class="kpi no"><b>${m.re}</b><span>No aprobado${m.re === 1 ? "" : "s"}</span>${m.reM ? `<small>${pesos(m.reM)}</small>` : ""}</div>
+          <div class="kpi esp"><b>${esp.length}</b><span>Esperando respuesta</span></div>
+          <div class="kpi tasa"><b>${tot ? Math.round((m.ap / tot) * 100) + "%" : "—"}</b><span>Aprobados</span></div></div></div>`; })()}
         <div class="small-note" style="margin-bottom:10px">Cuenta los presupuestos de <b>${esc(B.emoji + " " + B.nombre)}</b> según el mes en que se marcó el resultado (aunque la tarea ya esté archivada). Para marcarlo, abrí el post-it y elegí <b>Aprobado</b> o <b>No aprobado</b>.</div>
         ${meses.length ? `<table class="presu-tabla"><thead><tr><th>Mes</th><th>✅ Aprobados</th><th>❌ No aprobados</th><th>% aprob.</th></tr></thead><tbody>
           ${meses.slice(0, 12).map((m) => { const [a, mm] = m.mes.split("-"); const tot = m.ap + m.re; return `<tr data-mes="${m.mes}"><td><button type="button" class="lnk" data-vermes="${m.mes}">${MESES_N[+mm - 1]} ${a}</button></td><td>${m.ap}${m.apM ? `<small>${pesos(m.apM)}</small>` : ""}</td><td>${m.re}${m.reM ? `<small>${pesos(m.reM)}</small>` : ""}</td><td>${tot ? Math.round((m.ap / tot) * 100) + "%" : "—"}</td></tr>`; }).join("")}
