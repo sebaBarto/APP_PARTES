@@ -8946,3 +8946,30 @@ test("Tareas: clip grande en los post-it con archivos (también en compacta) y n
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Admin: «🧩 Autocompletar SAT» explica cómo instalarlo y genera la llave de la PC", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  let pedido = null;
+  await page.route("**/api/**", (route) => {
+    const req = route.request();
+    if (req.url().includes("/api/historial") && req.method() === "POST") { pedido = JSON.parse(req.postData()); return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, llave: "p1.abc.def" }) }); }
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+  await page.goto(base + "/admin.html");
+  await page.evaluate(() => document.getElementById("btnAutocompletarSat").classList.remove("hidden"));
+  await page.click("#btnAutocompletarSat");
+  await page.waitForSelector(".autosat");
+  assert.match(await page.textContent(".autosat"), /Ctrl[\s\S]*Shift[\s\S]*V[\s\S]*AutoHotkey v2/);
+  assert.strictEqual(await page.getAttribute('.autosat a[download]', "href"), "/herramientas/autocompletar-sat.ahk");
+  const ahk = await page.evaluate(async () => (await fetch("/herramientas/autocompletar-sat.ahk")).status);
+  assert.strictEqual(ahk, 200, "el programa se puede bajar");
+  await page.click("#autosatGen");
+  await page.waitForSelector("#autosatTxt");
+  assert.strictEqual(await page.inputValue("#autosatTxt"), "p1.abc.def");
+  assert.deepStrictEqual(pedido, { accion: "llave_pc" });
+  await page.click(".autosat-x");
+  assert.strictEqual(await page.locator(".autosat").count(), 0);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});

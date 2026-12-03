@@ -1,0 +1,395 @@
+; =====================================================================
+;  AUTOCOMPLETAR SISTEMA SAT  ·  desde los partes de la APP SAT
+;  Requiere AutoHotkey v2 (gratis: https://www.autohotkey.com)
+;
+;  Uso: abrí el servicio en el sistema SAT (ventana «SERVICIO TECNICO de ...»),
+;  quedate en la solapa «Datos Servicio» y apretá  Ctrl + Shift + V.
+;  Completa: Fecha Solución, Horas Empleadas, Técnicos, Con/Sin cargo,
+;  Tarea Realizada y Observaciones para Informe. NO toca «Ingresar Solución»:
+;  eso lo revisás y lo apretás vos.
+;
+;  Ctrl + Shift + D (con la ficha abierta) guarda un diagnóstico en el Escritorio
+;  por si algún casillero no se llena: mandáselo a Claudio.
+; =====================================================================
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+SetTitleMatchMode 2
+
+global VERSION := "1.0"
+global CARPETA := A_AppData "\SAT Autocompletar"
+global INI := CARPETA "\config.ini"
+global VENTANA := "SERVICIO TECNICO de"
+DirCreate CARPETA
+
+; Medidas de la ficha tal como se ve en la captura de referencia (ventana de 1040 x 597).
+; Cada punto cae ADENTRO del casillero; el programa busca el control que está ahí.
+global REF_W := 1040, REF_H := 597
+global PUNTOS := Map(
+  "nro",      [590, 69],
+  "fecha",    [760, 187],
+  "horas",    [935, 187],
+  "tec1",     [862, 290],
+  "tec2",     [862, 314],
+  "tec3",     [862, 338],
+  "tec4",     [862, 362],
+  "con",      [621, 394],
+  "sin",      [711, 394],
+  "tarea",    [150, 488],
+  "obs",      [440, 488]
+)
+
+A_IconTip := "Autocompletar sistema SAT (Ctrl+Shift+V)"
+A_TrayMenu.Delete()
+A_TrayMenu.Add("Autocompletar la ficha abierta (Ctrl+Shift+V)", (*) => Autocompletar())
+A_TrayMenu.Add("Formato de las horas…", (*) => ElegirFormatoHoras())
+A_TrayMenu.Add("Cambiar la llave de la APP…", (*) => PedirLlave(true))
+A_TrayMenu.Add("Diagnóstico de la ficha (Ctrl+Shift+D)", (*) => Diagnostico())
+A_TrayMenu.Add()
+A_TrayMenu.Add("Salir", (*) => ExitApp())
+A_TrayMenu.Default := "Autocompletar la ficha abierta (Ctrl+Shift+V)"
+
+if (Llave() = "")
+  PedirLlave(false)
+TrayTip "Listo. Abrí un servicio en el sistema SAT y apretá Ctrl+Shift+V.", "Autocompletar SAT", "Mute"
+
+#HotIf WinActive(VENTANA)
+^+v::Autocompletar()
+^+d::Diagnostico()
+#HotIf
+
+; ---------------------------------------------------------------------
+Llave() => IniRead(INI, "general", "llave", "")
+Servidor() => IniRead(INI, "general", "servidor", "https://app-partes-sat15.vercel.app")
+
+PedirLlave(cambiar) {
+  r := InputBox("Pegá la llave que generaste en el panel de admin de la APP`n(Panel de admin → botón «🧩 Autocompletar SAT» de arriba).", "Autocompletar SAT · llave", "w460 h150")
+  if (r.Result = "OK" && Trim(r.Value) != "") {
+    IniWrite Trim(r.Value), INI, "general", "llave"
+    MsgBox "Llave guardada.", "Autocompletar SAT", "Iconi T3"
+  } else if (!cambiar) {
+    MsgBox "Sin la llave no puedo leer los partes. Podés cargarla después desde el ícono de la bandeja.", "Autocompletar SAT", "Icon!"
+  }
+}
+
+ElegirFormatoHoras() {
+  actual := IniRead(INI, "general", "formato_horas", "h:mm")
+  r := InputBox("¿Cómo carga las horas el sistema?`n  h:mm   → 1:30`n  hh:mm  → 01:30`n  decimal → 1,5", "Formato de las horas", "w360 h190", actual)
+  if (r.Result = "OK" && RegExMatch(r.Value, "^(h:mm|hh:mm|decimal)$"))
+    IniWrite r.Value, INI, "general", "formato_horas"
+}
+
+; ---------- pedir el parte a la APP ----------
+Pedir(metodo, ruta, cuerpo := "") {
+  req := ComObject("WinHttp.WinHttpRequest.5.1")
+  req.SetTimeouts(5000, 5000, 15000, 20000)
+  req.Open(metodo, Servidor() ruta, false)
+  req.SetRequestHeader("Authorization", "Bearer " Llave())
+  if (cuerpo != "")
+    req.SetRequestHeader("Content-Type", "application/json")
+  req.Send(cuerpo)
+  return { status: req.Status, texto: req.ResponseText }
+}
+
+Desescapar(v) {
+  v := StrReplace(v, "\\", Chr(1))
+  v := StrReplace(v, "\n", "`r`n")
+  return StrReplace(v, Chr(1), "\")
+}
+
+LeerPartes(texto) {
+  partes := [], actual := 0
+  for linea in StrSplit(texto, "`n", "`r") {
+    if (linea = "---") {
+      actual := Map(), partes.Push(actual)
+      continue
+    }
+    if (!IsObject(actual) || !InStr(linea, "="))
+      continue
+    p := InStr(linea, "=")
+    actual[SubStr(linea, 1, p - 1)] := Desescapar(SubStr(linea, p + 1))
+  }
+  return partes
+}
+
+; ---------- encontrar los casilleros de la ficha ----------
+ControlEn(hwndVentana, clave) {
+  WinGetPos &wx, &wy, &ww, &wh, hwndVentana
+  WinGetClientPos &cx, &cy, , , hwndVentana
+  pt := PUNTOS[clave]
+  px := Round(pt[1] * ww / REF_W) - (cx - wx)
+  py := Round(pt[2] * wh / REF_H) - (cy - wy)
+  mejor := 0, area := 0x7FFFFFFF
+  for h in WinGetControlsHwnd(hwndVentana) {
+    try {
+      if !ControlGetVisible(h)
+        continue
+      ControlGetPos &x, &y, &w, &hh, h
+    } catch
+      continue
+    if (px >= x && px <= x + w && py >= y && py <= y + hh && w * hh < area && w * hh < ww * wh / 4)
+      mejor := h, area := w * hh
+  }
+  return mejor
+}
+
+Normalizar(s) {
+  s := StrLower(Trim(s))
+  for a, b in Map("á","a","é","e","í","i","ó","o","ú","u","ü","u","ñ","n")
+    s := StrReplace(s, a, b)
+  return RegExReplace(s, "\s+", " ")
+}
+
+; Busca en el desplegable de técnicos el que corresponde al nombre de la APP.
+; Se puede forzar en config.ini, sección [tecnicos]:  Cristian=Cristian Procopio
+BuscarTecnico(items, nombreApp) {
+  forzado := IniRead(INI, "tecnicos", nombreApp, "")
+  buscado := Normalizar(forzado != "" ? forzado : nombreApp)
+  palabras := StrSplit(buscado, " ")
+  candidatos := []
+  for i, it in items {
+    limpio := Normalizar(RegExReplace(it, "^\s*\d+\s*-\s*"))
+    if (limpio = buscado)
+      return i
+    todas := true
+    for w in palabras
+      if !InStr(" " limpio " ", " " w " ")
+        todas := false
+    if todas
+      candidatos.Push(i)
+  }
+  if (candidatos.Length = 1)
+    return candidatos[1]
+  if (candidatos.Length = 0 && palabras.Length > 2) {   ; probar con nombre + apellido
+    for i, it in items {
+      limpio := " " Normalizar(RegExReplace(it, "^\s*\d+\s*-\s*")) " "
+      if (InStr(limpio, " " palabras[1] " ") && InStr(limpio, " " palabras[palabras.Length] " "))
+        candidatos.Push(i)
+    }
+    if (candidatos.Length = 1)
+      return candidatos[1]
+  }
+  return 0
+}
+
+PonerTexto(h, texto) {
+  try {
+    ControlSetText texto, h
+    if (ControlGetText(h) = texto)
+      return true
+  }
+  try {
+    ControlFocus h
+    Send "^{Home}^+{End}{Del}"
+    SendText texto
+    return true
+  }
+  return false
+}
+
+PonerFecha(h, fecha) {
+  if PonerTexto(h, fecha)
+    return true
+  try {   ; casillero con máscara: solo los números
+    ControlFocus h
+    Send "{Home}"
+    SendText RegExReplace(fecha, "\D")
+    return true
+  }
+  return false
+}
+
+; ---------- lo principal ----------
+Autocompletar() {
+  if !(hwnd := WinExist(VENTANA)) {
+    MsgBox "Abrí primero el servicio en el sistema SAT (la ventana «SERVICIO TECNICO de ...»).", "Autocompletar SAT", "Icon!"
+    return
+  }
+  if (Llave() = "") {
+    PedirLlave(false)
+    if (Llave() = "")
+      return
+  }
+  titulo := WinGetTitle(hwnd)
+  nroCliente := RegExMatch(titulo, "de\s*'\s*(\d+)", &m) ? m[1] : ""
+  nroServ := ""
+  if (h := ControlEn(hwnd, "nro"))
+    try nroServ := RegExReplace(ControlGetText(h), "\D")
+  if (nroServ = "") {   ; plan B: buscar un número de 5-7 cifras en la ficha
+    for c in WinGetControlsHwnd(hwnd) {
+      t := ""
+      try t := ControlGetText(c)
+      if RegExMatch(t, "^\s*(0\d{4,6})\s*$", &mm) {
+        nroServ := mm[1]
+        break
+      }
+    }
+  }
+  ToolTip "Buscando el parte en la APP…"
+  try r := Pedir("GET", "/api/historial?tipo=para_sistema&formato=txt&numero_servicio=" nroServ "&numero_cliente=" nroCliente)
+  catch as e {
+    ToolTip
+    MsgBox "No me pude conectar con la APP. ¿Hay internet?`n`n" e.Message, "Autocompletar SAT", "Iconx"
+    return
+  }
+  ToolTip
+  if (r.status = 401) {
+    MsgBox "La APP no aceptó la llave (puede estar anulada). Generá una nueva en el panel de admin (botón «🧩 Autocompletar SAT») y cargala desde el ícono de la bandeja.", "Autocompletar SAT", "Iconx"
+    return
+  }
+  if (r.status != 200) {
+    MsgBox "La APP respondió con un error (" r.status "):`n" SubStr(r.texto, 1, 300), "Autocompletar SAT", "Iconx"
+    return
+  }
+  partes := LeerPartes(r.texto)
+  if (partes.Length = 0) {
+    MsgBox "No encontré en la APP un parte del servicio Nº " (nroServ != "" ? nroServ : "?") (nroCliente != "" ? " ni del cliente " nroCliente : "") ".", "Autocompletar SAT", "Icon!"
+    return
+  }
+  porServicio := InStr(r.texto, "por=servicio")
+  parte := (partes.Length = 1 && porServicio) ? partes[1] : Elegir(partes, porServicio, nroServ, nroCliente)
+  if !parte
+    return
+  if (parte["pasado"] = "1" && MsgBox("Este parte ya figura como PASADO AL SISTEMA en la APP.`n¿Lo completo igual?", "Autocompletar SAT", "YesNo Icon?") != "Yes")
+    return
+  WinActivate hwnd
+  Llenar(hwnd, parte)
+}
+
+Elegir(partes, porServicio, nroServ, nroCliente) {
+  g := Gui("+AlwaysOnTop", "Elegí el parte")
+  g.SetFont("s10", "Segoe UI")
+  g.Add("Text", "w640", porServicio ? "Hay varios partes del servicio Nº " nroServ ". Elegí cuál pasar:"
+    : "No encontré el servicio Nº " (nroServ != "" ? nroServ : "?") ". Estos son los partes del cliente " nroCliente " (primero los que faltan pasar):")
+  filas := []
+  for p in partes
+    filas.Push((p["pasado"] = "1" ? "✓ " : "• ") p["fecha"] "  ·  Serv. " p["numero_servicio"] "  ·  " StrReplace(p["tecnicos"], "|", " y ") "  ·  " SubStr(StrReplace(p["tarea"], "`r`n", " "), 1, 60))
+  lb := g.Add("ListBox", "w640 r" Min(partes.Length, 10) " Choose1", filas)
+  sel := {v: 0}
+  ok := g.Add("Button", "Default w120", "Completar")
+  ok.OnEvent("Click", (*) => (sel.v := lb.Value, g.Destroy()))
+  lb.OnEvent("DoubleClick", (*) => (sel.v := lb.Value, g.Destroy()))
+  g.Add("Button", "x+10 w120", "Cancelar").OnEvent("Click", (*) => g.Destroy())
+  g.OnEvent("Close", (*) => g.Destroy())
+  g.Show()
+  WinWaitClose "ahk_id " g.Hwnd
+  return sel.v ? partes[sel.v] : 0
+}
+
+Llenar(hwnd, parte) {
+  hechos := [], faltan := []
+  ; Fecha y horas
+  if (parte["fecha"] != "") {
+    h := ControlEn(hwnd, "fecha")
+    if (h && PonerFecha(h, parte["fecha"]))
+      hechos.Push("Fecha " parte["fecha"])
+    else
+      faltan.Push("Fecha Solución")
+  }
+  fmt := IniRead(INI, "general", "formato_horas", "h:mm")
+  horas := fmt = "decimal" ? parte["horas_decimal"] : parte["horas"]
+  if (fmt = "hh:mm" && RegExMatch(horas, "^\d:"))
+    horas := "0" horas
+  if (horas != "") {
+    h := ControlEn(hwnd, "horas")
+    if (h && PonerTexto(h, horas))
+      hechos.Push("Horas " horas)
+    else
+      faltan.Push("Horas Empleadas")
+  }
+  ; Técnicos
+  tecs := parte["tecnicos"] = "" ? [] : StrSplit(parte["tecnicos"], "|")
+  for i, nombre in tecs {
+    if (i > 4)
+      break
+    h := ControlEn(hwnd, "tec" i)
+    idx := 0
+    if h
+      try idx := BuscarTecnico(ControlGetItems(h), nombre)
+    if (h && idx) {
+      try {
+        ControlChooseIndex idx, h
+        hechos.Push("Técnico " i ": " nombre)
+        continue
+      }
+    }
+    faltan.Push("Técnico " i " (" nombre ")")
+  }
+  ; Con / sin cargo
+  h := ControlEn(hwnd, parte["con_cargo"] = "1" ? "con" : "sin")
+  if h {
+    try {
+      ControlClick h
+      hechos.Push(parte["con_cargo"] = "1" ? "Con cargo" : "Sin cargo")
+    } catch
+      faltan.Push("Con/Sin cargo")
+  } else
+    faltan.Push("Con/Sin cargo")
+  ; Textos
+  if (parte["tarea"] != "") {
+    h := ControlEn(hwnd, "tarea")
+    if (h && PonerTexto(h, parte["tarea"]))
+      hechos.Push("Tarea realizada")
+    else
+      faltan.Push("Tarea Realizada")
+  }
+  if (parte["observaciones"] != "") {
+    h := ControlEn(hwnd, "obs")
+    if (h && PonerTexto(h, parte["observaciones"]))
+      hechos.Push("Observaciones")
+    else
+      faltan.Push("Observaciones para Informe")
+  }
+
+  msg := "Completé:`n  • " Unir(hechos, "`n  • ")
+  if faltan.Length
+    msg .= "`n`nNo pude completar (cargalo a mano):`n  • " Unir(faltan, "`n  • ") "`n(Si se repite, apretá Ctrl+Shift+D y mandale el diagnóstico a Claudio.)"
+  msg .= "`n`nRevisá la ficha y tocá «Ingresar Solución».`n`n¿Marco el parte como PASADO AL SISTEMA en la APP?"
+  if (MsgBox(msg, "Autocompletar SAT · Serv. " parte["numero_servicio"], "YesNo Iconi") = "Yes") {
+    try {
+      r := Pedir("POST", "/api/historial", '{"accion":"marcar_pasado_sistema","id_parte":"' parte["id"] '","pasado":true}')
+      if (r.status = 200)
+        TrayTip "Parte marcado como pasado al sistema.", "Autocompletar SAT", "Mute"
+      else
+        MsgBox "No se pudo marcar en la APP (" r.status "). Marcalo desde el historial.", "Autocompletar SAT", "Icon!"
+    } catch
+      MsgBox "No se pudo marcar en la APP (sin conexión). Marcalo desde el historial.", "Autocompletar SAT", "Icon!"
+  }
+}
+
+Unir(arr, sep) {
+  out := ""
+  for i, x in arr
+    out .= (i > 1 ? sep : "") x
+  return out = "" ? "(nada)" : out
+}
+
+; ---------- diagnóstico: lista los controles de la ficha ----------
+Diagnostico() {
+  if !(hwnd := WinExist(VENTANA)) {
+    MsgBox "Abrí primero una ficha de servicio en el sistema SAT.", "Autocompletar SAT", "Icon!"
+    return
+  }
+  WinGetPos &wx, &wy, &ww, &wh, hwnd
+  WinGetClientPos &cx, &cy, &cw, &ch, hwnd
+  out := "Autocompletar SAT " VERSION "  ·  " FormatTime(, "yyyy-MM-dd HH:mm") "`n"
+  out .= "Ventana: " WinGetTitle(hwnd) "`nTamaño ventana: " ww "x" wh "  ·  área interna: " cw "x" ch " (corrimiento " cx - wx "," cy - wy ")  ·  DPI: " A_ScreenDPI "`n`n"
+  for clave, pt in PUNTOS {
+    h := ControlEn(hwnd, clave), t := ""
+    if h
+      try t := WinGetClass(h) "  texto=«" SubStr(StrReplace(ControlGetText(h), "`r`n", " "), 1, 40) "»"
+    out .= Format("{:-8}", clave) " → " (h ? t : "NO ENCONTRADO") "`n"
+  }
+  out .= "`nTodos los controles visibles:`n"
+  for h in WinGetControlsHwnd(hwnd) {
+    try {
+      if !ControlGetVisible(h)
+        continue
+      ControlGetPos &x, &y, &w, &hh, h
+      out .= Format("{:-28}", WinGetClass(h)) " x=" x " y=" y " w=" w " h=" hh "  «" SubStr(StrReplace(ControlGetText(h), "`r`n", " "), 1, 40) "»`n"
+    }
+  }
+  archivo := A_Desktop "\diagnostico-autocompletar-sat.txt"
+  try FileDelete archivo
+  FileAppend out, archivo, "UTF-8"
+  Run "notepad.exe " archivo
+}
