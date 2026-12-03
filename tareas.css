@@ -988,3 +988,28 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 .tk .task.con-nota>.pin{display:none}
 .tk .task.con-nota.con-adj .nota-pegada{margin-right:30px}
 .tk .task.con-nota .clip-adj{top:-12px;right:8px}
+
+/* ===== CHINCHES CON RELIEVE ===== */
+.tk .chinche{position:absolute;z-index:4;width:18px;height:18px;border-radius:50%;--pin:#F0A800;
+  background:
+    radial-gradient(circle at 34% 30%,rgba(255,255,255,.95) 0 1.6px,rgba(255,255,255,.55) 2.6px,transparent 4.5px),
+    radial-gradient(circle at 50% 55%,transparent 0 52%,rgba(0,0,0,.18) 53% 58%,transparent 60%),
+    radial-gradient(circle at 40% 36%,color-mix(in srgb,var(--pin) 70%,#fff) 0,var(--pin) 42%,color-mix(in srgb,var(--pin) 62%,#000) 100%);
+  box-shadow:inset 0 -2px 2px rgba(0,0,0,.28),inset 0 1px 1px rgba(255,255,255,.45),0 1px 1px rgba(0,0,0,.35),2px 4px 3px rgba(0,0,0,.22),4px 7px 6px rgba(0,0,0,.12)}
+/* sombra de la aguja sobre el papel */
+.tk .chinche::after{content:"";position:absolute;left:11px;top:13px;width:7px;height:2px;border-radius:2px;background:rgba(0,0,0,.22);transform:rotate(35deg);filter:blur(.6px)}
+.tk .pin.chinche{top:-8px;margin-left:-9px}
+.tk .pin.chinche.alta{--pin:#E0392B}
+.tk .pin.chinche.normal{--pin:#F0A800}
+.tk .pin.chinche.baja{--pin:#9C988C}
+
+/* Nota: chinche roja arriba y sin giro propio (el texto queda nítido) */
+.tk .task .nota-pegada{transform:rotate(calc(-1 * var(--rot,0deg)));-webkit-font-smoothing:antialiased;padding-left:12px;margin-top:-20px}
+@media (min-width:761px){.tk :is(.col,.tk-fantasma) .task:hover .nota-pegada{transform:none}}
+.tk .task .nota-pegada .np-pin{--pin:#D62F5E;top:-9px;left:50%;margin-left:-9px}
+.tk .nota-grande{position:relative;transform:none;padding-top:16px}
+.tk .nota-grande .ng-pin{--pin:#D62F5E;top:-8px;left:50%;margin-left:-9px}
+.tk.compacta .task .nota-pegada{transform:none;padding-left:7px}
+.tk.compacta .task .nota-pegada .np-pin{position:static;flex:none;width:12px;height:12px;margin:1px 0 0;box-shadow:inset 0 -1px 1px rgba(0,0,0,.28),0 1px 1px rgba(0,0,0,.3)}
+.tk.compacta .task .nota-pegada .np-pin::after{display:none}
+.tk .nota-grande{margin-top:14px}

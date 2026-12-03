@@ -307,9 +307,9 @@
     const tot = (t.checklist || []).length, ok = (t.checklist || []).filter((x) => x.ok).length;
     const nAdj = (t.adjuntos || []).length;
     return `<article class="task pr-${t.prioridad} ${t.nota ? "con-nota" : ""} ${nAdj ? "con-adj" : ""}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
-      ${t.nota ? `<div class="nota-pegada" style="--rn:${(rotDe(t.id + "n") * 1.6).toFixed(1)}deg" title="Nota de ${esc(t.nota.por)}: ${esc(t.nota.texto)}"><span class="np-ico">📌</span><span class="np-t">${esc(t.nota.texto)}</span><small class="np-por">— ${t.nota.por === yo() ? "vos" : esc(t.nota.por)}</small></div>` : ""}
+      ${t.nota ? `<div class="nota-pegada" title="Nota de ${esc(t.nota.por)}: ${esc(t.nota.texto)}"><span class="chinche np-pin" aria-hidden="true"></span><span class="np-t">${esc(t.nota.texto)}</span><small class="np-por">— ${t.nota.por === yo() ? "vos" : esc(t.nota.por)}</small></div>` : ""}
       ${nAdj ? `<span class="clip-adj" title="${nAdj} archivo${nAdj === 1 ? "" : "s"} adjunto${nAdj === 1 ? "" : "s"}" aria-label="${nAdj} archivo${nAdj === 1 ? "" : "s"} adjunto${nAdj === 1 ? "" : "s"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5v9.2a4.5 4.5 0 0 1-9 0V5.8a3 3 0 0 1 6 0v9.4a1.5 1.5 0 0 1-3 0V7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>${nAdj > 1 ? `<b>${nAdj}</b>` : ""}</span>` : ""}
-      <span class="pin ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
+      <span class="pin chinche ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
       <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Presupuesto" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
       <p class="ttl">${esc(t.titulo)}</p>
       ${t.cliente ? `<div class="cli">🏢 ${esc(cliTexto(t.cliente))}</div>` : ""}
@@ -707,7 +707,7 @@
           <small>Le llega un aviso a ${d.asignados.length ? esc(d.asignados.filter((x) => x !== yo()).join(", ") || "nadie más") : "quien la pidió"}. Queda pegada arriba del post-it hasta que alguien la saque.</small></div>`;
         setTimeout(() => { const t = $("#mNotaT"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 30);
       } else if (n) {
-        el.innerHTML = `<div class="nota-grande"><div class="ng-txt">📌 ${esc(n.texto)}</div>
+        el.innerHTML = `<div class="nota-grande"><span class="chinche ng-pin" aria-hidden="true"></span><div class="ng-txt">${esc(n.texto)}</div>
           <div class="ng-pie"><small>Nota de ${n.por === yo() ? "vos" : esc(n.por)} · ${new Date(n.ts).toLocaleString("es-AR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
           <span class="ng-acc"><button type="button" class="btn2" id="mNotaEd">Cambiar</button><button type="button" class="btn-ok" id="mNotaQuitar">${n.por === yo() ? "Sacar nota" : "✓ Entendido, sacar nota"}</button></span></div></div>`;
       } else el.innerHTML = `<button type="button" class="btn-nota" id="mNotaEd">📌 Pegar una nota arriba</button>`;
