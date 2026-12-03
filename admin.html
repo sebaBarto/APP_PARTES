@@ -266,6 +266,22 @@
   .rend-matriz th:first-child, .rend-matriz td:first-child { text-align: left; }
   .rend-matriz .pend { color: #B5772A; font-size: 11.5px; }
   .rend-matriz tfoot td { font-weight: 700; }
+  .autosat { position:relative; background:#fff; color:#191816; border-radius:16px; padding:20px 22px; max-width:620px; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,.35); font-size:14.5px; line-height:1.45; }
+  .autosat h3 { margin:0 0 8px; font-size:19px; }
+  .autosat ol { padding-left:20px; margin:10px 0 14px; } .autosat li { margin-bottom:8px; }
+  .autosat a { color:#1F6DB5; font-weight:700; }
+  .autosat kbd { background:#F0EEE8; border:1px solid #CFCBBF; border-bottom-width:2px; border-radius:5px; padding:1px 6px; font-size:12.5px; font-family:inherit; }
+  .autosat code { background:#F0EEE8; padding:1px 5px; border-radius:4px; }
+  .autosat-x { position:absolute; top:10px; right:12px; width:34px !important; height:34px; margin:0 !important; padding:0 !important; border-radius:50%; background:#F0EEE8 !important; color:#191816 !important; font-size:20px; border:none; }
+  .autosat-llave { display:flex; align-items:center; gap:12px; flex-wrap:wrap; } .autosat-llave button { width:auto; margin:0; }
+  .autosat-nota { color:#6B7680; font-size:12.5px; }
+  .autosat-copia { display:flex; gap:8px; margin-top:6px; } .autosat-copia input { flex:1; font-family:ui-monospace,monospace; font-size:12px; } .autosat-copia button { width:auto; margin:0; }
+  .autosat-link { width:auto !important; margin:0 !important; padding:0 !important; background:none !important; border:none; color:#B3261E !important; text-decoration:underline; font-size:12.5px; font-weight:600; }
+  .autosat-ok { color:#1F6B34; font-weight:700; } .autosat-err { color:#B3261E; font-weight:700; }
+  html[data-tema="noche"] .autosat { background:#23221F; color:#EDEAE2; }
+  html[data-tema="noche"] .autosat kbd, html[data-tema="noche"] .autosat code, html[data-tema="noche"] .autosat-x { background:#34322D !important; color:#EDEAE2 !important; border-color:#4A4740; }
+  html[data-tema="noche"] .autosat a { color:#7DB7F0; } html[data-tema="noche"] .autosat-nota { color:#B5B0A4; }
+  html[data-tema="noche"] .autosat-copia input { background:#F4F2EC; color:#191816; }
   .rend-rev-capa { position: fixed; inset: 0; background: rgba(16,24,32,.72); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .rend-rev { background: var(--card-bg, #fff); color: inherit; border-radius: 16px; width: min(980px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   @media (max-width: 760px) { .rend-rev { grid-template-columns: 1fr; } }
@@ -18041,6 +18057,48 @@ document.getElementById("volverAppBtn").addEventListener("click", () => {
   const boton = (id, txt, title) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "btn-salir btn-pwa hidden"; b.textContent = txt; b.title = title; der.insertBefore(b, antesDe); return b; };
   const bInst = boton("btnInstalarAdmin", "⬇ Instalar en esta PC", "Instalar el panel como un programa, con su ícono en el escritorio y la barra de tareas");
   const bAvis = boton("btnAvisosAdmin", "🔔 Activar avisos", "Recibir ventanitas de aviso de SAT en esta PC");
+  // Autocompletar el sistema SAT (programa de la oficina) desde los partes de la APP — solo PC con Windows
+  const bAuto = boton("btnAutocompletarSat", "🧩 Autocompletar SAT", "Llenar la ficha del sistema SAT con los datos del parte de la APP");
+  // Solo para Seba (el servidor también lo controla)
+  const verAuto = () => { let n = ""; try { n = sessionStorage.getItem("admin_nombre") || ""; } catch (e) { /* nada */ } bAuto.classList.toggle("hidden", !(/Windows/i.test(navigator.userAgent) && n.trim().toLowerCase() === "sebastian bartolozzi")); };
+  verAuto(); setInterval(verAuto, 3000);
+  bAuto.addEventListener("click", abrirAutocompletar);
+  function abrirAutocompletar() {
+    const capa = document.createElement("div");
+    capa.className = "rend-rev-capa autosat-capa";
+    capa.innerHTML = `<div class="autosat">
+      <button type="button" class="autosat-x" aria-label="Cerrar">×</button>
+      <h3>🧩 Autocompletar el sistema SAT</h3>
+      <p>Con la ficha del servicio abierta en el sistema SAT, apretás <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> y se llenan solos <b>Fecha Solución, Horas, Técnicos, Con/Sin cargo, Tarea Realizada y Observaciones</b> con lo que cargó el técnico en la APP. «Ingresar Solución» lo seguís apretando vos.</p>
+      <ol>
+        <li>Instalá <b>AutoHotkey v2</b> (gratis): <a href="https://www.autohotkey.com/download/ahk-v2.exe" target="_blank" rel="noopener">descargar AutoHotkey</a>.</li>
+        <li>Bajá el programa: <a href="/herramientas/autocompletar-sat.ahk" download="autocompletar-sat.ahk">⬇ autocompletar-sat.ahk</a> y abrilo con doble clic. Para que arranque solo con Windows, poné un acceso directo en la carpeta de Inicio (<kbd>Win</kbd>+<kbd>R</kbd> → <code>shell:startup</code>).</li>
+        <li>La primera vez te pide una <b>llave</b>: generala acá y pegala.</li>
+      </ol>
+      <div class="autosat-llave"><button type="button" class="btn-primary-admin" id="autosatGen">🔑 Generar llave para esta PC</button><span class="autosat-nota">Si generás otra, la anterior deja de servir.</span></div>
+      <div id="autosatRes"></div>
+      <p class="autosat-nota">La llave solo sirve para leer los partes para el sistema y marcarlos como pasados. Guardala solo en tu PC. <button type="button" class="autosat-link" id="autosatAnular">Anular mi llave</button></p>
+    </div>`;
+    document.body.appendChild(capa);
+    const cerrar = () => capa.remove();
+    capa.addEventListener("click", async (e) => {
+      if (e.target === capa || e.target.closest(".autosat-x")) return cerrar();
+      const gen = e.target.closest("#autosatGen"), an = e.target.closest("#autosatAnular");
+      if (!gen && !an) {
+        if (e.target.closest("#autosatCopiar")) { const t = capa.querySelector("#autosatTxt"); t.select(); try { await navigator.clipboard.writeText(t.value); } catch (er) { document.execCommand("copy"); } e.target.textContent = "✓ Copiada"; }
+        return;
+      }
+      if (an && !confirm("¿Anular tu llave? El programa de la PC deja de funcionar hasta que cargues una nueva.")) return;
+      const res = capa.querySelector("#autosatRes");
+      res.innerHTML = `<p class="autosat-nota">Un momento…</p>`;
+      try {
+        const r = await fetch("/api/historial", { method: "POST", headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ accion: gen ? "llave_pc" : "llave_pc_anular" }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "Error " + r.status);
+        res.innerHTML = gen ? `<label class="autosat-nota" for="autosatTxt">Tu llave (copiala y pegala en el programa):</label><div class="autosat-copia"><input id="autosatTxt" readonly value="${String(d.llave).replace(/"/g, "&quot;")}"><button type="button" class="btn-secondary-admin" id="autosatCopiar">Copiar</button></div>` : `<p class="autosat-ok">Llave anulada.</p>`;
+      } catch (er) { res.innerHTML = `<p class="autosat-err">⚠ ${String(er.message).replace(/</g, "&lt;")}</p>`; }
+    });
+  }
 
   // Instalar como programa
   let diferido = null;

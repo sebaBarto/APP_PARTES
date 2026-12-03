@@ -266,6 +266,41 @@ async function mandarMailResumenInstalacion(instalacionId, backendUrl, headersBa
   }
 }
 
+async function atenderLlavePc(req, res, token) {
+  const SP = require("../lib/sistema-pc");
+  const llave = SP.leerLlavePc(token);
+  const gh = require("../lib/tareas").ghDatos();
+  let vigente = false;
+  try { if (llave && gh) vigente = SP.llaveVigente((await gh.leer(SP.RUTA_LLAVES, [])).data, llave); } catch (e) { res.status(502).json({ error: "No se pudo verificar la llave" }); return; }
+  if (vigente && !SP.puedeAutocompletar(llave.nombre)) vigente = false;
+  if (!vigente) { res.status(401).json({ error: "Llave no válida o anulada. Generá una nueva en el panel de admin." }); return; }
+  const { BACKEND_NUEVO_URL, BACKEND_NUEVO_TOKEN } = process.env;
+  const hb = { Authorization: `Bearer ${BACKEND_NUEVO_TOKEN}` };
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    if (req.method === "GET" && req.query && req.query.tipo === "para_sistema") {
+      const r = await fetch(`${BACKEND_NUEVO_URL}/api/partes`, { headers: hb });
+      if (!r.ok) { res.status(502).json({ error: "No se pudo leer el historial" }); return; }
+      const out = SP.buscarParaSistema(await r.json(), { numero_servicio: req.query.numero_servicio, numero_cliente: req.query.numero_cliente });
+      if (req.query.formato === "txt") { res.setHeader("Content-Type", "text/plain; charset=utf-8"); res.status(200).send(SP.comoTexto(out)); return; }
+      res.status(200).json(out);
+      return;
+    }
+    const body = req.method === "POST" ? (typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}) : {};
+    if (req.method === "POST" && body.accion === "marcar_pasado_sistema" && body.id_parte) {
+      const r = await fetch(`${BACKEND_NUEVO_URL}/api/partes/${encodeURIComponent(body.id_parte)}/marcar-pasado-sistema`, {
+        method: "POST", headers: { ...hb, "Content-Type": "application/json" },
+        body: JSON.stringify({ pasado: body.pasado !== false && body.pasado !== "0", tecnico: llave.nombre }),
+      });
+      res.status(r.status).json(await r.json().catch(() => ({})));
+      return;
+    }
+    res.status(403).json({ error: "Esa llave solo sirve para autocompletar el sistema" });
+  } catch (e) {
+    res.status(500).json({ error: "Error: " + e.message });
+  }
+}
+
 module.exports = require("../lib/auditoria").conAuditoria("historial", async (req, res) => {
   // Encuesta de satisfacción — se llama desde un link dentro del
   // mail que recibe el cliente, así que NO puede pedir el token de
@@ -356,6 +391,9 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
 
   const authHeader = req.headers["authorization"] || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  // Llave de la PC (programita que autocompleta el sistema SAT): solo puede leer partes
+  // «para el sistema» y marcarlos como pasados. Nada más.
+  if (token.startsWith("p1.")) { await atenderLlavePc(req, res, token); return; }
   const quienAuth = require("../lib/sesion").autorizar(req);
   if (!quienAuth) {
     res.status(401).json({ error: "No autorizado" });
@@ -530,6 +568,25 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
       // Marcar/desmarcar "pasado a mi sistema" — un pedido chico y
       // aparte, no un parte nuevo (se distingue por este campo, para
       // no gastar otro de los 12 slots de funciones de Vercel).
+      // Genera (o reemplaza) la llave de esta persona para el programita de la PC.
+      if (body.accion === "llave_pc" || body.accion === "llave_pc_anular") {
+        const SP = require("../lib/sistema-pc");
+        if (quienAuth.tipo !== "sesion" || quienAuth.rol !== "admin" || !SP.puedeAutocompletar(quienAuth.nombre)) { res.status(403).json({ error: "El autocompletado del sistema SAT no está habilitado para tu usuario" }); return; }
+        const gh = require("../lib/tareas").ghDatos();
+        if (!gh) { res.status(500).json({ error: "Falta configurar el repo de datos" }); return; }
+        for (let intento = 0; intento < 3; intento++) {
+          const { data, sha } = await gh.leer(SP.RUTA_LLAVES, []);
+          const lista = (Array.isArray(data) ? data : []).filter((x) => x && x.nombre !== quienAuth.nombre);
+          let nueva = null;
+          if (body.accion === "llave_pc") { nueva = SP.crearLlavePc(quienAuth.nombre); if (!nueva) { res.status(500).json({ error: "Falta la clave del servidor" }); return; } lista.push({ id: nueva.id, nombre: quienAuth.nombre, creada: new Date().toISOString() }); }
+          const w = await gh.escribir(SP.RUTA_LLAVES, lista, sha, `Llave PC de ${quienAuth.nombre}: ${nueva ? "nueva" : "anulada"}`);
+          if (w.ok) { res.status(200).json(nueva ? { ok: true, llave: nueva.llave } : { ok: true }); return; }
+          if (w.status !== 409 && w.status !== 422) break;
+        }
+        res.status(502).json({ error: "No se pudo guardar la llave. Probá de nuevo." });
+        return;
+      }
+
       if (body.accion === "marcar_pasado_sistema") {
         if (!body.id_parte) {
           res.status(400).json({ error: "Falta el id del parte" });
