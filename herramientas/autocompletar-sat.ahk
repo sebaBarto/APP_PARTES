@@ -15,7 +15,7 @@
 #SingleInstance Force
 SetTitleMatchMode 2
 
-global VERSION := "1.2"
+global VERSION := "1.3"
 global CARPETA := A_AppData "\SAT Autocompletar"
 global INI := CARPETA "\config.ini"
 global VENTANA := "SERVICIO TECNICO de"
@@ -147,9 +147,9 @@ PedirLlave(cambiar) {
 }
 
 ElegirFormatoHoras() {
-  actual := IniRead(INI, "general", "formato_horas", "h:mm")
-  r := InputBox("¿Cómo carga las horas el sistema?`n  h:mm   → 1:30`n  hh:mm  → 01:30`n  decimal → 1,5", "Formato de las horas", "w360 h190", actual)
-  if (r.Result = "OK" && RegExMatch(r.Value, "^(h:mm|hh:mm|decimal)$"))
+  actual := IniRead(INI, "general", "formato_horas", "h.mm")
+  r := InputBox("¿Cómo carga las horas el sistema?`n  h.mm   → 1.20  (1 hora 20 minutos)`n  h:mm   → 1:20`n  hh:mm  → 01:20`n  decimal → 1,33", "Formato de las horas", "w380 h210", actual)
+  if (r.Result = "OK" && RegExMatch(r.Value, "^(h\.mm|h:mm|hh:mm|decimal)$"))
     IniWrite r.Value, INI, "general", "formato_horas"
 }
 
@@ -375,10 +375,12 @@ Llenar(hwnd, parte) {
     else
       faltan.Push("Fecha Solución")
   }
-  fmt := IniRead(INI, "general", "formato_horas", "h:mm")
+  fmt := IniRead(INI, "general", "formato_horas", "h.mm")
   horas := fmt = "decimal" ? parte["horas_decimal"] : parte["horas"]
   if (fmt = "hh:mm" && RegExMatch(horas, "^\d:"))
     horas := "0" horas
+  if (fmt = "h.mm")
+    horas := StrReplace(horas, ":", ".")   ; 1:20 → 1.20
   if (horas != "") {
     h := ControlEn(hwnd, "horas")
     if (h && PonerTexto(h, horas))
