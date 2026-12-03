@@ -260,8 +260,14 @@ Normalizar(s) {
 
 ; Busca en el desplegable de técnicos el que corresponde al nombre de la APP.
 ; Se puede forzar en config.ini, sección [tecnicos]:  Cristian=Cristian Procopio
+; Nombres de la APP que en el sistema son ambiguos (hay más de uno parecido).
+global ALIAS_TECNICOS := Map(
+  "cristian", "Cristian Alberto Rossetti"    ; es el 109 (no confundir con 17 - Cristian Procopio)
+)
 BuscarTecnico(items, nombreApp) {
   forzado := IniRead(INI, "tecnicos", nombreApp, "")
+  if (forzado = "" && ALIAS_TECNICOS.Has(Normalizar(nombreApp)))
+    forzado := ALIAS_TECNICOS[Normalizar(nombreApp)]
   buscado := Normalizar(forzado != "" ? forzado : nombreApp)
   palabras := StrSplit(buscado, " ")
   candidatos := []
