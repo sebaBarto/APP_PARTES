@@ -15,7 +15,7 @@
 #SingleInstance Force
 SetTitleMatchMode 2
 
-global VERSION := "1.4"
+global VERSION := "1.5"
 global CARPETA := A_AppData "\SAT Autocompletar"
 global INI := CARPETA "\config.ini"
 global VENTANA := "SERVICIO TECNICO de"
@@ -187,13 +187,39 @@ LeerPartes(texto) {
 }
 
 ; ---------- encontrar los casilleros de la ficha ----------
-ControlEn(hwndVentana, clave) {
-  ; Todo en coordenadas de pantalla: sirve igual si la ficha es una ventana suelta
-  ; o si está adentro de la ventana principal del sistema.
-  WinGetPos &wx, &wy, &ww, &wh, hwndVentana
-  pt := PUNTOS[clave]
-  px := wx + Round(pt[1] * ww / REF_W)
-  py := wy + Round(pt[2] * wh / REF_H)
+; Qué tipo de control se espera en cada punto: si lo que hay ahí no es de ese tipo, se descarta
+; (así no «completa» un marco o un fondo y avisa que lo hizo).
+TipoEsperado(clave) {
+  if InStr(clave, "tec")
+    return "combo"
+  if (clave = "con" || clave = "sin")
+    return "opcion"
+  if (clave = "nro")
+    return ""
+  return "texto"
+}
+EsDelTipo(h, tipo) {
+  if (tipo = "")
+    return true
+  try cls := WinGetClass(h)
+  catch
+    return false
+  switch tipo {
+    case "combo":
+      if InStr(cls, "COMBO")
+        return true
+      try return InStr(WinGetClass(DllCall("GetParent", "Ptr", h, "Ptr")), "COMBO")
+      return false
+    case "opcion":
+      return InStr(cls, "OPTION") || InStr(cls, "BUTTON") || InStr(cls, "RADIO") || InStr(cls, "CHECK")
+    case "texto":
+      return (InStr(cls, "EDIT") || InStr(cls, "TEXT") || InStr(cls, "MASK") || InStr(cls, "DATE") || InStr(cls, "PICK"))
+        && !InStr(cls, "STATIC") && !InStr(cls, "LABEL")
+  }
+  return true
+}
+; El control más chico que contiene el punto (coordenadas de pantalla) y es del tipo esperado.
+ControlEnPunto(hwndVentana, px, py, tipo, ww, wh) {
   mejor := 0, area := 0x7FFFFFFF
   for h in WinGetControlsHwnd(hwndVentana) {
     try {
@@ -202,10 +228,27 @@ ControlEn(hwndVentana, clave) {
       WinGetPos &x, &y, &w, &hh, h
     } catch
       continue
-    if (px >= x && px <= x + w && py >= y && py <= y + hh && w * hh < area && w * hh < ww * wh / 4)
+    if (px >= x && px <= x + w && py >= y && py <= y + hh && w * hh < area && w * hh < ww * wh / 4 && EsDelTipo(h, tipo))
       mejor := h, area := w * hh
   }
   return mejor
+}
+ControlEn(hwndVentana, clave, tipo := "auto") {
+  ; Los casilleros del sistema NO se mueven ni se agrandan cuando la ficha se maximiza:
+  ; quedan fijos respecto de la esquina de adentro de la ventana. Por eso se mide desde ahí
+  ; (la captura de referencia tenía 8 px de borde y 31 de barra de título), probando unos
+  ; pocos píxeles alrededor por si el borde de Windows es distinto.
+  WinGetPos &wx, &wy, &ww, &wh, hwndVentana
+  cx := wx + 8, cy := wy + 31
+  try WinGetClientPos &cx, &cy, , , hwndVentana
+  pt := PUNTOS[clave]
+  if (tipo = "auto")
+    tipo := TipoEsperado(clave)
+  for d in [[0,0], [0,4], [0,-4], [7,0], [-7,0], [0,8], [0,-8], [7,8], [-7,-8]]
+    if (h := ControlEnPunto(hwndVentana, cx + pt[1] - 8 + d[1], cy + pt[2] - 31 + d[2], tipo, ww, wh))
+      return h
+  ; último intento: la medida vieja, proporcional al tamaño de la ventana
+  return ControlEnPunto(hwndVentana, wx + Round(pt[1] * ww / REF_W), wy + Round(pt[2] * wh / REF_H), tipo, ww, wh)
 }
 
 ; El casillero de texto que está a la derecha de un rótulo («Monto:», «Forma Pago:»).
@@ -225,8 +268,13 @@ CampoAlLadoDe(hwndVentana, rotulo) {
   mejor := 0, dist := 0x7FFFFFFF
   for h in WinGetControlsHwnd(hwndVentana) {
     try {
-      if (!ControlGetVisible(h) || !InStr(WinGetClass(h), "EDIT"))
+      cls := WinGetClass(h)
+      if (!ControlGetVisible(h) || !(InStr(cls, "EDIT") || InStr(cls, "TEXT") || InStr(cls, "COMBO")))
         continue
+      padre := ""
+      try padre := WinGetClass(DllCall("GetParent", "Ptr", h, "Ptr"))
+      if InStr(padre, "COMBO")
+        continue   ; la cajita interna de un desplegable: se usa el desplegable
       WinGetPos &x, &y, &w, &hh, h
     } catch
       continue
@@ -309,6 +357,25 @@ PonerTexto(h, texto) {
     return true
   }
   return false
+}
+
+; Texto o desplegable: en un desplegable elige la opción que coincide (sin importar mayúsculas ni tildes).
+PonerValor(h, valor) {
+  cls := ""
+  try cls := WinGetClass(h)
+  if !InStr(cls, "COMBO")
+    return PonerTexto(h, valor)
+  items := []
+  try items := ControlGetItems(h)
+  buscado := Normalizar(valor)
+  for i, it in items
+    if (Normalizar(it) = buscado || InStr(Normalizar(it), buscado) = 1) {
+      try {
+        ControlChooseIndex i, h
+        return true
+      }
+    }
+  return PonerTexto(h, valor)
 }
 
 PonerFecha(h, fecha) {
@@ -429,6 +496,8 @@ Llenar(hwnd, parte) {
   slots := [], fijo := ""
   loop 4 {
     h := ComboDe(ControlEn(hwnd, "tec" A_Index))
+    if !h   ; puede ser el «Técnico Asignado» fijo (no es desplegable)
+      h := ControlEn(hwnd, "tec" A_Index, "")
     if !h
       continue
     cls := ""
@@ -474,10 +543,22 @@ Llenar(hwnd, parte) {
   ; Con / sin cargo
   h := ControlEn(hwnd, parte["con_cargo"] = "1" ? "con" : "sin")
   if h {
+    marcado := false
     try {
       ControlClick h
+      Sleep 150
+      marcado := ControlGetChecked(h)
+    }
+    if !marcado {
+      try {
+        ControlSetChecked 1, h
+        Sleep 150
+        marcado := ControlGetChecked(h)
+      }
+    }
+    if marcado
       hechos.Push(parte["con_cargo"] = "1" ? "Con cargo" : "Sin cargo")
-    } catch
+    else
       faltan.Push("Con/Sin cargo")
   } else
     faltan.Push("Con/Sin cargo")
@@ -486,7 +567,7 @@ Llenar(hwnd, parte) {
     Sleep 400
     if (parte["monto"] != "") {
       h := CampoAlLadoDe(hwnd, "Monto")
-      if (h && PonerTexto(h, parte["monto"]))
+      if (h && PonerValor(h, parte["monto"]))
         hechos.Push("Monto $ " parte["monto"])
       else
         faltan.Push("Monto ($ " parte["monto"] ")")
@@ -494,7 +575,7 @@ Llenar(hwnd, parte) {
       faltan.Push("Monto (el parte no tiene importe)")
     if (parte["forma_pago"] != "") {
       h := CampoAlLadoDe(hwnd, "Forma Pago")
-      if (h && PonerTexto(h, parte["forma_pago"]))
+      if (h && PonerValor(h, parte["forma_pago"]))
         hechos.Push("Forma de pago: " parte["forma_pago"])
       else
         faltan.Push("Forma Pago (" parte["forma_pago"] ")")
