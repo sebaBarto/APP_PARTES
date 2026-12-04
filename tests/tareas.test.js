@@ -381,3 +381,17 @@ test("Nota pegada arriba del post-it: avisa a quien hace la tarea y, al sacarla,
   const v = T.vista(T.normalizar(JSON.parse(JSON.stringify(db))), "Brenda", P, {}, false);
   assert.strictEqual(v.tareas.find((x) => x.id === t.id).nota.texto, "Llamar antes");
 });
+
+test("Columnas: se puede ocultar cualquiera (también Terminada), pero no todas", () => {
+  const C = T.limpiarColumnas([{ id: "pendiente", t: "Pendiente" }, { id: "proceso", t: "En proceso", oculta: true }, { id: "terminada", t: "Terminada", oculta: true }]);
+  assert.deepStrictEqual(C.map((c) => [c.id, !!c.oculta]), [["pendiente", false], ["proceso", true], ["terminada", true]]);
+  const todas = T.limpiarColumnas([{ id: "pendiente", t: "P", oculta: true }, { id: "terminada", t: "T", oculta: true }]);
+  assert.deepStrictEqual(todas.map((c) => !!c.oculta), [false, true], "si se ocultan todas, la primera vuelve a verse");
+  // Una tarea se puede mover a una columna oculta (Terminar sigue andando)
+  const db = base();
+  T.aplicar(db, { accion: "columnas", id: "oficina", columnas: [{ id: "pendiente", t: "Pendiente" }, { id: "terminada", t: "Terminada", oculta: true }] }, "Norma", P, true, ahora);
+  assert.strictEqual(db.tableros.find((b) => b.id === "oficina").columnas[1].oculta, true);
+  const r = T.aplicar(db, { accion: "guardar_tarea", tarea: { titulo: "x", tablero: "oficina", asignados: ["Norma"] } }, "Norma", P, false, ahora);
+  T.aplicar(db, { accion: "mover", id: r.id, estado: "terminada", orden: [r.id] }, "Norma", P, false, ahora + 1);
+  assert.strictEqual(db.tareas.find((t) => t.id === r.id).estado, "terminada");
+});

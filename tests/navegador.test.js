@@ -9144,3 +9144,66 @@ test("Tareas: atajos de teclado (nueva, elegir con flechas, terminar, mover de c
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Tareas: ocultar columnas (por ejemplo Terminada) y que Terminar siga andando", async () => {
+  const T = require("../lib/tareas");
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  // Reconocimiento de voz de mentira: dice una frase y termina.
+  await page.addInitScript(() => {
+    window.__frase = "Llamar a Gómez por la alarma para Marcos mañana urgente";
+    class SR { start() { setTimeout(() => { const r = [{ 0: { transcript: window.__frase }, isFinal: true, length: 1 }]; this.onresult && this.onresult({ results: r }); this.onend && this.onend(); }, 60); } stop() { this.onend && this.onend(); } abort() {} }
+    window.SpeechRecognition = window.webkitSpeechRecognition = SR;
+  });
+  const P = ["Seba", "Marcos Pellegrini", "Brenda"];
+  const ahora = Date.now();
+  const db = T.normalizar(null); T.asegurarOficina(db);
+  db.tableros.push({ id: "presupuesto", nombre: "Presupuestos", emoji: "🧾", tipo: "compartido", creador: "Seba", todos: false, miembros: ["Seba", "Marcos Pellegrini"], altas: [] });
+  db.tareas.push({ id: "t1", titulo: "Presupuestar cámaras", desc: "", estado: "pendiente", creador: "APP SAT", tablero: "presupuesto", asignados: ["Marcos Pellegrini"], prioridad: "normal", vence: "", etiqueta: "Administración", cliente: { numero: "77", nombre: "Gómez" }, checklist: [], comentarios: [], historial: [], adjuntos: [], leidaPor: ["Seba"], v: 1, orden: 0, creada: ahora, estado_ts: ahora, auto: { regla: "presupuesto", origen: "Servicios pendientes" }, adjuntos: [{ id: "a1", nombre: "plano.pdf", tipo: "application/pdf", url: "x" }, { id: "a2", nombre: "foto.jpg", tipo: "image/jpeg", url: "y" }] });
+  db.tareas.push({ ...db.tareas[0], id: "t2", titulo: "Sin archivos", adjuntos: [], auto: null, creador: "Seba", orden: 1 });
+  db.prefs = { Seba: { inicio: "presupuesto" } };
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url();
+    const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("coleccion=tareas")) {
+      let extra = {};
+      if (req.method() === "POST") {
+        const b = JSON.parse(req.postData() || "{}");
+        if (b.accion && b.accion !== "nada" && b.accion !== "visita") { const r = T.aplicar(db, b, "Seba", P, true, Date.now()); if (r.error) return route.fulfill({ status: r.status || 400, contentType: "application/json", body: JSON.stringify({ error: r.error }) }); extra = { id: r.id }; }
+      }
+      return json({ ...T.vista(db, "Seba", P, {}, true), ...extra });
+    }
+    if (u.includes("coleccion=clientes")) return json([{ numero_cliente: "77", nombre: "Gómez" }]);
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { localStorage.removeItem("tk_compacta"); document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabTareasBtn").classList.remove("hidden"); document.getElementById("tabTareasBtn").click(); });
+  await page.waitForSelector('.task[data-id="t1"]');
+  assert.strictEqual(await page.locator('.col[data-col="terminada"]').count(), 1);
+  await page.evaluate(() => document.querySelector("[data-columnas]").click());
+  await page.waitForSelector("[data-ojo]");
+  const nOjos = await page.locator("[data-ojo]").count();
+  await page.click(`[data-ojo="${nOjos - 1}"]`);
+  assert.match(await page.textContent(".cols-ed"), /Oculta/);
+  await page.click("#cOk");
+  await page.waitForFunction(() => !document.querySelector(".cols-ed"));
+  await page.waitForFunction(() => !document.querySelector('.col[data-col="terminada"]'));
+  assert.strictEqual(db.tableros.find((b) => b.id === "presupuesto").columnas.find((c) => c.id === "terminada").oculta, true);
+  assert.match(await page.textContent("[data-vercols]"), /Terminada oculta/);
+  // Terminar con T sigue mandándola a Terminada (oculta)
+  await page.hover('.task[data-id="t2"] .ttl');
+  await page.mouse.move(5, 5);
+  await page.keyboard.press("t");
+  await page.waitForTimeout(500);
+  assert.strictEqual(db.tareas.find((t) => t.id === "t2").estado, "terminada");
+  assert.strictEqual(await page.locator('.task[data-id="t2"]').count(), 0, "no se ve");
+  // No deja ocultar todas
+  await page.click("[data-vercols]");
+  await page.waitForSelector("[data-ojo]");
+  for (let k = 0; k < nOjos - 1; k++) await page.click(`[data-ojo="${k}"]`);
+  assert.strictEqual(await page.locator(".col-ed:not(.oculta)").count(), 1, "queda una a la vista");
+  await page.click("#cC");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});

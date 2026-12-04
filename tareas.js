@@ -25,6 +25,7 @@
   ];
   const MAX_COLS = 8;
   // Columnas del tablero (cada tablero puede tener las suyas).
+  const colsVisibles = (B) => { const cs = colsDe(B).filter((c) => !c.oculta); return cs.length ? cs : colsDe(B); };
   const colsDe = (B) => ((B && Array.isArray(B.columnas) && B.columnas.length >= 2) ? B.columnas : COLS_DEF)
     .map((c) => ({ ...c, c: COLORES_COL[c.color] || COLORES_COL.gris }));
   const PALETA = [["#EDE7F3", "#7B4B94"], ["#FFF3D1", "#7A5600"], ["#FBE4E1", "#A8322A"], ["#E2EFFA", "#1F6DB5"], ["#DDF3F2", "#127F7D"], ["#E6ECEF", "#47606C"], ["#E7F3DC", "#4C7A12"], ["#FCE6EF", "#B0285A"], ["#FDEBDC", "#B4561A"]];
@@ -277,7 +278,8 @@
       : `👥 <span>${B.todos ? "Lo ve <b>toda la oficina</b>" : `Compartido con <b>${esc(B.miembros.filter((m) => m !== yo()).join(", ") || "nadie más")}</b>`}${B.creador ? ` · creado por ${B.creador === yo() ? "vos" : esc(B.creador)}` : ""}</span>`)
       + `<button type="button" class="btn-areas" data-conftab="1">⚙ ${B.configura ? "Configurar tablero" : "Ver tablero"}</button>`
       + (B.configura ? `<button type="button" class="btn-areas" data-columnas="1">▦ Columnas</button>` : "")
-      + `<button type="button" class="btn-areas" data-archivo="1">🗄 Archivo</button>` + tirillaPresu(B);
+      + `<button type="button" class="btn-areas" data-archivo="1">🗄 Archivo</button>` + tirillaPresu(B)
+      + (() => { const oc = colsDe(B).filter((c) => c.oculta); return oc.length ? `<button type="button" class="btn-areas btn-ocultas" data-vercols="1" title="Columnas ocultas: ${esc(oc.map((c) => c.t).join(", "))}">🙈 ${oc.length === 1 ? esc(oc[0].t) + " oculta" : oc.length + " columnas ocultas"}</button>` : ""; })();
     $r("filtros").innerHTML = FILTROS.map((f) => {
       const n = D.tareas.filter((t) => t.tablero === tableroActual && f.f(t)).length;
       return `<button type="button" class="chip ${filtro === f.id ? "on" : ""} ${f.alert && n ? "alert" : ""}" data-f="${f.id}">${f.t}${f.id === "todas" ? "" : ` <span class="n">${n}</span>`}</button>`;
@@ -289,7 +291,7 @@
       + `<span class="vista-sw" role="group" aria-label="Vista"><button type="button" data-vista="notas" class="${pref.get("compacta", false) ? "" : "on"}" title="Post-it grandes">▦ Notas</button><button type="button" data-vista="compacta" class="${pref.get("compacta", false) ? "on" : ""}" title="Una línea por tarea">☰ Compacta</button></span>`
       + `<button type="button" class="btn-areas son-btn" data-sonido="1" title="${pref.get("sonido", true) ? "Sonido prendido" : "Sonido apagado"}" aria-label="Sonido">${pref.get("sonido", true) ? "🔊" : "🔇"}</button>`;
     const vis = visibles();
-    const COLS = colsDe(B);
+    const COLS = colsVisibles(B);
     board.style.setProperty("--ncol", COLS.length);
     const pleg = new Set((pref.get("plegadas", {})[B.id] || []).filter((id) => COLS.some((c) => c.id === id)));
     board.style.gridTemplateColumns = COLS.map((c) => (pleg.has(c.id) ? "52px" : "minmax(210px,1fr)")).join(" ");
@@ -499,6 +501,7 @@
     if (e.target.closest("[data-apaisado]")) { entrarApaisado(); return; }
     if (e.target.closest("[data-presures]")) { verResumenPresu(); return; }
     if (e.target.closest("[data-atajos]")) { verAtajos(); return; }
+    if (e.target.closest("[data-vercols]")) { editarColumnas(actual()); return; }
     if (e.target.closest("[data-apaisado-salir]")) { salirApaisado(); return; }
     const f = e.target.closest("[data-f]"); if (f) { filtro = f.dataset.f; render(); return; }
     const p = e.target.closest("[data-p]"); if (p) { persona = persona === p.dataset.p ? "" : p.dataset.p; render(); return; }
@@ -1091,6 +1094,7 @@
   }
 
   // ---------- deshacer ----------
+  const colOculta = (id) => { const c = colsDe(actual()).find((x) => x.id === id); return !!(c && c.oculta); };
   function nombreCol(id) { const c = colsDe(actual()).find((x) => x.id === id); return c ? c.t : id; }
   let ultimoDeshacer = null; // para Ctrl+Z / Z
   function ofrecerDeshacer(id, estadoViejo, ordenViejo, texto) {
@@ -1259,11 +1263,11 @@
   // ---------- columnas del tablero ----------
   function editarColumnas(B) {
     if (!B) return;
-    let w = colsDe(B).map((c) => ({ id: c.id, t: c.t, color: c.color, hint: c.hint || "" }));
+    let w = colsDe(B).map((c) => ({ id: c.id, t: c.t, color: c.color, hint: c.hint || "", oculta: !!c.oculta }));
     let restablecer = false;
     const capa = document.createElement("div"); capa.className = "capa";
     capa.innerHTML = `<div class="modal" style="max-width:560px"><div class="m-head"><input value="Columnas de ${esc(B.nombre)}" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="cX">×</button></div>
-      <div style="padding:4px 18px 10px"><div class="small-note" style="margin-bottom:12px">Renombralas, cambiales el color, ordenalas con las flechas o sumá nuevas (hasta ${MAX_COLS}). La primera es donde entran las tareas nuevas y la última la de terminadas (se archivan a los 7 días). Si sacás una columna, sus tareas vuelven a la primera.</div>
+      <div style="padding:4px 18px 10px"><div class="small-note" style="margin-bottom:12px">Renombralas, cambiales el color, ordenalas con las flechas o sumá nuevas (hasta ${MAX_COLS}). La primera es donde entran las tareas nuevas y la última la de terminadas (se archivan a los 7 días). Si sacás una columna, sus tareas vuelven a la primera. Con 👁 ocultás cualquier columna: sigue funcionando (por ejemplo, «Terminar» manda las tareas ahí), pero no se ve en el tablero.</div>
         <div id="cL" class="cols-ed"></div>
         <div class="addrow"><button type="button" id="cAdd">+ Agregar columna</button><span class="sp"></span><button type="button" class="btn2" id="cRes">Volver a las de siempre</button></div></div>
       <div class="m-foot"><span class="sp"></span><button type="button" class="btn2" id="cC">Cancelar</button><button type="button" class="btn-ok" id="cOk">Guardar</button></div></div>`;
@@ -1275,10 +1279,11 @@
         const fija = c.id === "pendiente" ? "Entran las nuevas" : c.id === "terminada" ? "Terminadas" : c.id === "realizada" ? "Avisa para controlar" : "";
         const uso = D.tareas.filter((t) => t.tablero === B.id && t.estado === c.id).length;
         const medio = i > 0 && i < n - 1;
-        return `<div class="col-ed" data-color="${c.color}">
+        const ojo = `<button type="button" class="mini-b ojo ${c.oculta ? "off" : ""}" data-ojo="${i}" title="${c.oculta ? "Oculta: tocá para mostrarla" : "Ocultar esta columna del tablero"}" aria-label="${c.oculta ? "Mostrar" : "Ocultar"} la columna" aria-pressed="${c.oculta ? "true" : "false"}">${c.oculta ? "🙈" : "👁"}</button>`;
+        return `<div class="col-ed ${c.oculta ? "oculta" : ""}" data-color="${c.color}">
           <div class="col-ed-top"><span class="dot" style="background:${COLORES_COL[c.color]}"></span>
             <input type="text" data-in="${i}" value="${esc(c.t)}" maxlength="24" aria-label="Nombre de la columna">
-            ${fija ? `<span class="fija">${fija}</span>` : ""}<span class="uso">${uso}</span>
+            ${c.oculta ? `<span class="fija oc">Oculta</span>` : fija ? `<span class="fija">${fija}</span>` : ""}<span class="uso">${uso}</span>${ojo}
             <button type="button" class="mini-b" data-up="${i}" ${medio && i > 1 ? "" : "disabled"} aria-label="Subir">◀</button>
             <button type="button" class="mini-b" data-dn="${i}" ${medio && i < n - 2 ? "" : "disabled"} aria-label="Bajar">▶</button>
             <button type="button" class="x" data-rm="${i}" ${medio ? "" : "disabled style='opacity:.25;cursor:not-allowed'"} title="${medio ? (uso ? `Sacar (sus ${uso} tarea(s) vuelven a ${esc(w[0].t)})` : "Sacar") : "Esta columna no se puede sacar"}" aria-label="Sacar">×</button></div>
@@ -1296,6 +1301,14 @@
       const sw = e.target.closest("[data-k]"); if (sw) { w[+sw.dataset.col].color = sw.dataset.k; restablecer = false; pinta(); return; }
       const up = e.target.closest("[data-up]"); if (up && !up.disabled) { const i = +up.dataset.up; [w[i - 1], w[i]] = [w[i], w[i - 1]]; restablecer = false; pinta(); return; }
       const dn = e.target.closest("[data-dn]"); if (dn && !dn.disabled) { const i = +dn.dataset.dn; [w[i + 1], w[i]] = [w[i], w[i + 1]]; restablecer = false; pinta(); return; }
+      const oj = e.target.closest("[data-ojo]");
+      if (oj) {
+        const i = +oj.dataset.ojo, c = w[i];
+        if (!c.oculta && w.filter((x) => !x.oculta).length <= 1) return toast("Tiene que quedar al menos una columna a la vista");
+        c.oculta = !c.oculta; restablecer = false; pinta();
+        if (c.oculta && c.id === "pendiente") toast("Ojo: las tareas nuevas entran en «" + esc(c.t) + "». Si está oculta, no las vas a ver en el tablero.", 6000);
+        return;
+      }
       const rm = e.target.closest("[data-rm]"); if (rm && !rm.disabled) { w.splice(+rm.dataset.rm, 1); restablecer = false; pinta(); return; }
       if (e.target.closest("#cAdd")) {
         if (w.length >= MAX_COLS) return;
@@ -1311,7 +1324,7 @@
         const se = w.map((c) => c.id); const pierden = D.tareas.filter((t) => t.tablero === B.id && !se.includes(t.estado)).length;
         if (pierden && !confirm(`${pierden} tarea(s) quedan sin columna y vuelven a «${w[0].t.trim()}». ¿Seguimos?`)) return;
         try {
-          await accion(restablecer ? { accion: "columnas", id: B.id, restablecer: true } : { accion: "columnas", id: B.id, columnas: w.map((c) => ({ ...c, t: c.t.trim(), hint: c.hint.trim() })) });
+          await accion(restablecer ? { accion: "columnas", id: B.id, restablecer: true } : { accion: "columnas", id: B.id, columnas: w.map((c) => ({ id: c.id, t: c.t.trim(), color: c.color, hint: c.hint.trim(), ...(c.oculta ? { oculta: true } : {}) })) });
           capa.remove(); toast("Columnas actualizadas");
         } catch (err) { /* ya avisó */ }
       }
@@ -1547,7 +1560,7 @@
     accion({ accion: "mover", id: t.id, estado, orden }, { anim: t.id }).then((d) => {
       const nueva = d.tareas.find((x) => !previas.has(x.id) && x.repetir);
       if (nueva) toast(`🔁 La APP SAT creó la próxima · vence <b>${fmtFecha(nueva.vence)}</b>`);
-      else ofrecerDeshacer(t.id, estadoViejo, ordenViejo, texto || `Pasó a <b>${esc(nombreCol(estado))}</b>`);
+      else ofrecerDeshacer(t.id, estadoViejo, ordenViejo, (texto || `Pasó a <b>${esc(nombreCol(estado))}</b>`) + (colOculta(estado) ? ` <small>(columna oculta)</small>` : ""));
     }).catch(() => {});
   }
   function terminarSel(t) {
@@ -1591,11 +1604,11 @@
     else if (k === "t" || k === "T") { hecho(); terminarSel(t); }
     else if (e.shiftKey && (k === "ArrowRight" || k === "ArrowLeft")) {
       hecho();
-      const ids = colsDe(actual()).map((c) => c.id), i = ids.indexOf(t.estado) + (k === "ArrowRight" ? 1 : -1);
+      const ids = colsVisibles(actual()).map((c) => c.id), i = ids.indexOf(t.estado) + (k === "ArrowRight" ? 1 : -1);
       if (i >= 0 && i < ids.length) moverA(t, ids[i]);
     } else if (/^[1-9]$/.test(k) || /^Digit[1-9]$/.test(e.code || "")) {
       const n = /^[1-9]$/.test(k) ? +k : +e.code.slice(5);
-      const cs = colsDe(actual());
+      const cs = colsVisibles(actual());
       if (n <= cs.length) { hecho(); moverA(t, cs[n - 1].id); }
     } else if (k === "a" || k === "A") {
       hecho();
