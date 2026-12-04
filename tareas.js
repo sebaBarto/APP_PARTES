@@ -139,6 +139,7 @@
     if (n === BOT) return `<span class="av ${cls} bot" title="Cargada automáticamente por la APP SAT">APP</span>`;
     const a = (D && D.avatares && D.avatares[n]) || null;
     if (a && a.foto) return `<span class="av ${cls}" title="${esc(n)}"><img src="${a.foto}" alt=""></span>`;
+    if (a && a.dib && window.TareasAvatares && window.TareasAvatares.DIBUJOS[a.dib]) return `<span class="av ${cls} dib" title="${esc(n)}">${window.TareasAvatares.DIBUJOS[a.dib].svg}</span>`;
     if (a && a.emoji) return `<span class="av ${cls} emo" style="background:${a.bg || color(n)}" title="${esc(n)}">${esc(a.emoji)}</span>`;
     return `<span class="av ${cls}" style="background:${(a && a.bg) || color(n)}" title="${esc(n)}">${esc(ini(n))}</span>`;
   }
@@ -1405,6 +1406,7 @@
     capa.innerHTML = `<div class="modal" style="max-width:420px"><div class="m-head"><input value="Mi avatar" disabled style="border:none;color:var(--ink)">${q("avatar")}<button type="button" class="x" id="vX">×</button></div>
       <div style="padding:0 18px 12px"><div class="av-prev" id="vP"></div>
         <input type="file" id="vF" accept="image/*" hidden><button type="button" class="btn-foto" id="vFb">📷 Subir una foto</button>
+        ${window.TareasAvatares ? `<span class="m-lbl">Personajes</span><div class="av-opts av-dibs" id="vD"></div>` : ""}
         <span class="m-lbl">O elegí un dibujito</span><div class="av-opts" id="vE"></div>
         <span class="m-lbl">Color de fondo</span><div class="av-opts av-cols" id="vC"></div>
         <button type="button" class="btn2" id="vQ" style="width:100%;margin-top:4px">Volver a las iniciales</button>
@@ -1413,7 +1415,8 @@
     capas.appendChild(capa); const $ = (x) => capa.querySelector(x);
     const pinta = () => {
       const bk = D.avatares[yo()]; D.avatares[yo()] = w; $("#vP").innerHTML = av(yo()); D.avatares[yo()] = bk;
-      $("#vE").innerHTML = EMO.map((e) => `<button type="button" class="${w.emoji === e && !w.foto ? "on" : ""}" data-ve="${e}">${e}</button>`).join("");
+      if ($("#vD")) $("#vD").innerHTML = window.TareasAvatares.ids.map((k) => `<button type="button" class="${w.dib === k ? "on" : ""}" data-vd="${k}" title="${esc(window.TareasAvatares.DIBUJOS[k].t)}" aria-label="${esc(window.TareasAvatares.DIBUJOS[k].t)}">${window.TareasAvatares.DIBUJOS[k].svg}</button>`).join("");
+      $("#vE").innerHTML = EMO.map((e) => `<button type="button" class="${w.emoji === e && !w.foto && !w.dib ? "on" : ""}" data-ve="${e}">${e}</button>`).join("");
       $("#vC").innerHTML = BGS.map((c) => `<button type="button" class="${(w.bg || color(yo())) === c ? "on" : ""}" data-vc="${c}" style="background:${c}" aria-label="Color"></button>`).join("");
     };
     pinta();
@@ -1427,8 +1430,9 @@
     capa.addEventListener("click", async (e) => {
       if (e.target === capa || e.target.closest("#vX") || e.target.closest("#vCa")) return capa.remove();
       if (e.target.closest("#vFb")) return $("#vF").click();
+      const vd = e.target.closest("[data-vd]"); if (vd) { w = { dib: vd.dataset.vd }; pinta(); return; }
       const ve = e.target.closest("[data-ve]"); if (ve) { w = { emoji: ve.dataset.ve, ...(w.bg ? { bg: w.bg } : {}) }; pinta(); return; }
-      const vc = e.target.closest("[data-vc]"); if (vc) { w = { ...w, bg: vc.dataset.vc }; delete w.foto; pinta(); return; }
+      const vc = e.target.closest("[data-vc]"); if (vc) { w = { ...w, bg: vc.dataset.vc }; delete w.foto; delete w.dib; pinta(); return; }
       if (e.target.closest("#vQ")) { w = {}; pinta(); return; }
       if (e.target.closest("#vOk")) { try { await accion({ accion: "avatar", avatar: w }); capa.remove(); toast("Avatar actualizado"); } catch (err) { /* ya avisó */ } }
     });

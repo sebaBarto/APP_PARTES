@@ -395,3 +395,11 @@ test("Columnas: se puede ocultar cualquiera (también Terminada), pero no todas"
   T.aplicar(db, { accion: "mover", id: r.id, estado: "terminada", orden: [r.id] }, "Norma", P, false, ahora + 1);
   assert.strictEqual(db.tareas.find((t) => t.id === r.id).estado, "terminada");
 });
+
+test("Avatares dibujados: los mismos en el servidor y en la APP", () => {
+  const A = require("../tareas-avatares.js");
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "lib", "tareas.js"), "utf8");
+  const lista = JSON.parse(/const DIBUJOS_AVATAR = (\[[^\]]*\])/.exec(src)[1]);
+  assert.deepStrictEqual(lista, A.ids);
+  for (const k of A.ids) assert.match(A.DIBUJOS[k].svg, /^<svg viewBox="0 0 64 64"[\s\S]*<\/svg>$/);
+});
