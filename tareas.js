@@ -287,7 +287,7 @@
     $r("people").innerHTML = (B.tipo === "privado" ? "" : `<span class="lbl">Asignadas a:</span>` + B.miembros.map((p) =>
       `<button type="button" class="pfilter ${persona === p ? "on" : ""}" data-p="${esc(p)}" title="${esc(p)}">${av(p)}</button>`).join(""))
       + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button><button type="button" class="btn-areas" data-fondo-btn="1" style="margin-left:6px">🎨 Fondo</button>`
-      + (matchMedia("(hover: hover) and (pointer: fine)").matches ? `<button type="button" class="btn-atajos" data-atajos="1" title="Atajos de teclado (?)" aria-label="Atajos de teclado">⌨</button>` : "")
+      + (matchMedia("(hover: hover) and (pointer: fine)").matches ? `<button type="button" class="btn-areas btn-atajos" data-atajos="1" title="Atajos de teclado (tecla ?)">⌨ Atajos</button>` : "")
       + `<span class="vista-sw" role="group" aria-label="Vista"><button type="button" data-vista="notas" class="${pref.get("compacta", false) ? "" : "on"}" title="Post-it grandes">▦ Notas</button><button type="button" data-vista="compacta" class="${pref.get("compacta", false) ? "on" : ""}" title="Una línea por tarea">☰ Compacta</button></span>`
       + `<button type="button" class="btn-areas son-btn" data-sonido="1" title="${pref.get("sonido", true) ? "Sonido prendido" : "Sonido apagado"}" aria-label="Sonido">${pref.get("sonido", true) ? "🔊" : "🔇"}</button>`;
     const vis = visibles();

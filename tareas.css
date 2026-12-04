@@ -1024,8 +1024,6 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 /* ===== ATAJOS DE TECLADO ===== */
 .tk .task.tk-sel{outline:3px solid #2E86DE;outline-offset:3px;border-radius:4px}
 .tk.compacta .task.tk-sel{outline-offset:1px}
-.tk .btn-atajos{flex:none;width:38px;height:38px;border-radius:10px;border:1.5px solid var(--border,#ddd);background:#fff;font-size:18px;line-height:1;cursor:pointer;color:#3D4650}
-:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .btn-atajos{background:#23211D;border-color:#3B3832;color:#ECE9E2}
 .tk .atajos-t{width:100%;border-collapse:collapse;font-size:14px}
 .tk .atajos-t td{padding:6px 4px;border-bottom:1px solid #EFE9DA;vertical-align:middle}
 .tk .atajos-t td:first-child{white-space:nowrap;width:1%;padding-right:14px}
