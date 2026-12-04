@@ -9247,7 +9247,7 @@ test("Tareas: avatares dibujados (piloto, vikingo, princesa, monstruo, robot)", 
   await page.waitForSelector("[data-avatar]");
   await page.click("[data-avatar]");
   await page.waitForSelector("#vD [data-vd]");
-  assert.deepStrictEqual(await page.$$eval("#vD [data-vd]", (b) => b.map((x) => x.dataset.vd)), ["piloto", "vikingo", "princesa", "monstruo", "robot"]);
+  assert.deepStrictEqual(await page.$$eval("#vD [data-vd]", (b) => b.map((x) => x.dataset.vd)), ["piloto", "vikingo", "princesa", "monstruo", "robot", "tecnico", "bombero", "gaucho", "pirata", "mago"]);
   await page.click('[data-vd="vikingo"]');
   assert.strictEqual(await page.locator("#vP .av.dib svg").count(), 1, "se ve en la vista previa");
   await page.click("#vOk");

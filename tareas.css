@@ -1041,6 +1041,7 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 .tk .av.dib{background:none;padding:0}
 .tk .av.dib svg,.tk .av-dibs button svg{width:100%;height:100%;display:block}
 .tk .av-dibs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media (max-width:380px){.tk .av-dibs{grid-template-columns:repeat(4,1fr)}}
 .tk .av-dibs button{width:100%;aspect-ratio:1;height:auto;padding:0;border-radius:50%;overflow:hidden;border:3px solid transparent;background:none;cursor:pointer;transition:transform .12s}
 .tk .av-dibs button:hover{transform:scale(1.06)}
 .tk .av-dibs button.on{border-color:#191816;box-shadow:0 0 0 2px #FFC033}
