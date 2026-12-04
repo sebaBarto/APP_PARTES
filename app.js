@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.7.3";
+const APP_VERSION = "5.7.4";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -2369,6 +2369,18 @@ function mismoCliente(c, nombre, numero) {
   if (c.numero_cliente && numero && normalizarNumeroCliente(String(c.numero_cliente)) === normalizarNumeroCliente(String(numero))) return true;
   return !!nombre && normalizeText(nombre) === normalizeText(c.nombre);
 }
+// El teléfono de la ficha a veces trae más de un número ("341 555-1234 / 15 666-7777").
+// Se separa por / , ; o la palabra "y"/"o" (el guion no, que va dentro del número)
+// para no pegar dos números en uno. Cada uno sale con su botón de Llamar y de WhatsApp
+// (WhatsApp solo si queda un número argentino válido: 549 + 10 dígitos).
+function telefonosDeFicha(texto) {
+  const partes = String(texto || "").split(/\s*(?:[\/,;|]|\s+[yo]\s+)\s*/i).map((s) => s.trim()).filter((s) => s.replace(/\D/g, "").length >= 6);
+  const vistos = new Set();
+  return partes.map((original) => {
+    const wa = limpiarTelefonoWhatsapp(original);
+    return { original, marcar: original.replace(/[^\d+]/g, ""), wa: /^549\d{10}$/.test(wa) ? wa : "", legible: telefonoWhatsappLegible(original) };
+  }).filter((t) => { const k = t.wa || t.marcar; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 3);
+}
 function clavesDeParte(h) {
   let c = h.claves;
   if (typeof c === "string") { try { c = JSON.parse(c); } catch (e) { c = []; } }
@@ -2388,15 +2400,20 @@ async function abrirFichaCliente(c) {
   if (seccion) seccion.textContent = "Ficha del cliente";
 
   // Acciones
-  const tel = String(c.telefono || "").trim();
+  const telefonos = telefonosDeFicha(c.telefono);
   const q = encodeURIComponent([c.direccion, c.localidad, "Argentina"].filter(Boolean).join(", "));
   const urlMapa = leerAjustes().appMapas === "waze" ? `https://waze.com/ul?q=${q}&navigate=yes` : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+  const varios = telefonos.length > 1;
+  const icoWa = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.9 8.4 8.5 8.5 0 0 1-4-1L3 20l1.2-5a8.3 8.3 0 0 1-1.1-4.2A8.4 8.4 0 0 1 11.9 2 8.4 8.4 0 0 1 21 11.5z"/><path d="M8.5 9.3c0 3.5 2.7 6.2 6.2 6.2"/></svg>';
+  const filaTel = (t) => `<div class="ficha-acciones-fila">
+      <a class="btn btn-secondary" href="tel:${escapeHtml(t.marcar)}">Llamar</a>
+      ${t.wa ? `<a class="btn btn-whatsapp ficha-wa" href="https://api.whatsapp.com/send?phone=${t.wa}" target="_blank" rel="noopener" title="Escribir por WhatsApp a ${escapeHtml(t.legible)}">${icoWa}<span>WhatsApp</span></a>` : ""}
+    </div>${varios ? `<p class="ficha-tel-num">${escapeHtml(t.legible || t.original)}</p>` : ""}`;
   document.getElementById("fichaAcciones").innerHTML = `
     <button type="button" class="btn btn-primary" id="fichaParteBtn">Cargar parte</button>
-    <div class="ficha-acciones-fila">
-      ${tel ? `<a class="btn btn-secondary" href="tel:${escapeHtml(tel.replace(/[^\d+]/g, ""))}">Llamar</a>` : ""}
-      ${c.direccion ? `<a class="btn btn-secondary" href="${urlMapa}" target="_blank" rel="noopener">Cómo llegar</a>` : ""}
-    </div>`;
+    ${telefonos.map(filaTel).join("")}
+    ${c.direccion ? `<div class="ficha-acciones-fila"><a class="btn btn-secondary" href="${urlMapa}" target="_blank" rel="noopener">Cómo llegar</a></div>` : ""}
+    ${!telefonos.length ? '<p class="ficha-tel-num">Este cliente no tiene teléfono cargado.</p>' : ""}`;
   document.getElementById("fichaParteBtn").addEventListener("click", () => {
     const pend = (serviciosCache || []).find((sv) => mismoCliente(c, sv.cliente, sv.numero_cliente));
     if (pend) { seleccionarServicio(pend); return; }
