@@ -1020,3 +1020,13 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 .tk.compacta .task .nota-pegada .np-pin{position:static;flex:none;width:12px;height:12px;margin:1px 0 0;box-shadow:inset 0 -1px 1px rgba(0,0,0,.28),0 1px 1px rgba(0,0,0,.3)}
 .tk.compacta .task .nota-pegada .np-pin::after{display:none}
 .tk .nota-grande{margin-top:14px}
+
+/* ===== ATAJOS DE TECLADO ===== */
+.tk .task.tk-sel{outline:3px solid #2E86DE;outline-offset:3px;border-radius:4px}
+.tk.compacta .task.tk-sel{outline-offset:1px}
+.tk .btn-atajos{flex:none;width:38px;height:38px;border-radius:10px;border:1.5px solid var(--border,#ddd);background:#fff;font-size:18px;line-height:1;cursor:pointer;color:#3D4650}
+:is(html[data-tema="noche"] #tareasRaiz,html:not([data-theme="day"]):not([data-theme="contraste"]) #tareasRaizApp) .btn-atajos{background:#23211D;border-color:#3B3832;color:#ECE9E2}
+.tk .atajos-t{width:100%;border-collapse:collapse;font-size:14px}
+.tk .atajos-t td{padding:6px 4px;border-bottom:1px solid #EFE9DA;vertical-align:middle}
+.tk .atajos-t td:first-child{white-space:nowrap;width:1%;padding-right:14px}
+.tk .atajos-t kbd{display:inline-block;min-width:22px;text-align:center;background:#F6F3EA;border:1px solid #CFCBBF;border-bottom-width:3px;border-radius:6px;padding:1px 6px;font:600 12.5px/1.5 inherit;color:#191816}
