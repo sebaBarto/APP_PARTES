@@ -620,7 +620,7 @@
           <div class="m-sec"><span class="m-lbl">Checklist</span><div id="mC"></div>
             <div class="addrow"><input type="text" id="mCi" placeholder="Agregar paso…" maxlength="200"><button type="button" id="mCa">Agregar</button></div></div>
           <div class="m-sec"><span class="m-lbl">Adjuntos ${q("adjuntos")}</span><div class="adj" id="mAdj"></div>
-            <input type="file" id="mAdjF" accept="image/*,application/pdf" multiple hidden><button type="button" class="btn2" id="mAdjB">📎 Adjuntar foto o PDF</button></div>
+            <input type="file" id="mAdjF" accept="image/*,application/pdf" multiple hidden><div class="adj-bt"><button type="button" class="btn2" id="mAdjB">📎 Adjuntar foto o PDF</button>${navigator.clipboard && navigator.clipboard.read ? `<button type="button" class="btn2" id="mAdjP">📋 Pegar captura</button>` : ""}</div><small class="adj-tip">También podés pegar una captura de pantalla con <kbd>Ctrl</kbd>+<kbd>V</kbd></small></div>
           ${nueva ? "" : `<div class="m-sec"><span class="m-lbl">Comentarios ${q("menciones")}</span><div id="mCo"></div>
             <div class="addrow men-wrap"><input type="text" id="mCoi" placeholder="Escribí un comentario… (usá @ para avisarle a alguien)" autocomplete="off" maxlength="1000"><button type="button" id="mCoa">Enviar</button><div class="sug" id="mCoSug"></div></div></div>
           <div class="m-sec"><span class="m-lbl">Movimientos</span><div class="hist" id="mH"></div></div>`}
@@ -729,15 +729,48 @@
       const r = lista.filter((c) => (String(c.nombre || "") + " " + numCli(c) + " " + String(c.direccion || "")).toLowerCase().includes(v)).slice(0, 7);
       sugCl.innerHTML = r.map((c) => `<button type="button" data-cl="${esc(numCli(c))}"><b>${esc(c.nombre || "")}</b> <small>cl. ${esc(numCli(c))} · ${esc(c.direccion || "")}</small></button>`).join("") + `<button type="button" data-cltxt="1"><small>Usar “${esc(e.target.value.trim())}” como texto</small></button>`;
     });
-    $("#mAdjF").addEventListener("change", async (e) => {
-      for (const f of e.target.files) {
+    async function agregarArchivos(files) {
+      for (const f of files) {
         const a = await leerAdjunto(f); if (!a) continue;
         const lugar = { ...a, subiendo: true }; d.adjuntos.push(lugar); pintaAdj();
         try { const s = await subirAdjunto(a); d.adjuntos[d.adjuntos.indexOf(lugar)] = s; }
         catch (err) { d.adjuntos.splice(d.adjuntos.indexOf(lugar), 1); toast("⚠ " + esc(err.message)); }
         pintaAdj();
       }
-      e.target.value = "";
+    }
+    $("#mAdjF").addEventListener("change", async (e) => { const fs = [...e.target.files]; e.target.value = ""; await agregarArchivos(fs); });
+    // Pegar captura de pantalla (Ctrl+V / Cmd+V en cualquier lugar de la tarea, o el botón «Pegar captura»)
+    const nombreCaptura = (f, i) => {
+      const n = (f.name || "").trim();
+      if (n && !/^image\.(png|jpe?g|gif|webp|bmp)$/i.test(n)) return n;
+      const h = new Date(), p2 = (x) => String(x).padStart(2, "0");
+      return `Captura ${p2(h.getDate())}-${p2(h.getMonth() + 1)} ${p2(h.getHours())}.${p2(h.getMinutes())}${i ? " (" + (i + 1) + ")" : ""}.jpg`;
+    };
+    const pegarArchivos = (fs) => {
+      if (!fs.length) return false;
+      const listos = fs.map((f, i) => f.type.startsWith("image/") ? new File([f], nombreCaptura(f, i), { type: f.type }) : f);
+      const sec = $("#mAdj").closest(".m-sec");
+      if (sec) { sec.scrollIntoView({ block: "nearest", behavior: "smooth" }); sec.classList.remove("adj-pego"); void sec.offsetWidth; sec.classList.add("adj-pego"); }
+      agregarArchivos(listos);
+      return true;
+    };
+    const onPaste = (e) => {
+      if (!capa.isConnected || !e.clipboardData) return;
+      const fs = [...e.clipboardData.items].filter((it) => it.kind === "file" && (it.type.startsWith("image/") || it.type === "application/pdf")).map((it) => it.getAsFile()).filter(Boolean);
+      if (!fs.length) return; // texto común: se pega normal en el campo
+      e.preventDefault();
+      pegarArchivos(fs);
+    };
+    document.addEventListener("paste", onPaste);
+    if ($("#mAdjP")) $("#mAdjP").addEventListener("click", async () => {
+      try {
+        const items = await navigator.clipboard.read(), fs = [];
+        for (const it of items) {
+          const t = it.types.find((x) => x.startsWith("image/")); if (!t) continue;
+          const b = await it.getType(t); fs.push(new File([b], "image." + (t.split("/")[1] || "png"), { type: t }));
+        }
+        if (!pegarArchivos(fs)) toast("No hay ninguna imagen copiada. Sacá la captura (Impr Pant o Win+Shift+S) y volvé a tocar «Pegar captura».");
+      } catch (err) { toast("No se pudo leer el portapapeles. Probá con <b>Ctrl+V</b> dentro de la tarea."); }
     });
     const sugCo = $("#mCoSug");
     if ($("#mCoi")) $("#mCoi").addEventListener("input", (e) => {
@@ -890,7 +923,7 @@
         return r;
       } catch (e) { botonOcupado(btn, false); }
     }
-    function cerrar() { pararVoz(); capa.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); }
+    function cerrar() { pararVoz(); capa.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); document.removeEventListener("paste", onPaste); }
   }
   function vozDisponible() { return !!((window.SpeechRecognition || window.webkitSpeechRecognition) && window.TareasVoz); }
 
@@ -1397,7 +1430,7 @@
       h: `<div class="hs s-men"><div class="in"></div><span class="tx">@Bre</span><span class="tx2">@Brenda fijate esto</span><div class="dd"><span>BR</span><b>Brenda</b></div><span class="bell">🔔</span><span class="who">Brenda</span></div>` },
     repetir: { t: "Tareas que se repiten", d: "Si la tarea se repite cada semana o cada mes, al terminarla la APP crea sola la próxima, con la nueva fecha y el checklist destildado.",
       h: `<div class="hs s-rep"><div class="c c1"></div><div class="c c3"></div><div class="n v"><i></i></div><div class="n nu"><i></i></div><span class="r">🔁</span><span class="fe">vence lun 08/12</span></div>` },
-    adjuntos: { t: "Adjuntos", d: "Sumá fotos o PDF a la tarea (presupuestos, facturas, fotos de la obra). Tocá la miniatura para verla grande.",
+    adjuntos: { t: "Adjuntos", d: "Sumá fotos o PDF a la tarea (presupuestos, facturas, fotos de la obra). También podés pegar una captura de pantalla con Ctrl+V. Tocá la miniatura para verla grande.",
       h: `<div class="hs s-adj"><div class="nb"></div><span class="clip">📎</span><div class="th"></div><span class="cnt">📎 1</span></div>` },
     cliente: { t: "Vincular un cliente", d: "Buscá por nombre o número de cliente. Con Ver ficha tenés dirección y teléfono sin salir de la tarea.",
       h: `<div class="hs s-cli"><div class="nb"><span class="cc">🏢 Rioja 1450</span></div><div class="fi"><b>Rioja 1450</b><span style="top:26px;width:80px"></span><span style="top:38px;width:60px"></span><span style="top:50px;width:86px"></span><span style="top:68px;width:70px"></span><span style="top:80px;width:50px"></span></div><div class="cur"></div></div>` },

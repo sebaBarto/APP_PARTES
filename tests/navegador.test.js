@@ -8819,6 +8819,69 @@ test("Tareas: dictar una tarea por voz y marcar un presupuesto como aprobado (co
   await ctx.close();
 });
 
+test("Tareas: pegar una captura de pantalla con Ctrl+V la adjunta a la tarea (y el texto se sigue pegando normal)", async () => {
+  const T = require("../lib/tareas");
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  const P = ["Seba", "Brenda"];
+  const ahora = Date.now();
+  const db = T.normalizar(null); T.asegurarOficina(db);
+  db.tareas.push({ id: "t1", titulo: "Revisar factura", desc: "", estado: "pendiente", creador: "Seba", tablero: db.tableros[0].id, asignados: ["Seba"], prioridad: "normal", vence: "", etiqueta: "Administración", cliente: null, checklist: [], comentarios: [], historial: [], adjuntos: [], leidaPor: ["Seba"], v: 1, orden: 0, creada: ahora, estado_ts: ahora });
+  const subidas = [];
+  await page.route("**/api/**", (route) => {
+    const req = route.request(), u = req.url();
+    const json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("/api/foto") && req.method() === "POST") { const b = JSON.parse(req.postData() || "{}"); subidas.push(b); return json({ id: "abcdef012345678" + subidas.length }); }
+    if (u.includes("/api/foto")) return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64") });
+    if (u.includes("coleccion=tareas")) {
+      if (req.method() === "POST") { const b = JSON.parse(req.postData() || "{}"); if (b.accion && b.accion !== "nada" && b.accion !== "visita") T.aplicar(db, b, "Seba", P, true, Date.now()); }
+      return json(T.vista(db, "Seba", P, {}, false));
+    }
+    json([]);
+  });
+  await page.goto(base + "/admin.html");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { document.getElementById("mainCard").classList.remove("hidden"); document.getElementById("tabTareasBtn").classList.remove("hidden"); document.getElementById("tabTareasBtn").click(); });
+  await page.click('.task[data-id="t1"]');
+  await page.waitForSelector("#mAdjB");
+  assert.match(await page.textContent(".adj-tip"), /Ctrl\s*\+\s*V/);
+  // Pegar texto en el detalle: no se intercepta
+  const textoPrevenido = await page.evaluate(() => {
+    const dt = new DataTransfer(); dt.setData("text/plain", "hola");
+    const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    document.getElementById("mD").dispatchEvent(ev); return ev.defaultPrevented;
+  });
+  assert.strictEqual(textoPrevenido, false);
+  // Pegar una captura (como la deja Win+Shift+S: «image.png»)
+  const imgPrevenida = await page.evaluate(async () => {
+    const cv = document.createElement("canvas"); cv.width = 40; cv.height = 30; cv.getContext("2d").fillRect(0, 0, 40, 30);
+    const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], "image.png", { type: "image/png" }));
+    const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    document.getElementById("mD").dispatchEvent(ev); return ev.defaultPrevented;
+  });
+  assert.strictEqual(imgPrevenida, true);
+  await page.waitForSelector("#mAdj .adj-it img");
+  assert.strictEqual(subidas.length, 1);
+  assert.strictEqual(subidas[0].tipo, "imagen");
+  assert.match(subidas[0].base64, /^data:image\/jpeg/);
+  assert.match(await page.textContent("#mAdj"), /Captura \d\d-\d\d \d\d\.\d\d\.jpg/);
+  await page.click("#mOk");
+  await page.waitForFunction(() => !document.getElementById("mOk"));
+  const t1 = db.tareas.find((t) => t.id === "t1");
+  assert.strictEqual(t1.adjuntos.length, 1);
+  assert.match(t1.adjuntos[0].nombre, /^Captura /);
+  // Con la tarea cerrada, pegar ya no hace nada
+  const trasCerrar = await page.evaluate(() => {
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([1])], "image.png", { type: "image/png" }));
+    const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(ev); return ev.defaultPrevented;
+  });
+  assert.strictEqual(trasCerrar, false);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("Vencimientos: vista calendario con lo que vence, las próximas repeticiones y los períodos de débitos", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));

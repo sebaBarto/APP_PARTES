@@ -288,6 +288,13 @@
 .tk .ficha-p{margin-top:6px;padding-top:6px;border-top:1px dashed #E8DDBA}
 .tk .adj{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .tk .adj:empty{display:none}
+.tk .adj-bt{display:flex;flex-wrap:wrap;gap:8px}
+.tk .adj-tip{display:block;margin-top:6px;font-size:11.5px;color:var(--steel)}
+.tk .adj-tip kbd{font:inherit;font-weight:700;font-size:10.5px;padding:1px 5px;border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;background:#fff}
+@media (hover:none){.tk .adj-tip{display:none}}
+.tk .adj-pego{animation:tk-pego .9s ease-out}
+@keyframes tk-pego{0%{background:rgba(246,184,40,.35);box-shadow:0 0 0 6px rgba(246,184,40,.35)}100%{background:transparent;box-shadow:0 0 0 0 rgba(246,184,40,0)}}
+@media (prefers-reduced-motion:reduce){.tk .adj-pego{animation:none}}
 .tk .adj-it{position:relative;width:84px;cursor:pointer}
 .tk .adj-it img, .tk .adj-it .pdf{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--border);display:grid;place-items:center;background:#FBE4E1;color:#C0392B;font-weight:800;font-size:15px}
 .tk .adj-it small{display:block;font-size:11px;color:var(--steel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
