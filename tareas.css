@@ -1030,3 +1030,11 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 .tk .atajos-t td{padding:6px 4px;border-bottom:1px solid #EFE9DA;vertical-align:middle}
 .tk .atajos-t td:first-child{white-space:nowrap;width:1%;padding-right:14px}
 .tk .atajos-t kbd{display:inline-block;min-width:22px;text-align:center;background:#F6F3EA;border:1px solid #CFCBBF;border-bottom-width:3px;border-radius:6px;padding:1px 6px;font:600 12.5px/1.5 inherit;color:#191816}
+
+/* ===== COLUMNAS OCULTAS ===== */
+.tk .col-ed .mini-b.ojo{font-size:14px;width:30px}
+.tk .col-ed .mini-b.ojo.off{background:#FFF0D1;border-color:#E2A91F}
+.tk .col-ed.oculta{opacity:.62}
+.tk .col-ed.oculta .col-ed-top input{text-decoration:line-through}
+.tk .col-ed .fija.oc{background:#FFF0D1;color:#7A5600}
+.tk .btn-ocultas{opacity:.85}
