@@ -8819,7 +8819,7 @@ test("Tareas: dictar una tarea por voz y marcar un presupuesto como aprobado (co
   await ctx.close();
 });
 
-test("Tareas: pegar una captura de pantalla con Ctrl+V la adjunta a la tarea (y el texto se sigue pegando normal)", async () => {
+test("Tareas: pegar una captura con Ctrl+V la adjunta a la tarea abierta, o crea una tarea nueva desde el tablero (el texto se pega normal)", async () => {
   const T = require("../lib/tareas");
   const { ctx, page, erroresPagina } = await nuevaPagina();
   await page.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
@@ -8871,13 +8871,33 @@ test("Tareas: pegar una captura de pantalla con Ctrl+V la adjunta a la tarea (y 
   const t1 = db.tareas.find((t) => t.id === "t1");
   assert.strictEqual(t1.adjuntos.length, 1);
   assert.match(t1.adjuntos[0].nombre, /^Captura /);
-  // Con la tarea cerrada, pegar ya no hace nada
-  const trasCerrar = await page.evaluate(() => {
-    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([1])], "image.png", { type: "image/png" }));
+  // Con el tablero a la vista y ninguna tarea abierta: pegar crea una tarea nueva con la captura
+  const enTablero = await page.evaluate(async () => {
+    const cv = document.createElement("canvas"); cv.width = 20; cv.height = 20; cv.getContext("2d").fillRect(0, 0, 20, 20);
+    const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], "image.png", { type: "image/png" }));
     const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
     document.body.dispatchEvent(ev); return ev.defaultPrevented;
   });
-  assert.strictEqual(trasCerrar, false);
+  assert.strictEqual(enTablero, true);
+  await page.waitForSelector("#mAdj .adj-it img");
+  assert.strictEqual(subidas.length, 2, "una sola subida (no se duplica con el pegado de la tarea)");
+  assert.strictEqual(await page.inputValue("#mT"), "");
+  await page.fill("#mT", "Ver error del sistema");
+  await page.click('#mA [data-a="Seba"]');
+  await page.click("#mOk");
+  await page.waitForFunction(() => !document.getElementById("mOk"));
+  const nueva = db.tareas.find((t) => t.titulo === "Ver error del sistema");
+  assert.ok(nueva, "se creó la tarea");
+  assert.strictEqual(nueva.adjuntos.length, 1);
+  assert.match(nueva.adjuntos[0].nombre, /^Captura /);
+  // Texto pegado con el tablero a la vista: no abre nada
+  const texto = await page.evaluate(() => {
+    const dt = new DataTransfer(); dt.setData("text/plain", "hola");
+    const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(ev); return ev.defaultPrevented || !!document.getElementById("mOk");
+  });
+  assert.strictEqual(texto, false);
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });

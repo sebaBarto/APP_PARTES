@@ -242,7 +242,7 @@
     raiz.classList.add("tk");
     raiz.innerHTML = `<div class="tableros" data-r="tableros"></div><div class="tinfo" data-r="tinfo"></div>
       <div class="toolbar"><div class="chips" data-r="filtros"></div><input type="search" class="search" data-r="buscar" placeholder="Buscar tarea, cliente…">
-        <button type="button" class="btn-new" data-nueva="1"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${vozDisponible() ? `<button type="button" class="btn-voz" data-dictar="1" title="Dictar una tarea nueva" aria-label="Dictar una tarea nueva"><svg class="ic-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" opacity=".18"/><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 17.5v3M9 20.5h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>` : ""}${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado"><svg class="ic-rot" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="15" rx="2" transform="rotate(-38 12 10.5)"/><path d="M3.2 14.5a9 9 0 0 0 6.3 6.3"/><path d="M7.2 21.3l2.3-.5-.6-2.3"/><path d="M20.8 9.5a9 9 0 0 0-6.3-6.3"/><path d="M16.8 2.7l-2.3.5.6 2.3"/></svg><span>Rotar pantalla</span></button>` : ""}</div>
+        <button type="button" class="btn-new" data-nueva="1" title="Nueva tarea (también podés pegar una captura con Ctrl+V)"><span style="font-size:18px;line-height:1">+</span> Nueva tarea</button>${vozDisponible() ? `<button type="button" class="btn-voz" data-dictar="1" title="Dictar una tarea nueva" aria-label="Dictar una tarea nueva"><svg class="ic-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" opacity=".18"/><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 17.5v3M9 20.5h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>` : ""}${puedeApaisar() ? `<button type="button" class="btn-apaisado" data-apaisado="1" title="Ver el tablero entero con el teléfono acostado"><svg class="ic-rot" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="3" width="9" height="15" rx="2" transform="rotate(-38 12 10.5)"/><path d="M3.2 14.5a9 9 0 0 0 6.3 6.3"/><path d="M7.2 21.3l2.3-.5-.6-2.3"/><path d="M20.8 9.5a9 9 0 0 0-6.3-6.3"/><path d="M16.8 2.7l-2.3.5.6 2.3"/></svg><span>Rotar pantalla</span></button>` : ""}</div>
       <button type="button" class="apaisado-salir" data-apaisado-salir="1" aria-label="Volver a la vista normal">✕ Vista normal</button>
       <div class="people" data-r="people"></div><div class="colnav" data-r="colnav"></div><div class="board" data-r="board"></div>`;
     board = raiz.querySelector('[data-r="board"]');
@@ -762,6 +762,7 @@
       pegarArchivos(fs);
     };
     document.addEventListener("paste", onPaste);
+    if (opAbrir.pegar) pegarArchivos(opAbrir.pegar);
     if ($("#mAdjP")) $("#mAdjP").addEventListener("click", async () => {
       try {
         const items = await navigator.clipboard.read(), fs = [];
@@ -1473,10 +1474,20 @@
     clearTimeout(tt); tt = setTimeout(() => el.remove(), ms || (acc ? 7000 : 3400));
   }
 
+  // Pegar una captura con el tablero a la vista (sin ninguna tarea abierta): crea una tarea nueva con la imagen adjunta.
+  function pegarEnTablero(e) {
+    if (!visible || !D || !raiz || !raiz.offsetParent || !e.clipboardData) return;
+    if (capas.querySelector(".capa,.cartel-capa,.visor")) return; // hay algo abierto: ese se encarga
+    const fs = [...e.clipboardData.items].filter((it) => it.kind === "file" && (it.type.startsWith("image/") || it.type === "application/pdf")).map((it) => it.getAsFile()).filter(Boolean);
+    if (!fs.length) return;
+    e.preventDefault();
+    abrir(null, { pegar: fs });
+    toast("Captura pegada en una tarea nueva: escribí qué hay que hacer");
+  }
   // ---------- API pública ----------
   function iniciar(op) {
     opciones = op || {};
-    if (!capas) { capas = document.createElement("div"); capas.className = "tk tk-capas"; document.body.appendChild(capas); }
+    if (!capas) { capas = document.createElement("div"); capas.className = "tk tk-capas"; document.body.appendChild(capas); document.addEventListener("paste", pegarEnTablero); }
     raiz = typeof opciones.raiz === "string" ? document.querySelector(opciones.raiz) : opciones.raiz;
   }
   async function mostrar() {
