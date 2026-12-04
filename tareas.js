@@ -256,7 +256,8 @@
     return D.tareas.filter((t) => t.tablero === tableroActual && fx(t) && (!persona || t.asignados.includes(persona)) &&
       (!qq || (t.titulo + " " + cliTexto(t.cliente) + " " + (t.desc || "") + " " + t.etiqueta).toLowerCase().includes(qq)));
   }
-  function render() {
+  function render() { renderBase(); marcarSel(false); }
+  function renderBase() {
     if (!raiz || !D) return;
     if (!raiz.querySelector('[data-r="board"]')) estructura();
     raiz.dataset.fondo = D.fondo || "corcho";
@@ -284,6 +285,7 @@
     $r("people").innerHTML = (B.tipo === "privado" ? "" : `<span class="lbl">Asignadas a:</span>` + B.miembros.map((p) =>
       `<button type="button" class="pfilter ${persona === p ? "on" : ""}" data-p="${esc(p)}" title="${esc(p)}">${av(p)}</button>`).join(""))
       + `<span class="sp-auto"></span>${D.reglas ? `<button type="button" class="btn-areas" data-reglas="1" style="margin-right:6px">⚡ Automáticas</button>` : ""}<button type="button" class="btn-areas yo-btn" data-avatar="1">${av(yo(), "sm")} Mi avatar</button><button type="button" class="btn-areas" data-areas="1" style="margin-left:6px">⚙ Áreas</button><button type="button" class="btn-areas" data-fondo-btn="1" style="margin-left:6px">🎨 Fondo</button>`
+      + (matchMedia("(hover: hover) and (pointer: fine)").matches ? `<button type="button" class="btn-atajos" data-atajos="1" title="Atajos de teclado (?)" aria-label="Atajos de teclado">⌨</button>` : "")
       + `<span class="vista-sw" role="group" aria-label="Vista"><button type="button" data-vista="notas" class="${pref.get("compacta", false) ? "" : "on"}" title="Post-it grandes">▦ Notas</button><button type="button" data-vista="compacta" class="${pref.get("compacta", false) ? "on" : ""}" title="Una línea por tarea">☰ Compacta</button></span>`
       + `<button type="button" class="btn-areas son-btn" data-sonido="1" title="${pref.get("sonido", true) ? "Sonido prendido" : "Sonido apagado"}" aria-label="Sonido">${pref.get("sonido", true) ? "🔊" : "🔇"}</button>`;
     const vis = visibles();
@@ -496,6 +498,7 @@
   function alClick(e) {
     if (e.target.closest("[data-apaisado]")) { entrarApaisado(); return; }
     if (e.target.closest("[data-presures]")) { verResumenPresu(); return; }
+    if (e.target.closest("[data-atajos]")) { verAtajos(); return; }
     if (e.target.closest("[data-apaisado-salir]")) { salirApaisado(); return; }
     const f = e.target.closest("[data-f]"); if (f) { filtro = f.dataset.f; render(); return; }
     const p = e.target.closest("[data-p]"); if (p) { persona = persona === p.dataset.p ? "" : p.dataset.p; render(); return; }
@@ -840,7 +843,11 @@
     capa.addEventListener("change", (e) => { const c = e.target.closest("[data-c]"); if (c) { d.checklist[+c.dataset.c].ok = c.checked; pintaC(); } });
     $("#mCi").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarPaso(); } });
     if ($("#mCoi")) $("#mCoi").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarCom(); } });
-    const onKey = (e) => { if (e.key === "Escape") cerrar(); }; document.addEventListener("keydown", onKey);
+    const onKey = (e) => {
+      if (e.key === "Escape") cerrar();
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && $("#mOk")) { e.preventDefault(); $("#mOk").click(); }
+    };
+    document.addEventListener("keydown", onKey);
     if (nueva && !opAbrir.dictar) setTimeout(() => $("#mT").focus(), 50);
 
     // ---- Dictar la tarea (🎤) ----
@@ -1085,8 +1092,10 @@
 
   // ---------- deshacer ----------
   function nombreCol(id) { const c = colsDe(actual()).find((x) => x.id === id); return c ? c.t : id; }
+  let ultimoDeshacer = null; // para Ctrl+Z / Z
   function ofrecerDeshacer(id, estadoViejo, ordenViejo, texto) {
-    toast(texto, 0, { txt: "↩ Deshacer", fn: () => {
+    toast(texto, 0, { txt: "↩ Deshacer", fn: ultimoDeshacer = () => {
+      ultimoDeshacer = null;
       const t = tarea(id); if (!t) return;
       const antes = {}; board.querySelectorAll(".task").forEach((el) => (antes[el.dataset.id] = el.getBoundingClientRect()));
       t.estado = estadoViejo; ordenViejo.forEach((x, i) => { const y = tarea(x); if (y) y.orden = i; });
@@ -1484,6 +1493,125 @@
     abrir(null, { pegar: fs });
     toast("Captura pegada en una tarea nueva: escribí qué hay que hacer");
   }
+  // ---------- ⌨ atajos de teclado (PC) ----------
+  // Con el tablero a la vista y sin estar escribiendo en un casillero:
+  //   N nueva · D dictar · / buscar · flechas elegir post-it (o pasar el mouse) · Enter abrir
+  //   T terminar · Shift+→/← mover de columna · 1-9 mover a la columna · A archivar
+  //   Z (o Ctrl+Z) deshacer · C vista compacta · ? ayuda · Esc soltar
+  let selId = null;
+  const ATAJOS = [
+    ["N", "Nueva tarea"], ["D", "Dictar una tarea nueva 🎤"], ["/", "Buscar"],
+    ["← ↑ → ↓", "Elegir un post-it (o pasá el mouse por encima)"], ["Enter", "Abrir el post-it elegido"],
+    ["T", "Terminar (si la pidió otro, pasa a «Realizada» para que la controle)"],
+    ["Shift + → / ←", "Mover a la columna siguiente / anterior"], ["1 … 9", "Mover a esa columna"],
+    ["A", "Archivar"], ["Z  ·  Ctrl + Z", "Deshacer el último movimiento"], ["C", "Vista compacta / notas"],
+    ["Ctrl + Enter", "Guardar la tarea (con la tarea abierta)"], ["Esc", "Cerrar / soltar el post-it"], ["?", "Ver esta ayuda"],
+  ];
+  const enCampo = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const tableroALaVista = () => visible && raiz && board && document.body.contains(board) && raiz.offsetParent !== null;
+  const hayAlgoAbierto = () => !!(capas && capas.querySelector(".capa,.cartel-capa,.visor"));
+  function marcarSel(scroll) {
+    if (!board) return;
+    board.querySelectorAll(".task.tk-sel").forEach((x) => x.classList.remove("tk-sel"));
+    if (!selId) return;
+    const el = selTask(selId);
+    if (!el) { selId = null; return; }
+    el.classList.add("tk-sel");
+    if (scroll) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  function navegar(dx, dy) {
+    const cols = [...board.querySelectorAll(".col:not(.plegada)")].map((c) => [...c.querySelectorAll(".task")]);
+    const llenas = cols.map((c, i) => (c.length ? i : -1)).filter((i) => i >= 0);
+    if (!llenas.length) return;
+    let ci = -1, ri = 0;
+    cols.forEach((c, i) => { const k = c.findIndex((el) => el.dataset.id === selId); if (k >= 0) { ci = i; ri = k; } });
+    if (ci < 0) { selId = cols[llenas[0]][0].dataset.id; marcarSel(true); return; }
+    if (dy) ri = Math.max(0, Math.min(cols[ci].length - 1, ri + dy));
+    if (dx) {
+      let j = ci + dx;
+      while (j >= 0 && j < cols.length && !cols[j].length) j += dx;
+      if (j >= 0 && j < cols.length) { ci = j; ri = Math.min(ri, cols[ci].length - 1); }
+    }
+    selId = cols[ci][ri].dataset.id; marcarSel(true);
+  }
+  // Mueve un post-it a otra columna (lo mismo que arrastrarlo), con «Deshacer».
+  function moverA(t, estado, texto) {
+    if (!t || t.estado === estado) return;
+    const antes = {}; board.querySelectorAll(".task").forEach((el) => (antes[el.dataset.id] = el.getBoundingClientRect()));
+    const estadoViejo = t.estado, ordenViejo = D.tareas.filter((x) => x.tablero === t.tablero && x.estado === estadoViejo).sort((a, b) => a.orden - b.orden).map((x) => x.id);
+    const orden = [t.id, ...D.tareas.filter((x) => x.tablero === t.tablero && x.estado === estado && x.id !== t.id).sort((a, b) => a.orden - b.orden).map((x) => x.id)];
+    t.estado = estado; orden.forEach((id, i) => { const x = tarea(id); if (x) x.orden = i; });
+    renderAnim(t.id, null, antes); marcarSel(false); sonar(estado === "terminada" ? "ok" : "");
+    if (estado === "realizada" && t.creador && t.creador !== yo() && t.creador !== BOT) toast(`Le avisamos a <b>${esc(t.creador)}</b> para que la controle`);
+    const previas = new Set(D.tareas.map((x) => x.id));
+    accion({ accion: "mover", id: t.id, estado, orden }, { anim: t.id }).then((d) => {
+      const nueva = d.tareas.find((x) => !previas.has(x.id) && x.repetir);
+      if (nueva) toast(`🔁 La APP SAT creó la próxima · vence <b>${fmtFecha(nueva.vence)}</b>`);
+      else ofrecerDeshacer(t.id, estadoViejo, ordenViejo, texto || `Pasó a <b>${esc(nombreCol(estado))}</b>`);
+    }).catch(() => {});
+  }
+  function terminarSel(t) {
+    const ids = colsDe(actual()).map((c) => c.id);
+    // Si la pidió otra persona, primero pasa a «Realizada» para que la controle quien la pidió.
+    const paraControl = ids.includes("realizada") && t.estado !== "realizada" && t.creador && t.creador !== yo() && t.creador !== BOT;
+    const destino = paraControl ? "realizada" : ids.includes("terminada") ? "terminada" : ids[ids.length - 1];
+    if (t.estado === destino) { toast("Ya está en <b>" + esc(nombreCol(destino)) + "</b>"); return; }
+    moverA(t, destino, destino === "terminada" ? "Tarea terminada ✓" : `Pasó a <b>${esc(nombreCol(destino))}</b>`);
+  }
+  function verAtajos() {
+    const capa = document.createElement("div"); capa.className = "capa";
+    capa.innerHTML = `<div class="modal atajos" style="max-width:520px"><div class="m-head"><input value="⌨ Atajos de teclado" disabled style="border:none;color:var(--ink)"><button type="button" class="x" id="atX">×</button></div>
+      <div style="padding:4px 18px 18px"><table class="atajos-t">${ATAJOS.map(([k, d]) => `<tr><td>${k.split("  ·  ").map((x) => x.split(" ").map((y) => (y === "+" || y === "…" ? y : `<kbd>${esc(y)}</kbd>`)).join(" ")).join(" · ")}</td><td>${esc(d)}</td></tr>`).join("")}</table>
+      <div class="small-note" style="margin-top:10px">Funcionan con el tablero a la vista y sin estar escribiendo en un casillero.</div></div></div>`;
+    capas.appendChild(capa);
+    const cerrar = () => { capa.remove(); document.removeEventListener("keydown", k); };
+    const k = (e) => { if (e.key === "Escape" || e.key === "?") { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+    document.addEventListener("keydown", k, true);
+    capa.addEventListener("click", (e) => { if (e.target === capa || e.target.closest("#atX")) cerrar(); });
+  }
+  function atajo(e) {
+    if (!tableroALaVista() || e.defaultPrevented || e.altKey) return;
+    if (enCampo(document.activeElement) || hayAlgoAbierto()) return;
+    const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && (k === "z" || k === "Z")) { if (ultimoDeshacer) { e.preventDefault(); ultimoDeshacer(); } return; }
+    if (ctrl) return;
+    const t = selId ? tarea(selId) : null;
+    const hecho = () => e.preventDefault();
+    if (k === "?") { hecho(); verAtajos(); }
+    else if (k === "n" || k === "N") { hecho(); abrir(null); }
+    else if ((k === "d" || k === "D") && vozDisponible()) { hecho(); abrir(null, { dictar: true }); }
+    else if (k === "/" || k === "f" || k === "F") { const b = raiz.querySelector('[data-r="buscar"]'); if (b) { hecho(); b.focus(); b.select(); } }
+    else if (k === "c" || k === "C") { hecho(); pref.set("compacta", !pref.get("compacta", false)); render(); }
+    else if ((k === "z" || k === "Z") && ultimoDeshacer) { hecho(); ultimoDeshacer(); }
+    else if (k === "Escape" && selId) { selId = null; marcarSel(false); }
+    else if (k.startsWith("Arrow") && !(e.shiftKey && t && (k === "ArrowRight" || k === "ArrowLeft"))) {
+      hecho(); navegar(k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0);
+    } else if (!t) return;
+    else if (k === "Enter" || k === "e" || k === "E") { hecho(); abrir(t); }
+    else if (k === "t" || k === "T") { hecho(); terminarSel(t); }
+    else if (e.shiftKey && (k === "ArrowRight" || k === "ArrowLeft")) {
+      hecho();
+      const ids = colsDe(actual()).map((c) => c.id), i = ids.indexOf(t.estado) + (k === "ArrowRight" ? 1 : -1);
+      if (i >= 0 && i < ids.length) moverA(t, ids[i]);
+    } else if (/^[1-9]$/.test(k) || /^Digit[1-9]$/.test(e.code || "")) {
+      const n = /^[1-9]$/.test(k) ? +k : +e.code.slice(5);
+      const cs = colsDe(actual());
+      if (n <= cs.length) { hecho(); moverA(t, cs[n - 1].id); }
+    } else if (k === "a" || k === "A") {
+      hecho();
+      if (!confirm(`¿Archivar «${t.titulo}»? Deja de verse en el tablero.`)) return;
+      const estadoViejo = t.estado;
+      accion({ accion: "archivar", id: t.id }).then(() => toast("Tarea archivada", 0, { txt: "↩ Deshacer", fn: ultimoDeshacer = () => { ultimoDeshacer = null; accion({ accion: "restaurar", id: t.id, estado: estadoViejo, deshacer: true }, { anim: t.id }).then(() => toast("Listo, volvió al tablero")).catch(() => {}); } })).catch(() => {});
+    }
+  }
+  document.addEventListener("keydown", atajo);
+  // Pasar el mouse por un post-it también lo elige (así T, A, Enter… actúan sobre ese).
+  document.addEventListener("mouseover", (e) => {
+    if (!board || !matchMedia("(hover: hover)").matches) return;
+    const el = e.target.closest && e.target.closest(".task");
+    if (el && board.contains(el) && el.dataset.id !== selId) { selId = el.dataset.id; marcarSel(false); }
+  });
+
   // ---------- API pública ----------
   function iniciar(op) {
     opciones = op || {};
