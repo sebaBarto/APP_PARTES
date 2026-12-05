@@ -3092,6 +3092,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
 <script src="tablero-stock.js"></script>
 <script src="croquis-utils.js"></script>
 <script src="equipo-utils.js"></script>
+<script src="linea-tiempo-ui.js"></script>
 <script src="cruce-llaves.js"></script>
 <script>
 // ==== CONFIGURACIÓN ====
@@ -3713,6 +3714,20 @@ function conectarClavesAdmin(caja, cliente, claves, alGuardar) {
     });
   });
 }
+// Línea de tiempo del cliente (linea-tiempo-ui.js + /api/historial?tipo=linea_tiempo).
+async function cargarLineaTiempoAdmin(c, caja) {
+  if (!caja || typeof LineaTiempo === "undefined") return;
+  try {
+    const qs = new URLSearchParams({ tipo: "linea_tiempo", numero_cliente: c.numero_cliente || "", cliente: c.nombre || "", direccion: c.direccion || "" });
+    const r = await fetch(`/api/historial?${qs}`, { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Error " + r.status);
+    if (!document.body.contains(caja)) return;
+    LineaTiempo.dibujar(caja, d.eventos, { incompletas: d.incompletas });
+  } catch (e) {
+    if (document.body.contains(caja)) caja.innerHTML = `<p class="fa-vacio">No se pudo armar la línea de tiempo: ${escapeHtmlAdmin(e.message)}</p>`;
+  }
+}
 function mostrarFichaClienteAdmin(c) {
   const d = fichaDatosAdmin;
   const num = String(c.numero_cliente || "");
@@ -3744,6 +3759,7 @@ function mostrarFichaClienteAdmin(c) {
     <h3>${escapeHtmlAdmin(c.nombre || "")}</h3>
     <div class="fa-sub">Cliente N° ${escapeHtmlAdmin(num || "?")}${c.numero_abonado ? ` · Abonado ${escapeHtmlAdmin(c.numero_abonado)}` : ""} · ${escapeHtmlAdmin([c.direccion, c.localidad].filter(Boolean).join(", "))}${c.telefono ? ` · Tel. ${escapeHtmlAdmin(c.telefono)}` : ""}</div>
     ${secAlarma}
+    <div class="fa-sec"><h4>Historia del cliente</h4><div class="fa-linea-tiempo"><p class="fa-vacio">Armando la línea de tiempo...</p></div></div>
     ${sec("Últimas visitas", partes.slice(0, 8).map((p) => `<li><b>${fechaAR(p.fecha)}</b> — ${escapeHtmlAdmin(p.tecnico || "")}: ${escapeHtmlAdmin(String(p.tarea || p.observaciones || "").slice(0, 120))}${p.numero_servicio ? ` <span style="color:#6B7680;">(N° ${escapeHtmlAdmin(p.numero_servicio)})</span>` : ""}</li>`), "Sin partes registrados.")}
     ${sec("SIMs instaladas", sims.map((s) => `<li><button type="button" class="sim-num-link" data-ficha="${escapeHtmlAdmin(s.numero)}">${escapeHtmlAdmin(s.numero)}</button> · ${escapeHtmlAdmin(s.empresa || "")} · ${escapeHtmlAdmin(s.estado_linea || "Activo")}${s.fecha_activacion ? ` · desde ${fechaAR(s.fecha_activacion)}` : ""}</li>`), "No tiene SIMs instaladas.")}
     <div class="fa-sec fa-sec-claves"><h4>Claves (${totalClaves})</h4><div class="field-row" style="gap:8px;flex-wrap:wrap;">${totalClaves ? '<button type="button" class="btn-secondary-admin fa-ver-claves" style="width:auto; padding:6px 12px;">Mostrar claves</button>' : ""}<button type="button" class="btn-secondary-admin fa-clave-agregar" style="width:auto; padding:6px 12px;">+ Agregar clave</button></div>${totalClaves ? `<ul class="fa-claves">${htmlListaClaves(listaClaves)}</ul>` : '<p class="fa-vacio">No hay claves guardadas.</p>'}<div class="fa-clave-zona"></div></div>
@@ -3761,6 +3777,7 @@ function mostrarFichaClienteAdmin(c) {
     if (ul) ul.classList.add("visible"); if (b2) b2.textContent = "Ocultar claves";
   });
   cont.querySelectorAll("[data-ficha]").forEach((b) => b.addEventListener("click", () => abrirFichaLineaSim(b.dataset.ficha)));
+  cargarLineaTiempoAdmin(c, cont.querySelector(".fa-linea-tiempo"));
   const bEq = cont.querySelector(".fa-eq-guardar");
   if (bEq) bEq.addEventListener("click", async () => {
     bEq.disabled = true;

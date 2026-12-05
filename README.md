@@ -3475,3 +3475,29 @@ La ayuda «¿Dónde veo el número de la llave?» del paso 3 del registro tambi�
 el número del llavero y el código que no va, cómo se escribe (los dos puntos se ponen solos) y que el control
 remoto no se abre: su número de serie solo viene en la caja; si no la tiene, el vecino completa el resto y SAT
 lo identifica. Arranca de cero al abrir la ayuda y se pausa al cerrarla.
+
+## Línea de tiempo del cliente (v5.10.0)
+
+En la ficha del cliente (APP y panel) hay un bloque **Historia del cliente**: una línea
+vertical con todo lo que pasó con ese cliente, de lo más nuevo a lo más viejo, agrupado
+por año. Arriba hay filtros por tipo; al tocar un evento se abre una ventanita con el detalle
+(técnico, trabajo, materiales, importe, fotos, PDF del presupuesto o del comodato, etc.).
+
+| Tipo | De dónde sale | Cómo se reconoce al cliente |
+|---|---|---|
+| 🔧 Servicio / 🔋 Cambio de batería / 🏗️ Instalación | Partes (D1). Batería: solo si la batería está en los materiales o el parte dice que se cambió (`equipo-utils.js`) | N° de cliente; si el parte no tiene N°, el nombre |
+| 🏗️ Obra de instalación | Instalaciones abiertas/cerradas desde la APP (D1) | ídem |
+| 📄 Presupuesto | Presupuestos express (`presupuestos-express.json`) y tareas del tablero de presupuestos (`tareas.json`, `tareas-archivo.json`) | N° de cliente |
+| ✅ Tarea | Resto de las tareas con cliente asignado | N° de cliente |
+| 📲 Solicitud | Pedidos de service y trámites desde Mi SAT (`mi-sat/*.json`), formulario web y emergencias agendadas (D1) | Mi SAT: N° de cliente. Web: el nombre |
+| 📶 SIM | Historial de SIMs (D1): instalada, cambio, retiro, baja | Nombre |
+| 📝 Comodato | Comodatos (D1), con el PDF | Nombre o dirección |
+| ⭐ Encuesta | Encuestas de satisfacción (D1) | El parte al que pertenece |
+
+- Servidor: `GET /api/historial?tipo=linea_tiempo&numero_cliente=&cliente=&direccion=`
+  (`lib/linea-tiempo.js`). Lee todas las fuentes juntas con un caché de 60 segundos; si alguna
+  no responde, la línea se arma igual y avisa qué faltó.
+- Un registro que tiene **otro** N° de cliente nunca se asigna por nombre (homónimos).
+- De los trámites de Mi SAT solo se muestra el tipo y el estado: la palabra clave nunca sale.
+- Dibujo: `linea-tiempo-ui.js` (compartido por `index.html` y `admin.html`).
+- Pruebas: `tests/linea-tiempo.test.js`.

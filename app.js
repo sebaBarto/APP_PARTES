@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.7.7";
+const APP_VERSION = "5.10.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -2387,6 +2387,21 @@ function clavesDeParte(h) {
   return Array.isArray(c) ? c : [];
 }
 
+async function cargarLineaTiempoCliente(c) {
+  const cont = document.getElementById("fichaLineaTiempo");
+  if (!cont || typeof LineaTiempo === "undefined") return;
+  try {
+    const qs = new URLSearchParams({ tipo: "linea_tiempo", numero_cliente: c.numero_cliente || "", cliente: c.nombre || "", direccion: c.direccion || "" });
+    const r = await fetch(`/api/historial?${qs}`, { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Error " + r.status);
+    if (fichaClienteActual !== c || !document.body.contains(cont)) return;
+    LineaTiempo.dibujar(cont, d.eventos, { incompletas: d.incompletas });
+  } catch (e) {
+    if (fichaClienteActual === c && document.body.contains(cont)) cont.innerHTML = `<p class="list-status">No se pudo armar la línea de tiempo${navigator.onLine === false ? " (sin señal)" : ""}.</p>`;
+  }
+}
+
 async function abrirFichaCliente(c) {
   fichaClienteActual = c;
   homeBuscarCliente.value = "";
@@ -2458,6 +2473,7 @@ async function abrirFichaCliente(c) {
   bloques.push(`<div class="ficha-bloque"><p class="dash-subtitulo">Últimas visitas${visitas.length ? ` <span class="ficha-cuenta">(${visitas.length})</span>` : ""}</p>${visitas.length ? visitas.slice(0, 5).map((h) => `<div class="ficha-visita"><div class="ficha-visita-top"><b>${fecha(h.fecha)}</b> · ${escapeHtml(h.tecnico || "")}${h.es_instalacion ? ' · <span class="ficha-tag">Instalación</span>' : ""}</div>${h.tarea ? `<div class="ficha-visita-tarea">${escapeHtml(h.tarea)}</div>` : ""}${h.observaciones ? `<div class="ficha-visita-obs">${escapeHtml(h.observaciones)}</div>` : ""}${h.materiales ? `<div class="ficha-visita-obs">Materiales: ${escapeHtml(h.materiales)}</div>` : ""}</div>`).join("") : '<p class="list-status">Sin visitas registradas en la app.</p>'}</div>`);
   // Claves: las de los partes + las que cargó la oficina en la ficha (se traen aparte).
   const htmlClaves = (lista) => `<p class="dash-subtitulo">Claves y códigos</p>${lista.length ? `<button type="button" class="btn btn-ghost btn-small" id="fichaVerClavesBtn">Mostrar ${lista.length} clave${lista.length === 1 ? "" : "s"} guardada${lista.length === 1 ? "" : "s"}</button><div id="fichaClaves" hidden>${lista.map((k) => `<div class="ficha-clave"><b>${escapeHtml(k.titulo || "Clave")}</b>${k.usuario ? `<span>Usuario: <code>${escapeHtml(k.usuario)}</code></span>` : ""}${k.clave ? `<span>Clave: <code>${escapeHtml(k.clave)}</code></span>` : ""}${k.codigo ? `<span>Código: <code>${escapeHtml(k.codigo)}</code></span>` : ""}${k.nota ? `<span>${escapeHtml(k.nota)}</span>` : ""}<small>${k.origen === "oficina" ? "cargada por la oficina" : "del " + fecha(k.fecha)}</small></div>`).join("")}</div>` : '<p class="list-status">No hay claves cargadas.</p>'}`;
+  bloques.push(`<div class="ficha-bloque" id="fichaLineaBloque"><p class="dash-subtitulo">Historia del cliente</p><div id="fichaLineaTiempo"><p class="list-status">Armando la línea de tiempo...</p></div></div>`);
   bloques.push(`<div class="ficha-bloque" id="fichaClavesBloque">${htmlClaves(claves)}</div>`);
   bloques.push(`<div class="ficha-bloque" id="fichaSimBloque"><p class="dash-subtitulo">SIM instalada</p><p class="list-status">Buscando...</p></div>`);
   bloques.push(`<div class="ficha-bloque" id="fichaPlanoBloque"><p class="dash-subtitulo">Plano</p><p class="list-status">Buscando...</p></div>`);
@@ -2484,6 +2500,9 @@ async function abrirFichaCliente(c) {
     const sv = pendientes.find((x) => String(x.numero_servicio || "") === b.dataset.num);
     if (sv) seleccionarServicio(sv);
   }));
+
+  // Línea de tiempo: servicios, baterías, presupuestos, pedidos, SIMs... (linea-tiempo-ui.js)
+  cargarLineaTiempoCliente(c);
 
   // SIM instalada (registro de instaladas)
   (async () => {

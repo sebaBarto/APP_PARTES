@@ -453,6 +453,16 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
       }
       // ?tipo=stock trae el historial de stock en vez del de partes
       // (mismo archivo, para no gastar otro de los 12 slots de Vercel).
+      // ?tipo=linea_tiempo&numero_cliente=X&cliente=Nombre&direccion=Y — todo lo que pasó
+      // con un cliente (servicios, batería, presupuestos, pedidos, SIMs...) para la ficha.
+      if (req.query && req.query.tipo === "linea_tiempo") {
+        const LT = require("../lib/linea-tiempo");
+        const cliente = { numero_cliente: String(req.query.numero_cliente || "").slice(0, 20), nombre: String(req.query.cliente || "").slice(0, 120), direccion: String(req.query.direccion || "").slice(0, 150) };
+        if (!cliente.numero_cliente && !cliente.nombre) { res.status(400).json({ error: "Falta el cliente" }); return; }
+        const fuentes = await LT.leerFuentes({ backendUrl: BACKEND_NUEVO_URL, headers: headersBackendNuevo, forzar: req.query.forzar === "1" });
+        res.status(200).json({ eventos: LT.armarEventos(cliente, fuentes), incompletas: fuentes.incompletas });
+        return;
+      }
       if (req.query && req.query.tipo === "stock") {
         const r = await fetch(`${BACKEND_NUEVO_URL}/api/stock`, { headers: headersBackendNuevo });
         if (!r.ok) {
