@@ -15,7 +15,13 @@ const fuentes = {
     { id: "e", numero_cliente: "", cliente: "de gásperi paula", fecha: "2026-07-01", tarea: "Revisión", observaciones: "hay que cambiar la batería" },
   ],
   encuestas: [{ id: 1, parte_id: "b", puntaje: 5, creado_en: "2026-10-23 01:15:36", tecnico: "Cristian" }, { id: 2, parte_id: "zz", puntaje: 1, cliente: "Otro" }],
-  simsHistorial: [{ id: 9, accion: "usar", cliente: "De Gasperi Paula", numero: "1170308174", empresa: "Movistar", fecha: "2026-11-05", hora: "16:11", tecnico: "Oficina" }, { id: 10, accion: "transferir", cliente: "De Gasperi Paula", fecha: "2026-11-06" }],
+  simsHistorial: [
+    { id: 9, accion: "usar", cliente: "De Gasperi Paula", numero: "1170308174", empresa: "Movistar", fecha: "2026-11-05", hora: "16:11", tecnico: "Oficina" },
+    { id: 10, accion: "transferir", cliente: "De Gasperi Paula", fecha: "2026-11-06" },
+    // Con N° de cliente: vale el número aunque el nombre haya cambiado; con otro N°, no es de este cliente.
+    { id: 11, accion: "retirar_de_registro", cliente_anterior: "De Gasperi Paula (ex Pellegrini)", numero_cliente: "3029", numero: "341", fecha: "2026-09-16" },
+    { id: 12, accion: "usar", cliente: "De Gasperi Paula", numero_cliente: "777", numero: "342", fecha: "2026-09-17" },
+  ],
   instalaciones: [{ id: 3, numero_cliente: "", cliente: "De Gasperi Paula", fecha: "2026-08-01", estado: "cerrada", cerrada_en: "2026-08-02 20:00:00", tecnico: "Juan" }],
   comodatos: [{ id: 4, comodatario: "DE GASPERI PAULA", creado_en: "2026-08-02 12:00:00", articulos: "Hub Ajax x1", pdf_ref: "https://x.vercel.app/api/foto?id=a2&tipo=pdf" }, { id: 5, comodatario: "Otra persona", direccion: "Calle 1" }],
   emergencias: [
@@ -36,8 +42,8 @@ const fuentes = {
 test("junta todas las fuentes del cliente y descarta lo ajeno", () => {
   const ev = armarEventos(cliente, fuentes);
   const ids = ev.map((e) => e.id);
-  for (const id of ["parte:a", "parte:b", "parte:c", "parte:e", "enc:1", "sim:9", "inst:3", "com:4", "em:6", "em:8", "pre:E-0009", "tarea:t1", "tarea:t2", "mps:mps1", "msol:sol1"]) assert.ok(ids.includes(id), "falta " + id);
-  for (const id of ["parte:d", "enc:2", "sim:10", "com:5", "em:7", "pre:E-0010", "tarea:t3"]) assert.ok(!ids.includes(id), "sobra " + id);
+  for (const id of ["parte:a", "parte:b", "parte:c", "parte:e", "enc:1", "sim:9", "sim:11", "inst:3", "com:4", "em:6", "em:8", "pre:E-0009", "tarea:t1", "tarea:t2", "mps:mps1", "msol:sol1"]) assert.ok(ids.includes(id), "falta " + id);
+  for (const id of ["parte:d", "enc:2", "sim:10", "sim:12", "com:5", "em:7", "pre:E-0010", "tarea:t3"]) assert.ok(!ids.includes(id), "sobra " + id);
   // Orden: lo más nuevo primero.
   const fechas = ev.map((e) => e.fecha);
   assert.deepStrictEqual(fechas, [...fechas].sort().reverse());
@@ -108,9 +114,12 @@ test("APP: la ficha del cliente muestra la línea de tiempo, filtra y abre la ve
     await page.waitForSelector("#fichaLineaTiempo .lt-ev");
     assert.match(pedido, /numero_cliente=00003029/);
     assert.match(pedido, /cliente=De(\+|%20)Gasperi/);
-    const n = await page.locator("#fichaLineaTiempo .lt-ev").count();
-    assert.strictEqual(n, eventos.length);
-    assert.match(await page.locator("#fichaLineaTiempo .lt-filtros").textContent(), /Todo\s*15[\s\S]*Servicios\s*2[\s\S]*Baterías\s*1/);
+    // Muestra de a 15; el resto con «Ver más».
+    assert.strictEqual(eventos.length, 16);
+    assert.strictEqual(await page.locator("#fichaLineaTiempo .lt-ev").count(), 15);
+    await page.click("#fichaLineaTiempo .lt-mas");
+    assert.strictEqual(await page.locator("#fichaLineaTiempo .lt-ev").count(), 16);
+    assert.match(await page.locator("#fichaLineaTiempo .lt-filtros").textContent(), /Todo\s*16[\s\S]*Servicios\s*2[\s\S]*Baterías\s*1/);
     await page.locator("#fichaLineaBloque").scrollIntoViewIfNeeded();
     await page.waitForTimeout(700);
     if (process.env.CAPTURAS) await page.screenshot({ path: path.join(process.env.CAPTURAS, "linea.png") });
@@ -129,7 +138,7 @@ test("APP: la ficha del cliente muestra la línea de tiempo, filtra y abre la ve
     assert.strictEqual(await page.locator(".lt-modal").count(), 0);
     // Volver a Todo
     await page.click('.lt-chip[data-f=""]');
-    assert.strictEqual(await page.locator("#fichaLineaTiempo .lt-ev").count(), eventos.length);
+    assert.strictEqual(await page.locator("#fichaLineaTiempo .lt-ev").count(), 15);
     assert.deepStrictEqual(errores, []);
     await ctx.close();
   } finally { await browser.close(); server.close(); }

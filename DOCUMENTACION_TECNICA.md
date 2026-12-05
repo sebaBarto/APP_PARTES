@@ -72,7 +72,7 @@ npx wrangler d1 execute sat-servicios-db --command="PRAGMA table_info(nombre_tab
 | `vehiculos_historial` | Historial de uso + eventos | `id`, `vehiculo`, `tecnico`, `accion`, `fecha`, `hora_toma`, `hora_devolucion`, `km_devolucion`, `evento`, `detalle`, `monto`, `tipo_evento`, `km`, `hora` |
 | `sims_stock` | SIMs en stock/en uso de un técnico | `numero` (PK), `empresa`, `tipo`, `tecnico_actual`, `tecnico_anterior`, `estado`, `cliente` |
 | `sims_instaladas` | SIMs instaladas en un cliente | `numero` (PK), `numero_abonado`, `estado_linea`, `cliente`, `direccion`, `numero_cliente`, `fecha_activacion`, `empresa`, `tecnico_instalador` |
-| `sims_historial` | Historial de movimientos de SIMs | `id`, `fecha`, `hora`, `numero`, `empresa`, `tecnico`, `accion`, `tecnico_nuevo`, `cliente`, `numero_servicio`, `cliente_anterior`, `sim_retirada`, `empresa_retirada` |
+| `sims_historial` | Historial de movimientos de SIMs | `id`, `fecha`, `hora`, `numero`, `empresa`, `tecnico`, `accion`, `tecnico_nuevo`, `cliente`, `numero_servicio`, `cliente_anterior`, `sim_retirada`, `empresa_retirada`, `numero_cliente` (desde 05/12/2026: lo completan triggers en D1, ver abajo) |
 | `herramientas` (⚠ NO "herramientas_config") | Herramientas especiales (escaleras, notebook, etc.) | `nombre` (PK), `tipo`, `tecnico_actual`, `estado` (`libre`\|`uso`\|`cliente`), `cliente` |
 | `herramientas_historial` | Historial de movimientos | `id`, `herramienta`, `tecnico`, `accion`, `fecha`, `hora`, `detalle`, `cliente` |
 | `partes` (⚠ NO "partes_historial") | Historial de partes completados — **la tabla más grande y compleja** | `id` (PK, TEXT — antes "id_parte" del lado de la app), `numero_servicio`, `tipo_servicio`, `cliente`, `direccion`, `localidad`, `telefono`, `tarea`, `tecnico`, `tecnico_segundo` (⚠ antes "tecnico2"), `fecha`, `hora_entrada`, `hora_salida`, `es_instalacion`, `materiales`, `materiales_otros`, `sim_instalada_texto`, `observaciones`, `imprevisto`, `claves`, `importe`, `descuento_tipo`, `descuento_pct` (⚠ antes un solo campo "descuento"), `numero_presupuesto`, `costo_final`, `forma_pago`, `firma_aclaracion`, `firma_cargo`, `firma_img_ref`, `foto_ref`, `cliente_email`, `cliente_email_usado`, `estado_envio_oficina`, `intentos_envio_oficina`, `estado_envio_cliente`, `intentos_envio_cliente`, `ultimo_error_envio`, `creado_en`, `actualizado_en`, `pasado_sistema_offline`, `pasado_sistema_por`, `pasado_sistema_en` |
@@ -81,6 +81,14 @@ npx wrangler d1 execute sat-servicios-db --command="PRAGMA table_info(nombre_tab
 | `tecnico_credenciales_webauthn` | Huellas/Face ID registradas (v3.50+) | `id`, `tecnico`, `credential_id` (único), `public_key`, `counter`, `device_type`, `transports`, `nombre_dispositivo`, `creado_en`, `ultimo_uso_en` |
 | `webauthn_desafios` | Challenges temporales de WebAuthn (se auto-limpian) | `tecnico` (PK), `challenge`, `tipo` (`registro`\|`login`), `creado_en` |
 | `presencias_obra` | Llegada/salida de cada técnico en obra (v3.51+) | `id`, `tecnico`, `cliente`, `direccion`, `numero_cliente`, `fecha_llegada`, `hora_llegada`, `fecha_salida`, `hora_salida` — un registro con `hora_salida` vacía = todavía en obra (mismo patrón que `vehiculos_historial`) |
+
+### N° de cliente en el historial de SIMs (05/12/2026)
+El Worker no manda el N° de cliente al historial de SIMs. Lo completan **triggers en la
+base** (`trg_sims_historial_numero_cliente`, `trg_sims_instaladas_historial_ins/_upd`), así
+funciona sin redeployar el backend: toma el cliente donde quedó instalada la SIM, o el nombre
+si es único en la base, o el del último movimiento de esa SIM. Si el Worker algún día lo manda,
+el trigger no lo pisa. SQL y explicación: `herramientas/migracion-sims-historial-numero-cliente.sql`.
+Si se rearma la base desde `schema.sql`, hay que volver a correr ese archivo.
 
 ### Migraciones aplicadas (en orden)
 `migracion_v2.sql` a `migracion_v10.sql`, todas en `/sat-backend-d1/`. `schema.sql` es la
