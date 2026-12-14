@@ -683,15 +683,26 @@ UnaSolaCopia() {
   }
   DetectHiddenWindows false
   loop files A_Startup "\*.lnk" {
-    destino := ""
-    try FileGetShortcut A_LoopFileFullPath, &destino
+    destino := DestinoAcceso(A_LoopFileFullPath)
     if (InStr(destino, "autocompletar-sat") && destino != A_ScriptFullPath)
       try FileDelete A_LoopFileFullPath
   }
-  acceso := A_Startup "\Autocompletar SAT.lnk", destino := ""
-  try FileGetShortcut acceso, &destino
-  if (destino != A_ScriptFullPath)
+  acceso := A_Startup "\Autocompletar SAT.lnk"
+  if (DestinoAcceso(acceso) != A_ScriptFullPath)
     try FileCreateShortcut A_ScriptFullPath, acceso, A_ScriptDir, , "Autocompletar SAT y pedidos del panel"
+}
+
+; A dónde apunta un acceso directo ("" si no existe o no se puede leer).
+DestinoAcceso(lnk) {
+  if !FileExist(lnk)
+    return ""
+  d := ""
+  try {
+    FileGetShortcut lnk, &d
+  } catch {
+    return ""
+  }
+  return IsSet(d) ? d : ""
 }
 
 RevisarPedidos() {
