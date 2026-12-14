@@ -286,7 +286,21 @@ async function atenderLlavePc(req, res, token) {
       res.status(200).json(out);
       return;
     }
+    // Pedidos del panel para la PC (botón «Guardar servicios en la APP»): la PC pregunta cada 30 s.
+    if (req.method === "GET" && req.query && req.query.tipo === "pc_pedido") {
+      const PP = require("../lib/pedido-pc");
+      const r = await PP.conArchivo(gh, (db) => { const t = PP.tomar(db, Date.now()); return t.cambio ? t : { ...t, sinEscribir: true }; }, "PC tomó un pedido");
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.status(200).send(r.pedido ? `pedido=1\nid=${r.pedido.id}\naccion=${r.pedido.accion}\npor=${String(r.pedido.por).replace(/\r?\n/g, " ")}\n` : "pedido=0\n");
+      return;
+    }
     const body = req.method === "POST" ? (typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}) : {};
+    if (req.method === "POST" && body.accion === "pc_pedido_resultado" && body.id) {
+      const PP = require("../lib/pedido-pc");
+      const r = await PP.conArchivo(gh, (db) => { const t = PP.terminar(db, { id: String(body.id), ok: body.ok === true || body.ok === "1", mensaje: body.mensaje }, Date.now()); return t.aceptado ? t : { ...t, sinEscribir: true }; }, "PC terminó un pedido");
+      res.status(r.aceptado ? 200 : 409).json({ ok: r.aceptado });
+      return;
+    }
     if (req.method === "POST" && body.accion === "marcar_pasado_sistema" && body.id_parte) {
       const r = await fetch(`${BACKEND_NUEVO_URL}/api/partes/${encodeURIComponent(body.id_parte)}/marcar-pasado-sistema`, {
         method: "POST", headers: { ...hb, "Content-Type": "application/json" },
@@ -410,6 +424,15 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
   if (req.method === "GET") {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     try {
+      // Estado del último pedido a la PC de la oficina (para el botón del panel).
+      if (req.query && req.query.tipo === "pc_pedido_estado") {
+        if (quienAuth.rol !== "admin") { res.status(403).json({ error: "Solo desde el panel de administración" }); return; }
+        const PP = require("../lib/pedido-pc");
+        const gh = require("../lib/tareas").ghDatos();
+        if (!gh) { res.status(500).json({ error: "Falta configurar el repo de datos" }); return; }
+        res.status(200).json(PP.estado((await gh.leer(PP.RUTA, null)).data, Date.now()));
+        return;
+      }
       // Foto individual de una instalación — devuelve la imagen en
       // sí (binario), no JSON, igual que hace planos.js con los PDF.
       if (req.query && req.query.tipo === "foto-instalacion" && req.query.id && req.query.nombre) {
@@ -578,6 +601,19 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
       // Marcar/desmarcar "pasado a mi sistema" — un pedido chico y
       // aparte, no un parte nuevo (se distingue por este campo, para
       // no gastar otro de los 12 slots de funciones de Vercel).
+      // Botón del panel: dejarle un pedido a la PC de la oficina (lo toma el programita de la PC).
+      if (body.accion === "pc_pedido") {
+        if (quienAuth.rol !== "admin") { res.status(403).json({ error: "Solo desde el panel de administración" }); return; }
+        const PP = require("../lib/pedido-pc");
+        const gh = require("../lib/tareas").ghDatos();
+        if (!gh) { res.status(500).json({ error: "Falta configurar el repo de datos" }); return; }
+        try {
+          const r = await PP.conArchivo(gh, (db) => { const p = PP.pedir(db, String(body.pc_accion || ""), quienAuth.nombre || "Oficina", Date.now()); return p.nuevo ? p : { ...p, sinEscribir: true }; }, "Pedido para la PC de la oficina");
+          res.status(200).json({ ok: true, nuevo: r.nuevo, pedido: r.pedido });
+        } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+        return;
+      }
+
       // Genera (o reemplaza) la llave de esta persona para el programita de la PC.
       if (body.accion === "llave_pc" || body.accion === "llave_pc_anular") {
         const SP = require("../lib/sistema-pc");

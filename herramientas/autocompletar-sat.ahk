@@ -10,15 +10,21 @@
 ;
 ;  Ctrl + Shift + D (con la ficha abierta) guarda un diagnóstico en el Escritorio
 ;  por si algún casillero no se llena: mandáselo a Claudio.
+;
+;  Además, cada 30 segundos pregunta a la APP si alguien tocó «📤 Guardar en la APP» en el
+;  panel de admin. Si hay un pedido: F7 en el sistema SAT (exportar pendientes a la APP),
+;  responde «Sí» a «¿Actualiza?», abre el calendario (F4), toca «Guardar Automático»,
+;  responde «No» a «¿Ver el archivo creado?» y avisa al panel cómo le fue.
 ; =====================================================================
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 SetTitleMatchMode 2
 
-global VERSION := "1.5"
+global VERSION := "1.6"
 global CARPETA := A_AppData "\SAT Autocompletar"
 global INI := CARPETA "\config.ini"
 global VENTANA := "SERVICIO TECNICO de"
+global SAT_EXE := "ahk_exe SistemaSatTecnico.exe"
 DirCreate CARPETA
 
 ; Medidas de la ficha tal como se ve en la captura de referencia (ventana de 1040 x 597).
@@ -44,6 +50,7 @@ A_TrayMenu.Add("Autocompletar la ficha abierta (Ctrl+Shift+V)", (*) => Autocompl
 A_TrayMenu.Add("Formato de las horas…", (*) => ElegirFormatoHoras())
 A_TrayMenu.Add("Cambiar la llave de la APP…", (*) => PedirLlave(true))
 A_TrayMenu.Add("Diagnóstico de la ficha (Ctrl+Shift+D)", (*) => Diagnostico())
+A_TrayMenu.Add("Guardar servicios en la APP ahora", (*) => GuardarAhoraAMano())
 A_TrayMenu.Add()
 A_TrayMenu.Add("Salir", (*) => ExitApp())
 A_TrayMenu.Default := "Autocompletar la ficha abierta (Ctrl+Shift+V)"
@@ -56,7 +63,10 @@ if (!A_IsAdmin && IniRead(INI, "general", "como_admin", "0") = "1") {
 }
 if (Llave() = "")
   PedirLlave(false)
+UnaSolaCopia()
 SetTimer VigilarElevado, 1500
+SetTimer RevisarPedidos, 30000
+SetTimer RevisarPedidos, -5000   ; la primera, enseguida
 TrayTip "Listo. Abrí un servicio en el sistema SAT y apretá Ctrl+Shift+V.", "Autocompletar SAT", "Mute"
 
 #HotIf EnFicha()
@@ -656,4 +666,178 @@ Diagnostico() {
   try FileDelete archivo
   FileAppend out, archivo, "UTF-8"
   Run "notepad.exe " archivo
+}
+
+; =====================================================================
+;  PEDIDOS DEL PANEL: «📤 Guardar en la APP»
+; =====================================================================
+
+; Que corra una sola copia (aunque haya otra guardada en otra carpeta) y que arranque con Windows.
+UnaSolaCopia() {
+  DetectHiddenWindows true
+  for w in WinGetList("ahk_class AutoHotkey") {
+    t := ""
+    try t := WinGetTitle(w)
+    if (InStr(t, "autocompletar-sat") && !InStr(t, A_ScriptFullPath))
+      try WinClose w
+  }
+  DetectHiddenWindows false
+  loop files A_Startup "\*.lnk" {
+    destino := ""
+    try FileGetShortcut A_LoopFileFullPath, &destino
+    if (InStr(destino, "autocompletar-sat") && destino != A_ScriptFullPath)
+      try FileDelete A_LoopFileFullPath
+  }
+  acceso := A_Startup "\Autocompletar SAT.lnk", destino := ""
+  try FileGetShortcut acceso, &destino
+  if (destino != A_ScriptFullPath)
+    try FileCreateShortcut A_ScriptFullPath, acceso, A_ScriptDir, , "Autocompletar SAT y pedidos del panel"
+}
+
+RevisarPedidos() {
+  static ocupado := false
+  if (ocupado || Llave() = "")
+    return
+  ocupado := true
+  try {
+    r := Pedir("GET", "/api/historial?tipo=pc_pedido")
+    if (r.status = 200 && RegExMatch(r.texto, "m)^pedido=1") && RegExMatch(r.texto, "m)^id=(\w+)", &mId)) {
+      accion := RegExMatch(r.texto, "m)^accion=(\w+)", &mA) ? mA[1] : ""
+      res := (accion = "guardar_app") ? GuardarEnApp() : { ok: false, mensaje: "La PC no conoce la acción «" accion "». Actualizá el programita." }
+      Pedir("POST", "/api/historial", '{"accion":"pc_pedido_resultado","id":"' mId[1] '","ok":' (res.ok ? "true" : "false") ',"mensaje":' JsonTexto(res.mensaje) '}')
+    }
+  }
+  ocupado := false
+}
+
+GuardarAhoraAMano() {
+  res := GuardarEnApp()
+  MsgBox res.mensaje, "Guardar servicios en la APP", res.ok ? "Iconi T8" : "Icon!"
+}
+
+JsonTexto(t) {
+  t := StrReplace(t, "\", "\\"), t := StrReplace(t, '"', '\"')
+  t := StrReplace(t, "`r", ""), t := StrReplace(t, "`n", "\n"), t := StrReplace(t, "`t", " ")
+  return '"' t '"'
+}
+
+; Ventana principal del sistema: «SAT  -  Versión: ...»
+VentanaSat() {
+  for w in WinGetList(SAT_EXE) {
+    t := ""
+    try t := WinGetTitle(w)
+    if RegExMatch(t, "^SAT\s+-\s+Versi")
+      return w
+  }
+  return 0
+}
+
+; Un cartel (MessageBox) del sistema SAT. Devuelve su hwnd o 0.
+EsperarCartel(seg) {
+  return WinWait("ahk_class #32770 " SAT_EXE, , seg)
+}
+TextoCartel(h) {
+  t := ""
+  try t := WinGetText(h)
+  return Trim(RegExReplace(RegExReplace(t, "&", ""), "\s+", " "))
+}
+; Toca el botón del cartel cuyo texto coincide (por ejemplo "^S[ií]$" o "^No$").
+TocarBoton(h, patron) {
+  for c in WinGetControlsHwnd(h) {
+    t := ""
+    try t := StrReplace(ControlGetText(c), "&", "")
+    if RegExMatch(t, "i)" patron) {
+      ControlClick c
+      return true
+    }
+  }
+  return false
+}
+; Cierra un cartel sin aceptar nada: «No» si lo tiene, si no «Aceptar/OK», si no lo cierra.
+CerrarCartel(h) {
+  if TocarBoton(h, "^No$")
+    return
+  if TocarBoton(h, "^(Aceptar|OK)$")
+    return
+  try WinClose h
+}
+BotonGuardarAutomatico(main) {
+  for c in WinGetControlsHwnd(main) {
+    t := ""
+    try t := ControlGetText(c)
+    if RegExMatch(t, "i)^Guardar\s+Autom")
+      return c
+  }
+  return 0
+}
+
+GuardarEnApp() {
+  if ProcessExist("LogonUI.exe")
+    return { ok: false, mensaje: "La PC de la oficina está bloqueada: no se puede manejar el sistema SAT." }
+  if !(main := VentanaSat())
+    return { ok: false, mensaje: "El sistema SAT no está abierto en la PC de la oficina." }
+  if (!A_IsAdmin && ProcesoElevado(WinGetPID(main)))
+    return { ok: false, mensaje: "El sistema SAT corre como administrador y el programita no: reinicialo como administrador." }
+  if WinExist("ahk_class #32770 " SAT_EXE)
+    return { ok: false, mensaje: "Hay un cartel abierto en el sistema SAT («" SubStr(TextoCartel(WinExist("ahk_class #32770 " SAT_EXE)), 1, 80) "»). Cerralo y volvé a pedirlo." }
+  if (WinGetStyle(main) & 0x08000000)
+    return { ok: false, mensaje: "El sistema SAT tiene una ventana abierta esperando (por ejemplo un formulario a medio cargar). Cerrala y volvé a pedirlo." }
+
+  anterior := WinExist("A")
+  try {
+    ; ---- 1) F7: exportar los servicios pendientes a la APP ----
+    WinActivate main
+    if !WinWaitActive(main, , 5)
+      return { ok: false, mensaje: "No pude traer al frente el sistema SAT." }
+    Sleep 300
+    Send "{F7}"
+    if !(c := EsperarCartel(20))
+      return { ok: false, mensaje: "Apreté F7 pero el sistema no mostró el cartel de «¿Actualiza?»." }
+    texto := TextoCartel(c)
+    if InStr(texto, "ACTUALIZA") {
+      if !TocarBoton(c, "^S[ií]$")
+        return { ok: false, mensaje: "No encontré el botón «Sí» del cartel «¿Actualiza?»." }
+      WinWaitClose c, , 10
+      f7 := "Servicios actualizados en la APP (F7 " FormatTime(, "HH:mm") ")"
+    } else {
+      ; Otro cartel (por ejemplo, que no hay nada nuevo): se cierra sin aceptar nada y se informa.
+      CerrarCartel(c)
+      f7 := "F7: «" SubStr(texto, 1, 120) "»"
+    }
+    ; por si después del Sí aparece algún aviso (se cierra y se informa)
+    if (c2 := EsperarCartel(3)) {
+      t2 := TextoCartel(c2)
+      CerrarCartel(c2)
+      f7 .= " · aviso: «" SubStr(t2, 1, 100) "»"
+    }
+
+    ; ---- 2) Calendario: «Guardar Automático» ----
+    if !(b := BotonGuardarAutomatico(main)) {
+      WinActivate main
+      Sleep 200
+      Send "{F4}"
+      loop 25 {
+        Sleep 200
+        if (b := BotonGuardarAutomatico(main))
+          break
+      }
+    }
+    if !b
+      return { ok: false, mensaje: f7 ". No pude abrir el calendario (F4) para guardar." }
+    ControlClick b
+    if !(c := EsperarCartel(20))
+      return { ok: false, mensaje: f7 ". Toqué «Guardar Automático» pero no apareció el cartel de «Listo»." }
+    texto := TextoCartel(c)
+    CerrarCartel(c)   ; «¿Desea ver el archivo creado?» → No
+    if !InStr(texto, "Listo")
+      return { ok: false, mensaje: f7 ". El calendario respondió: «" SubStr(texto, 1, 120) "»." }
+    return { ok: true, mensaje: f7 " y calendario guardado (" FormatTime(, "HH:mm") ")." }
+  } catch as e {
+    return { ok: false, mensaje: "Error en la PC: " e.Message }
+  } finally {
+    try {
+      if (anterior && anterior != main && WinExist(anterior))
+        WinActivate anterior
+    }
+  }
 }
