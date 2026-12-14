@@ -13,8 +13,8 @@
 ;
 ;  Además, cada 30 segundos pregunta a la APP si alguien tocó «📤 Guardar en la APP» en el
 ;  panel de admin. Si hay un pedido: F7 en el sistema SAT (exportar pendientes a la APP),
-;  responde «Sí» a «¿Actualiza?», abre el calendario (F4), toca «Guardar Automático»,
-;  responde «No» a «¿Ver el archivo creado?» y avisa al panel cómo le fue.
+;  responde «Sí» a «¿Actualiza?» (o a «¿Exportar igualmente?»), «No» a «¿Ver el archivo
+;  creado?», abre el calendario (F4), toca «Guardar Automático» y avisa al panel cómo le fue.
 ; =====================================================================
 #Requires AutoHotkey v2.0
 #SingleInstance Force
@@ -772,6 +772,19 @@ CerrarCartel(h) {
     return
   try WinClose h
 }
+HayCambiosPendientes(main) {
+  for c in WinGetControlsHwnd(main) {
+    t := ""
+    try {
+      if !ControlGetVisible(c)
+        continue
+      t := ControlGetText(c)
+    }
+    if InStr(t, "cambios pendientes")
+      return true
+  }
+  return false
+}
 BotonGuardarAutomatico(main) {
   for c in WinGetControlsHwnd(main) {
     t := ""
@@ -805,21 +818,22 @@ GuardarEnApp() {
     if !(c := EsperarCartel(20))
       return { ok: false, mensaje: "Apreté F7 pero el sistema no mostró el cartel de «¿Actualiza?»." }
     texto := TextoCartel(c)
-    if InStr(texto, "ACTUALIZA") {
+    ; «HAY SERVICIOS NUEVOS … ¿ACTUALIZA?» o «NO HAY SERVICIOS NUEVOS … ¿exportar el archivo igualmente?»: Sí
+    if (InStr(texto, "ACTUALIZA") || InStr(texto, "igualmente")) {
       if !TocarBoton(c, "^S[ií]$")
-        return { ok: false, mensaje: "No encontré el botón «Sí» del cartel «¿Actualiza?»." }
+        return { ok: false, mensaje: "No encontré el botón «Sí» del cartel de F7." }
       WinWaitClose c, , 10
-      f7 := "Servicios actualizados en la APP (F7 " FormatTime(, "HH:mm") ")"
+      f7 := (InStr(texto, "NO HAY") ? "Sin servicios nuevos; archivo de la APP exportado igual" : "Servicios actualizados en la APP") " (F7 " FormatTime(, "HH:mm") ")"
     } else {
-      ; Otro cartel (por ejemplo, que no hay nada nuevo): se cierra sin aceptar nada y se informa.
       CerrarCartel(c)
-      f7 := "F7: «" SubStr(texto, 1, 120) "»"
+      return { ok: false, mensaje: "F7 mostró un cartel que no conozco: «" SubStr(texto, 1, 120) "». No hice nada más." }
     }
-    ; por si después del Sí aparece algún aviso (se cierra y se informa)
-    if (c2 := EsperarCartel(3)) {
+    ; Al terminar la exportación: «Listo. ¿Desea ver el archivo creado?» → No (puede tardar)
+    if (c2 := EsperarCartel(30)) {
       t2 := TextoCartel(c2)
       CerrarCartel(c2)
-      f7 .= " · aviso: «" SubStr(t2, 1, 100) "»"
+      if !InStr(t2, "Listo")
+        f7 .= " · aviso: «" SubStr(t2, 1, 100) "»"
     }
 
     ; ---- 2) Calendario: «Guardar Automático» ----
@@ -836,12 +850,16 @@ GuardarEnApp() {
     if !b
       return { ok: false, mensaje: f7 ". No pude abrir el calendario (F4) para guardar." }
     ControlClick b
-    if !(c := EsperarCartel(20))
-      return { ok: false, mensaje: f7 ". Toqué «Guardar Automático» pero no apareció el cartel de «Listo»." }
-    texto := TextoCartel(c)
-    CerrarCartel(c)   ; «¿Desea ver el archivo creado?» → No
-    if !InStr(texto, "Listo")
-      return { ok: false, mensaje: f7 ". El calendario respondió: «" SubStr(texto, 1, 120) "»." }
+    ; Si había cambios, puede aparecer «Listo. ¿Desea ver el archivo creado?» → No. Si no había, no aparece nada.
+    if (c := EsperarCartel(15)) {
+      texto := TextoCartel(c)
+      CerrarCartel(c)
+      if !InStr(texto, "Listo")
+        return { ok: false, mensaje: f7 ". El calendario respondió: «" SubStr(texto, 1, 120) "»." }
+    }
+    Sleep 500
+    if HayCambiosPendientes(main)
+      return { ok: false, mensaje: f7 ". Toqué «Guardar Automático» pero el calendario sigue diciendo «Hay cambios pendientes para exportar»." }
     return { ok: true, mensaje: f7 " y calendario guardado (" FormatTime(, "HH:mm") ")." }
   } catch as e {
     return { ok: false, mensaje: "Error en la PC: " e.Message }
