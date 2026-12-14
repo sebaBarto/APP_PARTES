@@ -52,6 +52,7 @@ A_TrayMenu.Add("Cambiar la llave de la APP…", (*) => PedirLlave(true))
 A_TrayMenu.Add("Diagnóstico de la ficha (Ctrl+Shift+D)", (*) => Diagnostico())
 A_TrayMenu.Add("Guardar servicios en la APP ahora", (*) => GuardarAhoraAMano())
 A_TrayMenu.Add()
+A_TrayMenu.Add("Recargar (después de actualizar)", (*) => Reload())
 A_TrayMenu.Add("Salir", (*) => ExitApp())
 A_TrayMenu.Default := "Autocompletar la ficha abierta (Ctrl+Shift+V)"
 
