@@ -10,7 +10,7 @@ const correr = async (url, host = "pedido.sat365.com.ar") => {
 };
 
 test("middleware: las páginas públicas se abren y /robo lleva a la denuncia de llave robada", async () => {
-  for (const p of ["/registro-llaves.html?e=x", "/robo-llave.html?e=x&k=y", "/consorcio.html", "/solicitar-servicio.html", "/api/datos?publico=robo_llave", "/icons/logo.png"]) {
+  for (const p of ["/registro-llaves.html?e=x", "/robo-llave.html?e=x&k=y", "/consorcio.html", "/solicitar-servicio.html", "/firmar?t=x", "/firmar-orden.html?t=x", "/api/datos?publico=robo_llave", "/icons/logo.png"]) {
     assert.strictEqual(await correr("https://pedido.sat365.com.ar" + p), null, p + " tiene que pasar sin tocarla");
   }
   const robo = await correr("https://pedido.sat365.com.ar/robo");

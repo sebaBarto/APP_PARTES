@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.10.0";
+const APP_VERSION = "5.11.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -334,6 +334,7 @@ const screens = {
   comodatoFirma: document.getElementById("screen-comodato-firma"),
   rendicion: document.getElementById("screen-rendicion"),
   presupuesto: document.getElementById("screen-presupuesto"),
+  ordenes: document.getElementById("screen-ordenes"),
   croquisLista: document.getElementById("screen-croquis-lista"),
   tareas: document.getElementById("screen-tareas"),
   croquis: document.getElementById("screen-croquis"),
@@ -1721,6 +1722,10 @@ function actualizarAccesoSeccionesPanel() {
   tileEmergenciaBtn.classList.toggle("hidden", !permisos.agendar_emergencia);
   const tilePresu = document.getElementById("tilePresupuestoBtn");
   if (tilePresu) tilePresu.classList.toggle("hidden", !permisos.presupuesto_express);
+  // Órdenes a firmar: las mandan quienes tienen acceso al panel.
+  const tileOrd = document.getElementById("tileOrdenesBtn");
+  if (tileOrd) tileOrd.classList.toggle("hidden", !permisos.admin);
+  if (tileOrd && permisos.admin && SERVICIOS_API_TOKEN && Date.now() - (window.__ordenesContadas || 0) > 60000) { window.__ordenesContadas = Date.now(); window.Ordenes.contar(); }
   const tileCroq = document.getElementById("tileCroquisBtn");
   if (tileCroq) tileCroq.classList.toggle("hidden", !permisos.croquis);
   // Tareas es de la oficina: hace falta entrar con nombre y tener el permiso.
@@ -8891,7 +8896,7 @@ function aplicarBotonesGrandes() {
 }
 
 // Mantener la pantalla encendida mientras se carga un parte/instalación/firma/rendición
-const PANTALLAS_DE_TRABAJO = ["form", "claves", "sign", "sending", "instalacion", "comodatoForm", "comodatoFirma", "rendicion", "presencia", "presupuesto", "croquis"];
+const PANTALLAS_DE_TRABAJO = ["form", "claves", "sign", "sending", "instalacion", "comodatoForm", "comodatoFirma", "rendicion", "presencia", "presupuesto", "ordenes", "croquis"];
 let pantallaWakeLock = null;
 let pantallaActualNombre = "";
 function pantallaActivaNombre() {
@@ -15851,17 +15856,18 @@ function peRenderKits() {
 // Últimos presupuestos hechos en este celular (para corregirlos).
 const PE_HECHOS = "presupuestos_express_hechos";
 function peLeerHechos() { try { const l = JSON.parse(localStorage.getItem(PE_HECHOS) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-function peGuardarHecho(numero, total) {
+function peGuardarHecho(numero, total, orden) {
   const l = peLeerHechos().filter((x) => x.numero !== numero);
   const estado = JSON.parse(JSON.stringify(peEstado));
   estado.revisionDe = "";
-  l.unshift({ numero, fecha: new Date().toISOString(), total, cliente: peEstado.cliente.nombre, titulo: peEstado.titulo, estado });
+  l.unshift({ numero, fecha: new Date().toISOString(), total, cliente: peEstado.cliente.nombre, titulo: peEstado.titulo, estado, orden });
   try { localStorage.setItem(PE_HECHOS, JSON.stringify(l.slice(0, 30))); } catch (e) { /* nada */ }
 }
 function peRenderHechos() {
   const l = peLeerHechos();
   pe("peHechosWrap").classList.toggle("hidden", !l.length);
-  pe("peHechos").innerHTML = l.slice(0, 10).map((x, i) => `<div class="pe-hecho"><div><b>${escapeHtml(x.numero)}</b> · ${escapeHtml(x.cliente || "")}<small>${new Date(x.fecha).toLocaleDateString("es-AR")}${x.titulo ? " · " + escapeHtml(x.titulo) : ""} · ${pePesos(x.total)}</small></div><button type="button" class="btn btn-secondary btn-small" data-corregir="${i}">Corregir</button></div>`).join("");
+  pe("peHechos").innerHTML = l.slice(0, 10).map((x, i) => `<div class="pe-hecho"><div><b>${escapeHtml(x.numero)}</b> · ${escapeHtml(x.cliente || "")}<small>${new Date(x.fecha).toLocaleDateString("es-AR")}${x.titulo ? " · " + escapeHtml(x.titulo) : ""} · ${pePesos(x.total)}</small></div><button type="button" class="btn btn-secondary btn-small" data-corregir="${i}">Corregir</button>${x.orden && permisosDelTecnico(tecnicoLogueado).admin ? `<button type="button" class="btn btn-secondary btn-small" data-firmar="${i}">A firmar</button>` : ""}</div>`).join("");
+  pe("peHechos").querySelectorAll("[data-firmar]").forEach((b) => b.addEventListener("click", () => peMandarAFirmar(l[Number(b.dataset.firmar)].orden)));
   pe("peHechos").querySelectorAll("[data-corregir]").forEach((b) => b.addEventListener("click", async () => {
     const x = l[Number(b.dataset.corregir)];
     if ((peEstado.items.length || peEstado.cliente.nombre) && !peEstado.revisionDe && !await confirmarApp(`Se va a reemplazar lo que tenés cargado por el presupuesto ${x.numero} para corregirlo. ¿Seguimos?`)) return;
@@ -16325,7 +16331,7 @@ async function peGenerarPdf(datos) {
   asegurar(80);
   pag.drawLine({ start: { x: X + 10, y }, end: { x: X + ANCHO - 10, y }, thickness: 0.6, color: negro });
   y -= 22;
-  ["SAT - de Alfredo Thiesing", "Bv. Avellaneda 408 - Tel/Fax: 4377578 - WhatsApp: 341-3782085 - e-mail:", "thiesing@sat365.com.ar", "2000 Rosario - Santa Fe - Argentina"].forEach((l) => {
+  ["SAT - de Alfredo Thiesing", "Bv. Avellaneda 404 - Tel/Fax: 4377578 - WhatsApp: 341-3782085 - e-mail:", "thiesing@sat365.com.ar", "2000 Rosario - Santa Fe - Argentina"].forEach((l) => {
     texto(l, X + (ANCHO - ancho(l, 10, fB)) / 2, 10, fB); y -= 13;
   });
   // Monitoreado con CityMesh: va el folleto de EXODUS al final (en una hoja propia si no entra).
@@ -16379,8 +16385,8 @@ pe("peGenerarBtn").addEventListener("click", async () => {
     };
     const pdf = await peGenerarPdf(datos);
     const nombreArchivo = `Presupuesto_${d.numero}_${(c.nombre || "cliente").replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g, "_").slice(0, 40)}.pdf`;
-    peUltimoPdf = { blob: new Blob([pdf], { type: "application/pdf" }), nombre: nombreArchivo, numero: d.numero, total: t.total, cliente: c.nombre, telefono: c.telefono, titulo: peEstado.titulo.trim(), vence: datos.vence, link: "", abono, tipo: peEstado.tipo, mo_iva: !!peEstado.mo_iva, abono_iva: !!peEstado.abono_iva };
-    peGuardarHecho(d.numero, t.total);
+    peUltimoPdf = { blob: new Blob([pdf], { type: "application/pdf" }), nombre: nombreArchivo, numero: d.numero, total: t.total, cliente: c.nombre, telefono: c.telefono, titulo: peEstado.titulo.trim(), vence: datos.vence, link: "", abono, tipo: peEstado.tipo, mo_iva: !!peEstado.mo_iva, abono_iva: !!peEstado.abono_iva, orden: peDatosOrden(datos) };
+    peGuardarHecho(d.numero, t.total, peUltimoPdf.orden);
     peEstado.revisionDe = "";
     peGuardarBorrador();
     peRenderRevision();
@@ -16395,6 +16401,17 @@ pe("peGenerarBtn").addEventListener("click", async () => {
     btn.textContent = textoBtn;
   }
 });
+// Datos del presupuesto para la orden que firma el cliente (ver ordenes-ui.js).
+function peDatosOrden(d) {
+  const c = d.cliente, ampliacion = d.tipo === "ampliacion";
+  return {
+    nombre: c.razon_social || c.nombre, numero_cliente: c.numero_cliente, firmante: c.razon_social ? "" : c.nombre, doc: c.cuit, direccion: c.direccion, telefono: c.telefono,
+    tipo: ampliacion ? "Ampliación" : "Instalación nueva", desc: d.titulo || (PE_TIPOS[d.tipo] || {}).titulo || "",
+    items: d.items.map((i) => ({ cant: i.cant, d: i.d, u: "" })), materiales: d.total_materiales, mano_obra: d.mano_obra, ajuste: d.total - d.total_materiales - d.mano_obra,
+    iva: d.mo_iva ? "mas_mo" : "final", abono: d.abono || "", abono_iva: !!d.abono_iva, forma_pago: /^50%/.test(d.forma_pago || "") ? "" : d.forma_pago, presupuesto: d.numero,
+  };
+}
+function peMandarAFirmar(datos) { abrirOrdenes(datos); }
 function peMostrarResultado() {
   let box = pe("peResultado");
   if (!box) {
@@ -16404,7 +16421,8 @@ function peMostrarResultado() {
     pe("peGenerarBtn").insertAdjacentElement("afterend", box);
   }
   box.innerHTML = `<b>Presupuesto ${escapeHtml(peUltimoPdf.numero)} listo</b><span>${escapeHtml(peUltimoPdf.cliente)} · ${pePesos(peUltimoPdf.total)}</span>
-    <div class="pe-resultado-btns"><button type="button" class="btn btn-primary btn-small" id="peWhatsappClienteBtn">Enviar al WhatsApp del cliente</button><button type="button" class="btn btn-secondary btn-small" id="peCompartirBtn">Compartir el PDF</button><button type="button" class="btn btn-secondary btn-small" id="peVerBtn">Ver / descargar</button></div>`;
+    <div class="pe-resultado-btns"><button type="button" class="btn btn-primary btn-small" id="peWhatsappClienteBtn">Enviar al WhatsApp del cliente</button><button type="button" class="btn btn-secondary btn-small" id="peCompartirBtn">Compartir el PDF</button><button type="button" class="btn btn-secondary btn-small" id="peVerBtn">Ver / descargar</button>${permisosDelTecnico(tecnicoLogueado).admin ? '<button type="button" class="btn btn-secondary btn-small" id="peFirmarBtn">Enviar a firmar</button>' : ""}</div>`;
+  if (pe("peFirmarBtn")) pe("peFirmarBtn").addEventListener("click", () => peMandarAFirmar(peUltimoPdf.orden));
   pe("peCompartirBtn").addEventListener("click", () => peCompartir(false));
   pe("peWhatsappClienteBtn").addEventListener("click", peEnviarWhatsappCliente);
   pe("peVerBtn").addEventListener("click", () => {
@@ -16466,6 +16484,16 @@ async function peEnviarWhatsappCliente() {
   window.open(`https://api.whatsapp.com/send?phone=${numero}&text=${encodeURIComponent(texto)}`, "_blank", "noopener");
   if (!peUltimoPdf.link) showToast("No se pudo subir el PDF: mandalo con «Compartir el PDF».");
 }
+
+// ---------- Órdenes a firmar por el cliente (ordenes-ui.js) ----------
+function abrirOrdenes(datos) {
+  window.Ordenes.montar(document.getElementById("ordenesRaizApp"));
+  showScreen("ordenes");
+  if (datos) window.Ordenes.nuevaDesde(datos); else window.Ordenes.mostrar();
+}
+window.Ordenes.alContar = (n) => { const b = document.getElementById("ordenesBadge"); b.textContent = n; b.classList.toggle("hidden", !n); };
+document.getElementById("tileOrdenesBtn").addEventListener("click", () => abrirOrdenes());
+document.getElementById("volverDeOrdenesBtn").addEventListener("click", () => { if (!window.Ordenes.volver()) showScreen("home"); });
 
 // ============================================================
 // CROQUIS — editor de bocetos de planos desde el celular.

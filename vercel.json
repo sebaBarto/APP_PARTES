@@ -91,6 +91,10 @@
     {
       "source": "/credencial",
       "destination": "/credencial.html"
+    },
+    {
+      "source": "/firmar",
+      "destination": "/firmar-orden.html"
     }
   ]
 }

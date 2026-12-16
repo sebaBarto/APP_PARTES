@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#101820">
-<meta name="app-version" content="5.7.7">
+<meta name="app-version" content="5.11.0">
 <meta name="description" content="Digitalizador de partes técnicos de servicio">
 <title>Servicio Técnico SAT</title>
 <link rel="manifest" href="manifest.json">
@@ -307,6 +307,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M12 11v7"/><path d="M14.2 12.6c-.4-.6-1.2-1-2.2-1-1.3 0-2 .6-2 1.4 0 1.9 4.4 1 4.4 3 0 .8-.8 1.5-2.3 1.5-1 0-1.9-.4-2.3-1.1"/></svg>
           </span>
           <span class="panel-tile-label">Presupuesto express</span>
+        </button>
+        <button type="button" class="panel-tile panel-tile-grid tile-ordenes hidden" id="tileOrdenesBtn">
+          <span class="panel-tile-icon-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 17c1.5-5 3-5 3-2s1.8 1 3.5 0"/></svg>
+          </span>
+          <span class="panel-tile-label">Órdenes a firmar</span>
+          <span class="panel-tile-count hidden" id="ordenesBadge">0</span>
         </button>
         <button type="button" class="panel-tile panel-tile-grid tile-tareas hidden" id="tileTareasBtn">
           <span class="panel-tile-icon-badge">
@@ -1995,6 +2002,17 @@
     </div>
   </section>
 
+  <!-- ÓRDENES A FIRMAR por el cliente (ordenes-ui.js) -->
+  <section class="screen" id="screen-ordenes">
+    <div class="review-scroll">
+      <p class="hint-eyebrow review-eyebrow">ÓRDENES A FIRMAR</p>
+      <div id="ordenesRaizApp"></div>
+    </div>
+    <div class="action-bar">
+      <button class="btn btn-secondary" id="volverDeOrdenesBtn" type="button">Volver</button>
+    </div>
+  </section>
+
   <!-- TAREAS (tablero de la oficina, ver tareas.js) -->
   <section class="screen" id="screen-tareas">
     <div class="review-scroll">
@@ -3088,6 +3106,8 @@
 <script src="tareas-voz.js"></script>
 <script src="tareas-avatares.js"></script>
 <script src="tareas.js"></script>
+<script src="orden-doc.js"></script>
+<script src="ordenes-ui.js"></script>
 <script src="app.js"></script>
 <script src="entregas-llaves.js"></script>
 <script>
