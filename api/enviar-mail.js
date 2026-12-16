@@ -555,6 +555,54 @@ module.exports = async (req, res) => {
         ${datos.nota ? `<p style="background:#F4F5F0;border-radius:8px;padding:10px 12px;"><b>Nota de SAT:</b> ${escapeHtml(datos.nota)}</p>` : ""}
         ${datos.portal ? `<p><a href="${escapeHtml(datos.portal)}" style="color:#B9850A;font-weight:700;">Ver tus pedidos en el portal</a></p>` : ""}
         <p style="color:#6B7680;font-size:13px;">SAT · Seguridad electrónica · www.sat365.com.ar — Este es un aviso automático, no hace falta responderlo.</p>`;
+    } else if (tipo === "orden_enviar" || tipo === "orden_firmada_cliente" || tipo === "orden_firmada_sat" || tipo === "orden_cambio") {
+      // Órdenes de trabajo a firmar por el cliente (lib/ordenes.js).
+      const alCliente = tipo === "orden_enviar" || tipo === "orden_firmada_cliente";
+      destinatario = alCliente ? datos.email : process.env.ORDENES_AVISO_EMAIL || "administracion@sat365.com.ar";
+      if (alCliente && !esEmailValido(destinatario)) { res.status(400).json({ error: "El mail del cliente no tiene un formato válido" }); return; }
+      const h = (v) => escapeHtml(v == null ? "" : v);
+      const fila = (k, v) => (v ? `<tr><td style="padding:4px 12px 4px 0;color:#6B7680;vertical-align:top;">${h(k)}</td><td style="padding:4px 0;"><b>${h(v)}</b></td></tr>` : "");
+      const resumen = `<table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${alCliente ? "" : fila("Cliente", datos.cliente)}${fila("Trabajo", datos.tipo_trabajo)}${fila("Domicilio", datos.direccion)}${alCliente ? "" : fila("Teléfono", datos.telefono)}${fila("Total", datos.total)}${fila("Anticipo", datos.anticipo)}</table>`;
+      const saludo = `<p>Hola ${h(String(datos.firmo || datos.firmante || "").split(" ")[0])},</p>`;
+      if (tipo === "orden_enviar") {
+        asunto = `Orden de trabajo ${datos.numero} para firmar - SAT`;
+        html = `
+          ${saludo}
+          <p>Te pasamos la orden con el trabajo que nos pediste. Revisala y, si está todo bien, firmala desde el celular o la computadora. No hace falta instalar nada.</p>
+          ${resumen}
+          <p style="margin:22px 0;"><a href="${h(datos.link)}" style="background:#FFC033;color:#191816;padding:14px 22px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block;">Ver y firmar la orden</a></p>
+          <p>Se puede firmar hasta el <b>${h(datos.vence)}</b>. Si hay algo para corregir, en la misma página podés pedir el cambio.</p>
+          <p style="color:#6B7680;font-size:13px;">Si no pediste este trabajo, no firmes y escribinos a administracion@sat365.com.ar.</p>
+        `;
+      } else if (tipo === "orden_firmada_cliente") {
+        asunto = `Tu orden de trabajo ${datos.numero} firmada - SAT`;
+        html = `
+          ${saludo}
+          <p>Gracias por confirmar el trabajo. Te dejamos adjunta tu copia firmada.</p>
+          ${resumen}
+          <p>${datos.anticipo ? `Para agendarlo falta el anticipo de <b>${h(datos.anticipo)}</b>. Apenas se acredite, te contactamos para coordinar el día.` : "Te vamos a contactar para coordinar el día."}</p>
+          <p>Si necesitás cambiar algo, escribinos a administracion@sat365.com.ar.</p>
+        `;
+      } else if (tipo === "orden_firmada_sat") {
+        asunto = `Orden firmada: ${datos.cliente}, ${datos.numero}`;
+        html = `
+          <h2 style="margin-top:0;">${h(datos.cliente)} firmó la orden ${h(datos.numero)}</h2>
+          <p>Firmó ${h(datos.firmo)}, DNI ${h(datos.dni)}, el ${h(datos.fecha)}. La orden la cargó ${h(datos.por)}.</p>
+          ${resumen}
+          <p><b>Falta:</b> ${datos.anticipo ? "acreditar el anticipo y agendar" : "agendar"} el trabajo.</p>
+          <p style="color:#6B7680;font-size:13px;">Va adjunto el PDF firmado. También queda en el panel, en Órdenes a firmar.</p>
+        `;
+      } else {
+        asunto = `Pide un cambio: ${datos.cliente}, orden ${datos.numero}`;
+        html = `
+          <h2 style="margin-top:0;">${h(datos.cliente)} pidió un cambio en la orden ${h(datos.numero)}</h2>
+          <p style="background:#FFF3D1;padding:12px 14px;">${h(datos.texto)}</p>
+          ${resumen}
+          <p>Para corregirla y mandársela de nuevo: panel, Órdenes a firmar. La orden la cargó ${h(datos.por)}.</p>
+        `;
+      }
+      html = `<div style="font-family:${FUENTE};font-size:15px;line-height:1.5;color:${C.tinta};max-width:600px;">${html}</div>`;
+      asunto = asunto.replace(/[\r\n]+/g, " ").slice(0, 200);
     } else if (tipo === "cliente") {
       destinatario = datos.cliente_email;
       if (!destinatario) {
@@ -581,7 +629,7 @@ module.exports = async (req, res) => {
     // sigue por SMTP porque es entrega interna (no sale de Ferozo).
     // Adjuntos (por ahora, la foto del DNI de una denuncia de llave robada).
     const adjuntos = (Array.isArray(datos.adjuntos) ? datos.adjuntos : []).filter((a) => a && a.nombre && a.base64).slice(0, 2);
-    const externo = ["cliente", "aviso_gestion", "constancia_registro", "constancia_pedido", "restablecer_clave", "campana_admin", "robo_llave_admin", "robo_llave_titular"].includes(tipo)
+    const externo = ["cliente", "aviso_gestion", "constancia_registro", "constancia_pedido", "restablecer_clave", "campana_admin", "robo_llave_admin", "robo_llave_titular", "orden_enviar", "orden_firmada_cliente"].includes(tipo)
       || ((tipo === "robo_llave_estacion" || tipo === "robo_llave_cierre") && !datos.prueba);
     if (externo && process.env.RESEND_API_KEY) {
       const resendRes = await fetch("https://api.resend.com/emails", {
@@ -608,7 +656,7 @@ module.exports = async (req, res) => {
       to: destinatario,
       subject: asunto,
       html: envolverDocumento(html),
-      ...(adjuntos.length ? { attachments: adjuntos.map((a) => ({ filename: a.nombre, content: Buffer.from(a.base64, "base64"), contentType: "image/jpeg" })) } : {}),
+      ...(adjuntos.length ? { attachments: adjuntos.map((a) => ({ filename: a.nombre, content: Buffer.from(a.base64, "base64"), contentType: a.tipo || "image/jpeg" })) } : {}),
     });
 
     res.status(200).json({ ok: true });

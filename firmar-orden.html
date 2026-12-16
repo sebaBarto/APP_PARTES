@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orden de trabajo - SAT</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#191816">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/barlow-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600 700; font-display: swap; src: url('/vendor/fonts/barlow-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/barlow-semi-condensed-latin-700-normal.woff2') format('woff2'); }
+* { box-sizing: border-box; }
+:root { color-scheme: light; }
+body { margin: 0; background: #E7E3D9; color: #191816; font: 17px/1.5 Barlow, system-ui, sans-serif; }
+h1, h2, h3 { font-family: 'Barlow Semi Condensed', Barlow, sans-serif; line-height: 1.12; margin: 0; }
+h1 { font-size: 30px; } h2 { font-size: 26px; } p { margin: 6px 0; }
+header { background: #191816; border-bottom: 6px solid #FFC033; }
+header div { max-width: 720px; margin: auto; padding: 14px 18px; display: flex; align-items: center; gap: 14px; color: #fff; font-weight: 600; }
+header img { width: 88px; }
+main { max-width: 720px; margin: 0 auto; background: #fff; min-height: 70vh; }
+section { padding: 24px 18px; }
+.gris { color: #5C5850; font-size: 15px; }
+#doc h3 { font-size: 20px; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #FFC033; }
+#doc dl { display: grid; grid-template-columns: minmax(104px, .4fr) 1fr; gap: 5px 12px; margin: 0; }
+#doc dt { color: #5C5850; } #doc dd { margin: 0; overflow-wrap: anywhere; } #doc .od-total { font-weight: 600; font-size: 21px; }
+#doc table { width: 100%; border-collapse: collapse; } #doc th, #doc td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-bottom: 1px solid #E4E0D6; overflow-wrap: anywhere; } #doc th { color: #5C5850; font-weight: 600; font-size: 15px; }
+#doc ol { margin: 0; padding-left: 24px; } #doc li { margin: 7px 0; }
+#firmar { border-top: 8px solid #191816; }
+label { display: block; font-weight: 600; margin: 16px 0 4px; }
+label.acepto { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; background: #FFF3D1; padding: 14px; }
+.acepto input { width: 26px; height: 26px; flex: none; margin: 0; accent-color: #191816; }
+input:not([type=checkbox]), textarea { width: 100%; min-height: 50px; padding: 11px 12px; font: inherit; color: inherit; background: #fff; border: 1.5px solid #8A857A; border-radius: 6px; }
+canvas { display: block; width: 100%; height: 190px; border: 1.5px dashed #8A857A; border-radius: 6px; background: #FFFDF6; touch-action: none; cursor: crosshair; }
+button, .boton { font: inherit; font-weight: 600; min-height: 50px; padding: 12px 20px; border: 1.5px solid #191816; border-radius: 6px; background: #fff; color: #191816; cursor: pointer; text-decoration: none; display: inline-block; }
+.si { background: #FFC033; border-color: #FFC033; } button:disabled { opacity: .55; }
+:focus-visible { outline: 3px solid #2E86DE; outline-offset: 2px; }
+.fila { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.err { color: #84240F; background: #FFD9CE; padding: 12px 14px; border-radius: 6px; font-weight: 600; } .err:empty { display: none; }
+.cartel { background: #FFF3D1; } .cartel.ok { background: #CDEBD6; } .cartel.mal { background: #FFD9CE; }
+footer { max-width: 720px; margin: auto; padding: 20px 18px 40px; font-size: 15px; color: #4A463F; } footer a { color: inherit; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><div><img src="/icons/logo.png" alt="SAT"><span>Orden de trabajo</span></div></header>
+<main>
+  <section class="cartel" id="cartel" role="status"><h2 id="cartelTit">Abriendo tu orden…</h2><p id="cartelTxt"></p><div class="fila" id="cartelBot"></div></section>
+  <section id="doc" hidden></section>
+  <section id="firmar" hidden>
+    <h2>Firmá la orden</h2>
+    <form id="form" novalidate>
+      <label class="acepto"><input type="checkbox" id="acepta"><span><span id="conf"></span> Leí el derecho de arrepentimiento.</span></label>
+      <label for="nombre">Nombre y apellido</label><input id="nombre" autocomplete="name" maxlength="100">
+      <label for="dni">DNI</label><input id="dni" inputmode="numeric" maxlength="12">
+      <label for="mail">Mail para recibir tu copia</label><input id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="150">
+      <label id="lienzoLab">Tu firma, con el dedo o el mouse</label><canvas id="lienzo" aria-labelledby="lienzoLab"></canvas>
+      <p class="err" id="err" role="alert" style="margin-top:14px;"></p>
+      <div class="fila"><button type="submit" class="si" id="btnFirmar">Firmar la orden</button><button type="button" id="btnBorrar">Borrar la firma</button><button type="button" id="btnCambio">Pedir un cambio</button></div>
+    </form>
+  </section>
+  <section id="cambio" hidden>
+    <h2>¿Qué hay que cambiar?</h2>
+    <label for="texto">Contanos qué está mal o qué falta</label><textarea id="texto" rows="4" maxlength="1000"></textarea>
+    <p class="err" id="err2" role="alert" style="margin-top:14px;"></p>
+    <div class="fila"><button type="button" class="si" id="btnMandar">Enviar a SAT</button><button type="button" id="btnVolver">Volver a la firma</button></div>
+  </section>
+</main>
+<footer>SAT, Seguridad Electrónica. Bv. Avellaneda 404, Rosario.<br>¿Dudas? Escribinos a <a href="mailto:administracion@sat365.com.ar">administracion@sat365.com.ar</a></footer>
+<script src="/orden-doc.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const t = new URLSearchParams(location.search).get("t") || "";
+  const API = "/api/datos?publico=orden_firma&t=" + encodeURIComponent(t);
+  let orden = null;
+
+  function cartel(clase, titulo, texto, boton) {
+    $("cartel").hidden = false; $("cartel").className = "cartel " + clase;
+    $("cartelTit").textContent = titulo; $("cartelTxt").textContent = texto || "";
+    $("cartelBot").innerHTML = ""; if (boton) $("cartelBot").appendChild(boton);
+  }
+  async function pedir(cuerpo) {
+    let r;
+    try { r = await fetch(API, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : { cache: "no-store" }); } catch (e) { throw Object.assign(new Error("No hay conexión. Revisá internet y probá de nuevo."), { red: true }); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.error || "No se pudo completar. Probá de nuevo en un rato."), { status: r.status });
+    return d;
+  }
+  function mostrar(d, sinCopia) {
+    orden = d;
+    document.title = "Orden " + d.numero + " - SAT";
+    $("doc").hidden = false;
+    $("doc").innerHTML = `<h1>Orden de trabajo ${OrdenDoc.esc(d.numero)}</h1><p class="gris">Emitida el ${OrdenDoc.esc(d.fecha)}</p>` + OrdenDoc.html(d.secciones);
+    $("firmar").hidden = d.estado !== "pendiente"; $("cambio").hidden = true;
+    if (d.estado === "firmada") {
+      const a = document.createElement("a"); a.className = "boton si"; a.href = API + "&pdf=1"; a.textContent = "Descargar PDF firmado"; a.setAttribute("download", "");
+      cartel("ok", "Orden firmada", `Firmó ${d.firma.nombre} el ${d.firma.fecha}. ` + (sinCopia ? "No pudimos mandarte el mail con la copia: descargala desde acá." : `Te mandamos una copia a ${d.firma.mail}.`), a);
+    } else if (d.estado === "cambio") cartel("", "Recibimos tu pedido de cambio", "SAT va a corregir la orden y te manda una nueva para firmar.");
+    else if (d.estado === "vencida") cartel("mal", "Esta orden venció", `Se podía firmar hasta el ${d.vence}. Pedile a SAT que te la mande de nuevo.`);
+    else {
+      $("cartel").hidden = true;
+      $("conf").textContent = d.confirmacion;
+      if (!$("mail").value) $("mail").value = d.mail || "";
+      preparar();
+    }
+  }
+  // Si no hubo respuesta, puede que igual se haya guardado: se vuelve a preguntar antes de dar error.
+  async function confirmarEstado() { try { const d = await pedir(); if (d.estado !== "pendiente") { mostrar(d); scrollTo(0, 0); return true; } if (d.huella !== orden.huella) { mostrar(d); scrollTo(0, 0); cartel("", "La orden cambió", "Esta es la versión nueva. Revisala antes de firmar."); return true; } } catch (e) { /* sin red */ } return false; }
+
+  // ---------- Firma en pantalla ----------
+  const c = $("lienzo"), g = c.getContext("2d");
+  let tinta = 0, ultimo = null, ancho = 0;
+  function preparar() {
+    const r = c.getBoundingClientRect(); if (!r.width) return;
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    ancho = r.width; c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
+    g.setTransform(k, 0, 0, k, 0, 0); g.lineWidth = 2.6; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#191816"; tinta = 0;
+  }
+  const punto = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); ultimo = punto(e); $("err").textContent = ""; e.preventDefault(); });
+  c.addEventListener("pointermove", (e) => {
+    if (!ultimo) return;
+    const p = punto(e);
+    g.beginPath(); g.moveTo(...ultimo); g.lineTo(...p); g.stroke();
+    tinta += Math.hypot(p[0] - ultimo[0], p[1] - ultimo[1]); ultimo = p;
+  });
+  ["pointerup", "pointercancel"].forEach((n) => c.addEventListener(n, () => { ultimo = null; }));
+  // Al girar el celular cambia el ancho: hay que volver a firmar (si no, la firma se deforma).
+  addEventListener("resize", () => { if (!$("firmar").hidden && Math.abs(c.getBoundingClientRect().width - ancho) > 2) preparar(); });
+  $("btnBorrar").addEventListener("click", preparar);
+
+  $("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nombre = $("nombre").value.trim(), dni = $("dni").value.replace(/\D/g, ""), mail = $("mail").value.trim();
+    const falta = !$("acepta").checked ? ["Marcá la casilla para confirmar que estás de acuerdo.", "acepta"] : nombre.split(/\s+/).length < 2 ? ["Escribí tu nombre y apellido.", "nombre"] : dni.length < 7 || dni.length > 8 ? ["Revisá el DNI: tiene que tener 7 u 8 números.", "dni"] : !OrdenDoc.mailValido(mail) ? ["Escribí un mail válido: ahí te mandamos tu copia.", "mail"] : tinta < 60 ? ["Falta tu firma en el recuadro.", ""] : null;
+    $("err").textContent = falta ? falta[0] : "";
+    if (falta) { if (falta[1]) $(falta[1]).focus(); return; }
+    const b = $("btnFirmar"); b.disabled = true; b.textContent = "Firmando…";
+    try {
+      const d = await pedir({ accion: "firmar", acepta: true, nombre, dni, mail, huella: orden.huella, firma: c.toDataURL("image/png") });
+      mostrar(d.orden, d.copia_enviada === false); scrollTo(0, 0);
+    } catch (e) {
+      if ((e.red || e.status >= 409) && await confirmarEstado()) return;
+      $("err").textContent = e.message;
+    } finally { b.disabled = false; b.textContent = "Firmar la orden"; }
+  });
+  $("btnCambio").addEventListener("click", () => { $("firmar").hidden = true; $("cambio").hidden = false; $("texto").focus(); });
+  $("btnVolver").addEventListener("click", () => { $("cambio").hidden = true; $("firmar").hidden = false; if (!tinta) preparar(); });
+  $("btnMandar").addEventListener("click", async () => {
+    const texto = $("texto").value.trim();
+    $("err2").textContent = texto.length < 3 ? "Escribí qué hay que cambiar." : "";
+    if (texto.length < 3) return;
+    const b = $("btnMandar"); b.disabled = true;
+    try { const d = await pedir({ accion: "cambio", texto }); mostrar(d.orden); scrollTo(0, 0); } catch (e) { if (!(e.red && await confirmarEstado())) $("err2").textContent = e.message; } finally { b.disabled = false; }
+  });
+
+  pedir().then((d) => mostrar(d)).catch((e) => cartel("mal", e.status === 404 ? "No encontramos la orden" : "No se pudo abrir", e.message));
+})();
+</script>
+</body>
+</html>

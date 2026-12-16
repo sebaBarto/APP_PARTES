@@ -399,3 +399,17 @@ Invoke-RestMethod -Uri "https://sat-backend.gsigalovsky.workers.dev/api/config" 
   7 gratuito) usando `backup/restaurar-d1.ps1` desde la carpeta sat-backend-d1: exporta antes, anota el
   bookmark para deshacer, pide escribir VOLVER. `backup/backup-d1.ps1` exporta la base a .sql (nombre
   correcto de la base: `sat-servicios-db`).
+
+---
+
+## Órdenes a firmar por el cliente (v5.11.0)
+
+La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma desde una página pública.
+
+- **Pantalla de la oficina:** `ordenes-ui.js`, la misma en la APP (tile) y en el panel (Administración → Órdenes a firmar). Solo con permiso «Panel de Administración». Desde Presupuesto express: «Enviar a firmar» / «A firmar».
+- **Documento:** `orden-doc.js`. Textos, condiciones y valores iniciales (anticipo 50 %, garantía 12 meses, 3 días para firmar) están solo ahí.
+- **Cliente:** `firmar-orden.html` → `pedido.sat365.com.ar/firmar?t=<token>`.
+- **Servidor:** `lib/ordenes.js` por `api/datos.js` (`coleccion=ordenes` y `publico=orden_firma`); PDF en `lib/pdf-orden.js`; mails en `api/enviar-mail.js` (`orden_*`).
+- **Datos (repo privado):** `ordenes-firma.json` y `ordenes/*.pdf`. No usa D1: no hay migración.
+- **Mail de aviso:** administracion@sat365.com.ar (se cambia con la variable opcional `ORDENES_AVISO_EMAIL`).
+- Firmada no se modifica: va un adicional. Al corregir una orden cambia el token y el enlace anterior deja de servir.

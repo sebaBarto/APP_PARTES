@@ -315,6 +315,7 @@
   #tabEmergenciaBtn:not(.active) .tab-icon { color: var(--acc-alert); }
   #tabInstalacionesBtn:not(.active) .tab-icon { color: var(--acc-orange); }
   #tabEncuestasBtn:not(.active) .tab-icon { color: var(--acc-lime); }
+  #tabOrdenesBtn:not(.active) .tab-icon { color: var(--acc-indigo); }
   #tabComodatosBtn:not(.active) .tab-icon { color: var(--acc-purple); }
   #tabNotasBtn:not(.active) .tab-icon { color: var(--acc-magenta); }
   #tabRegistroLlavesBtn:not(.active) .tab-icon { color: var(--acc-goldenrod); }
@@ -1457,6 +1458,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       <button type="button" class="tab-btn" id="tabPlanosBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M9 9v12M14 3v6M9 15h5"/></svg></span>Planos</button>
       <button type="button" class="tab-btn" id="tabInstalacionesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/><circle cx="8" cy="9" r="1"/><circle cx="12" cy="9" r="1"/><circle cx="16" cy="9" r="1"/></svg></span>Instalaciones</button>
       <button type="button" class="tab-btn" id="tabEncuestasBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="12" r="10"/></svg></span>Satisfacción</button>
+      <button type="button" class="tab-btn" id="tabOrdenesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 17c1.5-5 3-5 3-2s1.8 1 3.5 0"/></svg></span>Órdenes a firmar<span class="tab-badge hidden" id="ordenesTabBadge">0</span></button>
       <button type="button" class="tab-btn" id="tabComodatosBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Comodatos</button>
       <button type="button" class="tab-btn" id="tabNotasBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v13H8l-4 4z"/><path d="M8 9h8M8 13h5"/></svg></span>Notas</button>
       <button type="button" class="tab-btn" id="tabSeguimientosBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 C7 8 5 12 5 15 a7 7 0 0 0 14 0 C19 12 17 8 12 2 Z"/><circle cx="12" cy="15" r="2.5"/></svg></span>Seguimientos</button>
@@ -2430,6 +2432,12 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       </div>
     </div>
 
+    <div id="panelOrdenes" class="hidden">
+      <h1>Órdenes a firmar</h1>
+      <p class="subtitle">El cliente confirma y firma lo que pidió desde un enlace. Al firmar queda el PDF acá y sale por mail a administración y al cliente.</p>
+      <div class="card"><div id="ordenesRaizAdmin"></div></div>
+    </div>
+
     <div id="panelComodatos" class="hidden">
       <h1>Comodatos</h1>
       <p class="subtitle">
@@ -3096,6 +3104,8 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
 <script src="equipo-utils.js"></script>
 <script src="linea-tiempo-ui.js"></script>
 <script src="cruce-llaves.js"></script>
+<script src="orden-doc.js"></script>
+<script src="ordenes-ui.js"></script>
 <script>
 // ==== CONFIGURACIÓN ====
 // Pase de la sesión de oficina: lo entrega el servidor al entrar con la
@@ -3393,6 +3403,7 @@ const TABS = [
   { btn: tabPlanosBtn, panel: panelPlanos, onShow: () => { consultarEstadoSincronizacionPlanos(); cargarPlanosAdmin(); cargarCroquisAdmin(); } },
   { btn: tabInstalacionesBtn, panel: panelInstalaciones, onShow: () => cargarInstalacionesAdmin() },
   { btn: tabEncuestasBtn, panel: panelEncuestas, onShow: () => cargarEncuestasAdmin() },
+  { btn: document.getElementById("tabOrdenesBtn"), panel: document.getElementById("panelOrdenes"), onShow: () => { window.Ordenes.montar(document.getElementById("ordenesRaizAdmin")); window.Ordenes.mostrar(); } },
   { btn: tabComodatosBtn, panel: panelComodatos, onShow: () => cargarComodatosAdmin() },
   { btn: tabNotasBtn, panel: panelNotas, onShow: () => cargarNotasAdmin() },
   { btn: tabErroresBtn, panel: panelErrores, onShow: () => cargarErroresAdmin() },
@@ -3426,7 +3437,7 @@ TABS.forEach(({ btn, panel, onShow }) => {
 const GRUPOS_MENU = [
   ["", ["tabInicioBtn"]],
   ["Día a día", ["tabTareasBtn", "tabServiciosBtn", "tabCronogramaBtn", "tabCoordinacionBtn", "tabEmergenciaBtn", "tabSeguimientosBtn", "tabSemaforoBtn", "tabBateriasBtn", "tabNotasBtn"]],
-  ["Administración", ["tabRendicionesBtn", "tabVencimientosBtn", "tabComodatosBtn", "tabInstalacionesBtn", "tabEncuestasBtn"]],
+  ["Administración", ["tabOrdenesBtn", "tabRendicionesBtn", "tabVencimientosBtn", "tabComodatosBtn", "tabInstalacionesBtn", "tabEncuestasBtn"]],
   ["SIMs", ["tabSimsBtn", "tabSimsInstaladasBtn", "tabSimsControlBtn"]],
   ["Flota y herramientas", ["tabStockBtn", "tabVehiculosBtn", "tabHerramientasBtn"]],
   ["Clientes", ["tabClientesBtn", "tabMiSatBtn", "tabClavesClienteBtn", "tabRegistroLlavesBtn", "tabPlanosBtn"]],
@@ -4068,6 +4079,8 @@ function entrarAlPanel() {
   cargarEmergenciasAdmin();
   if (typeof abrirInicioAdmin === "function") abrirInicioAdmin();
   tareasAlEntrarAdmin();
+  window.Ordenes.alContar = (n) => { const b = document.getElementById("ordenesTabBadge"); b.textContent = n; b.classList.toggle("hidden", !n); };
+  window.Ordenes.contar();
 }
 // ---------- Tareas (tablero de la oficina, ver tareas.js y lib/tareas.js) ----------
 function tareasIniciarAdmin() {
