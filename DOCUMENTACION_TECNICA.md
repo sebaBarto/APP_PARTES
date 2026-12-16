@@ -413,3 +413,14 @@ La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma des
 - **Datos (repo privado):** `ordenes-firma.json` y `ordenes/*.pdf`. No usa D1: no hay migración.
 - **Mail de aviso:** administracion@sat365.com.ar (se cambia con la variable opcional `ORDENES_AVISO_EMAIL`).
 - Firmada no se modifica: va un adicional. Al corregir una orden cambia el token y el enlace anterior deja de servir.
+
+---
+
+## Batería baja avisada por mail (v5.12.0)
+
+`lib/mail-estacion.js` lee la casilla ventas@ por IMAP **en solo lectura** y saca los avisos de batería baja de Security 24. La regla «bateria» de `lib/tareas-auto.js` arma las tarjetas en el tablero «Servicios Técnicos».
+
+- **Cada cuánto:** el workflow `recordatorios.yml` llama cada 10 minutos a `/api/cron-diario?solo=mails`. A mano: Tareas → ⚡ Automáticas → Batería baja → Revisar ahora.
+- **Vercel:** `MAIL_ESTACION_CLAVE` (obligatoria; sin ella no hace nada). Opcionales: `MAIL_ESTACION_USUARIO` (ventas@sat365.com.ar) y `MAIL_ESTACION_HOST` (si falta, usa `SMTP_HOST`).
+- **Reenvíos:** cada aviso se identifica por abonado y hora original de la estación, así un reenvío no cuenta como REITERADO.
+- **Hasta dónde se leyó:** `mail-estacion.json` en el repo de datos. Se borra para volver a leer los últimos 7 días (no duplica tarjetas).

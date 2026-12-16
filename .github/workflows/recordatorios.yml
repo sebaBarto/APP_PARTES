@@ -3,7 +3,7 @@
 # cumplieron la hora (ver lib/recordatorios.js). No necesita claves: el
 # servidor solo manda los recordatorios vencidos que guardó la propia APP.
 # GitHub puede atrasar unos minutos las tareas programadas.
-name: Recordatorios pospuestos
+name: Recordatorios y avisos de la estación
 
 on:
   schedule:
@@ -20,3 +20,6 @@ jobs:
       - name: Mandar los recordatorios vencidos
         run: |
           curl -fsS --max-time 60 "https://app-partes-sat15.vercel.app/api/cron-diario?solo=recordatorios" || echo "No respondió (se reintenta en la próxima vuelta)"
+      - name: Revisar los mails de batería baja de la estación
+        run: |
+          curl -fsS --max-time 60 "https://app-partes-sat15.vercel.app/api/cron-diario?solo=mails" || echo "No se pudo revisar (se reintenta en la próxima vuelta)"
