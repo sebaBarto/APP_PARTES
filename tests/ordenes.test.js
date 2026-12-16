@@ -151,3 +151,20 @@ test("ordenes: documento — montos, textos raros y PDF largo", async () => {
   const t = tokenDe(c), h = (await cliente(gh, t)).data.huella;
   assert.strictEqual((await cliente(gh, t, { ...FIRMA, huella: h })).status, 200);
 });
+
+test("ordenes: precio global — el cliente ve un solo importe, sin el detalle", async () => {
+  const gh = ghFalso(), c = await crear(gh, { solo_global: true, precio_global: "500.000", ajuste: -123 });
+  assert.strictEqual(c.status, 200, JSON.stringify(c.data));
+  const t = tokenDe(c), v = (await cliente(gh, t)).data, texto = JSON.stringify(v);
+  const precio = v.secciones.find((s) => s.titulo === "Precio y pago").datos;
+  assert.deepStrictEqual(precio.slice(0, 4), [["Precio global", "$ 500.000"], ["IVA", "Final, IVA incluido"], ["Anticipo 50%", "$ 250.000"], ["Saldo al finalizar", "$ 250.000"]]);
+  assert.ok(!/310\.?000|140\.?000|Mano de obra|"Materiales"|redondeo/.test(texto), "no se filtra el detalle");
+  assert.strictEqual((await cliente(gh, t, { ...FIRMA, huella: v.huella })).status, 200);
+  const x = await crear(gh, { solo_global: true, precio_global: 500000, iva: "mas_mo" });
+  assert.strictEqual(x.status, 400); assert.match(x.data.error, /IVA/);
+  assert.strictEqual((await crear(gh, { solo_global: true, precio_global: "" })).status, 400);
+});
+test("ordenes: sin el tilde, el documento queda igual que antes (no cambia lo que ya se mandó)", () => {
+  const s = D.secciones(D.limpiar(ORDEN), "2026-12-19").find((x) => x.titulo === "Precio y pago").datos;
+  assert.deepStrictEqual(s, [["Materiales", "$ 310.000"], ["Mano de obra", "$ 140.000"], ["Total", "$ 450.000"], ["IVA", "Final, IVA incluido"], ["Anticipo 50%", "$ 225.000"], ["Saldo al finalizar", "$ 225.000"]]);
+});

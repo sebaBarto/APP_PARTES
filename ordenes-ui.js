@@ -130,10 +130,12 @@
       <div class="o-botones"><button type="button" class="o-b o-s" data-a="item">Agregar equipo</button></div>
       <label for="ord_no_incluye">No incluye</label><textarea id="ord_no_incluye" data-c="no_incluye">${esc(o.no_incluye)}</textarea>
       <h3>Precio y condiciones</h3>
-      <div class="o-2">${campo("materiales", "Materiales $", 'inputmode="decimal"')}${campo("mano_obra", "Mano de obra $", 'inputmode="decimal"')}${select("iva", "IVA", Object.entries(D.IVAS))}${campo("anticipo", "Anticipo %", 'inputmode="numeric"')}${campo("forma_pago", "Forma de pago", 'placeholder="Opcional"')}${campo("abono", "Abono mensual $", 'inputmode="decimal" placeholder="Opcional"')}${campo("garantia", "Garantía, en meses", 'inputmode="numeric"')}${campo("validez", "Días para firmar", 'inputmode="numeric"')}</div>
+      <label class="o-check"><input type="checkbox" id="ord_solo_global" ${o.solo_global ? "checked" : ""}> Mostrar solo un precio global</label>
+      ${o.solo_global ? '<p class="o-sub">El cliente no ve el detalle de materiales y mano de obra.</p>' : ""}
+      <div class="o-2">${o.solo_global ? campo("precio_global", "Precio global $", 'inputmode="decimal"') : campo("materiales", "Materiales $", 'inputmode="decimal"') + campo("mano_obra", "Mano de obra $", 'inputmode="decimal"')}${select("iva", "IVA", Object.entries(D.IVAS).filter(([k]) => !o.solo_global || k !== "mas_mo" || o.iva === k).map(([k, n]) => [k, o.solo_global && k === "mas_mo" ? "Elegí una opción" : n]))}${campo("anticipo", "Anticipo %", 'inputmode="numeric"')}${campo("forma_pago", "Forma de pago", 'placeholder="Opcional"')}${campo("abono", "Abono mensual $", 'inputmode="decimal" placeholder="Opcional"')}${campo("garantia", "Garantía, en meses", 'inputmode="numeric"')}${campo("validez", "Días para firmar", 'inputmode="numeric"')}</div>
       <label class="o-check"><input type="checkbox" id="ord_abono_iva" ${o.abono_iva ? "checked" : ""}> El abono es más IVA</label>
       ${campo("plazo", "Plazo del trabajo")}
-      ${o.ajuste ? `<p class="o-sub">Incluye el ajuste por redondeo del presupuesto: ${o.ajuste < 0 ? "- " : ""}${D.pesos(Math.abs(o.ajuste))}. <button type="button" class="o-volver" style="text-decoration:underline;margin:0;" data-a="sinajuste">Sacarlo</button></p>` : ""}
+      ${o.ajuste && !o.solo_global ? `<p class="o-sub">Incluye el ajuste por redondeo del presupuesto: ${o.ajuste < 0 ? "- " : ""}${D.pesos(Math.abs(o.ajuste))}. <button type="button" class="o-volver" style="text-decoration:underline;margin:0;" data-a="sinajuste">Sacarlo</button></p>` : ""}
       <div class="o-total" id="ordTotal">${resumen()}</div>
       <p class="o-err" id="ordErr" role="alert"></p>
       <div class="o-botones"><button type="button" class="o-b" data-a="previa">Ver el documento</button></div>`;
@@ -270,6 +272,16 @@
     if (t.id === "ordBuscar") { q = t.value; $("#ordFilas").innerHTML = filas(); return; }
     if (t.id === "ordCliente") return buscarCliente();
     if (vista !== "form") return;
+    fallo("");
+    if (t.id === "ord_solo_global") {
+      if (o.solo_global === t.checked) return; // «input» y «change» llegan los dos
+      const antes = D.totales(D.limpiar(o)).total;
+      o.solo_global = t.checked;
+      // Arranca con la suma de lo ya cargado. Al destildar vuelven materiales y mano de obra como estaban.
+      if (t.checked && antes > 0) o.precio_global = antes;
+      guardarBorrador(); dibujar(); $(t.checked ? "#ord_precio_global" : "#ord_materiales").focus();
+      return;
+    }
     if (t.id === "ord_abono_iva") o.abono_iva = t.checked;
     else if (d.c) o[d.c] = t.value;
     else if (d.k) o.items[Number(d.i)][d.k] = t.value;
