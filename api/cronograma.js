@@ -14,6 +14,8 @@
 const XLSX = require("xlsx");
 const { getAccessToken } = require("../lib/google-auth");
 const { parsearLibroCronograma } = require("../lib/cronograma-parser");
+const { guardarAgendaNube } = require("../lib/agenda-nube");
+const { enSegundoPlano } = require("../lib/segundo-plano");
 
 const CRONOGRAMA_PATH = "cronograma.json";
 
@@ -131,6 +133,7 @@ module.exports = require("../lib/auditoria").conAuditoria("cronograma", async (r
     try {
       const datos = await leerDesdeDrive();
       guardarRespaldoGitHub(ghHeaders, apiUrl, datos).catch(() => {});
+      enSegundoPlano(guardarAgendaNube(datos)); // copia para el widget de la agenda
       res.status(200).json({ tareas: datos.tareas, tecnicos: datos.tecnicos, fuente: "drive" });
     } catch (err) {
       try {
@@ -161,6 +164,7 @@ module.exports = require("../lib/auditoria").conAuditoria("cronograma", async (r
       }
       if (!Array.isArray(datos.tecnicos)) datos.tecnicos = [];
       await guardarRespaldoGitHub(ghHeaders, apiUrl, datos);
+      await guardarAgendaNube(datos);
       res.status(200).json({ ok: true, count: datos.tareas.length });
     } catch (err) {
       res.status(500).json({ error: "Error interno al guardar el cronograma" });

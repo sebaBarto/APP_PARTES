@@ -122,6 +122,7 @@ Proyecto: `/sat-backend-d1/`. Cada archivo en `src/routes/` es un recurso.
 | `presencias.js` | `/api/presencias-obra` | Llegada/salida en obra (v3.51+). `GET /activa?tecnico=X` para saber si ya está en obra. Rechaza una llegada nueva si hay una sin salida marcada. |
 | `planos.js` | `/api/planos` | Lee/lista del bucket R2. `GET /estado-sincronizacion` (¡registrada ANTES de `/:nombre` en el código, si no el nombre "estado-sincronizacion" se interpretaría como un plano!). |
 | `comodatos.js` | `/api/comodatos` | Simple, sin acciones especiales. |
+| `index.js` (fila única) | `/api/agenda-semana` | Copia del cronograma semanal para el widget de la agenda. La escribe `lib/agenda-nube.js` de la APP cada vez que alguien abre el cronograma. Tabla `agenda_semana`, una sola fila. |
 
 **Todas las rutas exigen** `Authorization: Bearer <SERVICIOS_API_TOKEN>` — chequeado en
 `src/index.js` con un middleware que corre antes que cualquier ruta.
