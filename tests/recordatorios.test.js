@@ -54,3 +54,30 @@ test("Recordar más tarde: se guarda y se manda cuando pasa la hora (y se puede 
   await R.enviarVencidos({ gh, enviar: async () => { const err = new Error("gone"); err.statusCode = 410; throw err; }, ahora: ahora + 10 * 60e3 });
   assert.strictEqual(gh.archivos[R.RUTA].data.length, 0);
 });
+
+test("Recordar más tarde: si lo piden varios a la vez se manda una sola vez", async () => {
+  const gh = ghFalso(), ahora = Date.now(), mandados = [];
+  // Guardado con control de versión, como GitHub: si otro escribió antes, 409.
+  const guardar = gh.escribir;
+  gh.leer = async (r, d) => { await new Promise((ok) => setImmediate(ok)); return gh.archivos[r] ? JSON.parse(JSON.stringify(gh.archivos[r])) : { data: d, sha: null }; };
+  gh.escribir = async (r, data, sha) => { await new Promise((ok) => setImmediate(ok)); const a = gh.archivos[r]; if (a && a.sha !== sha) return { ok: false, status: 409 }; return guardar(r, data, sha); };
+  await R.posponer({ gh, token: R.firmar({ titulo: "Seguro", cuerpo: "vence hoy", url: "/" }, ahora), sub: SUB, minutos: 60, ahora });
+  const r = await Promise.all([1, 2, 3, 4].map(() => R.enviarVencidos({ gh, enviar: async (s, p) => { mandados.push(p); }, ahora: ahora + 61 * 60e3 })));
+  assert.strictEqual(mandados.length, 1);
+  assert.strictEqual(r.reduce((n, x) => n + x.enviados, 0), 1);
+});
+
+test("Recordar más tarde: una falla pasajera se reintenta (hasta 3 veces) y si no se pudo guardar no se manda", async () => {
+  const gh = ghFalso(), ahora = Date.now(), min = (n) => ahora + n * 60e3;
+  await R.posponer({ gh, token: R.firmar({ titulo: "Seguro", cuerpo: "vence hoy", url: "/" }, ahora), sub: SUB, minutos: 60, ahora });
+  const falla = async () => { const e = new Error("caído"); e.statusCode = 503; throw e; };
+  await R.enviarVencidos({ gh, enviar: falla, ahora: min(61) });
+  assert.strictEqual(gh.archivos[R.RUTA].data.length, 1, "queda para reintentar");
+  await R.enviarVencidos({ gh, enviar: falla, ahora: min(67) });
+  await R.enviarVencidos({ gh, enviar: falla, ahora: min(73) });
+  assert.strictEqual(gh.archivos[R.RUTA].data.length, 0, "a la tercera se deja");
+  await R.posponer({ gh, token: R.firmar({ titulo: "Otro", cuerpo: "x", url: "/" }, ahora), sub: SUB, minutos: 60, ahora });
+  let n = 0; const sano = gh.escribir; gh.escribir = async () => ({ ok: false, status: 500 });
+  await R.enviarVencidos({ gh, enviar: async () => { n++; }, ahora: min(61) });
+  assert.strictEqual(n, 0); gh.escribir = sano; assert.strictEqual(gh.archivos[R.RUTA].data.length, 1);
+});
