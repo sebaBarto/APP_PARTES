@@ -138,6 +138,25 @@ test("ordenes: en el panel queda la copia firmada, y se puede mandar por mail y 
   assert.deepStrictEqual(errores, []);
 });
 
+test("ordenes: tilde de precio global en el formulario", async () => {
+  const app = await pagina(390);
+  await app.goto(base + "/");
+  await app.evaluate((t) => { SERVICIOS_API_TOKEN = t; tecnicoLogueado = ""; abrirOrdenes({ nombre: "Panadería Ejemplo", firmante: "Laura Méndez", direccion: "Calle 1", desc: "Trabajo", items: [{ cant: 1, d: "Sirena", u: "" }], materiales: 310000, mano_obra: 140000, iva: "mas_mo" }); }, pase());
+  await app.click("#ord_solo_global");
+  assert.strictEqual(await app.inputValue("#ord_precio_global"), "450000");
+  assert.strictEqual(await app.locator("#ord_materiales, #ord_mano_obra").count(), 0);
+  await app.click('[data-a="previa"]'); assert.match(await app.textContent("#ordErr"), /IVA/);
+  await app.selectOption("#ord_iva", "final"); await app.fill("#ord_precio_global", "440.000");
+  await app.locator("#ord_solo_global").scrollIntoViewIfNeeded(); await foto(app, "11-global-form");
+  await app.click('[data-a="previa"]');
+  const t = await app.textContent(".o-hoja"); assert.match(t, /Precio global\$ 440\.000/); assert.ok(!/Materiales|Mano de obra/.test(t));
+  await app.locator(".o-hoja h3", { hasText: "Precio" }).scrollIntoViewIfNeeded(); await foto(app, "12-global-doc");
+  // Destildar devuelve el detalle como estaba
+  await app.click('[data-a="form"]'); await app.click("#ord_solo_global");
+  assert.deepStrictEqual([await app.inputValue("#ord_materiales"), await app.inputValue("#ord_mano_obra")], ["310000", "140000"]); assert.match(await app.textContent("#ordTotal"), /450\.000/);
+  assert.deepStrictEqual(errores, []);
+});
+
 test("ordenes: desde Presupuesto express llega todo cargado", async () => {
   const app = await pagina(390);
   await app.goto(base + "/");

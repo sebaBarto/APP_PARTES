@@ -408,6 +408,7 @@ La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma des
 
 - **Pantalla de la oficina:** `ordenes-ui.js`, la misma en la APP (tile) y en el panel (Administración → Órdenes a firmar). Solo con permiso «Panel de Administración». Desde Presupuesto express: «Enviar a firmar» / «A firmar».
 - **Documento:** `orden-doc.js`. Textos, condiciones y valores iniciales (anticipo 50 %, garantía 12 meses, 3 días para firmar) están solo ahí.
+- **Precio global:** con el tilde «Mostrar solo un precio global» el documento lleva un único importe; materiales y mano de obra quedan guardados en la orden, solo para la oficina.
 - **Cliente:** `firmar-orden.html` → `pedido.sat365.com.ar/firmar?t=<token>`.
 - **Servidor:** `lib/ordenes.js` por `api/datos.js` (`coleccion=ordenes` y `publico=orden_firma`); PDF en `lib/pdf-orden.js`; mails en `api/enviar-mail.js` (`orden_*`).
 - **Datos (repo privado):** `ordenes-firma.json` y `ordenes/*.pdf`. No usa D1: no hay migración.

@@ -20,6 +20,7 @@
     tipo: "Ampliación", desc: "", items: [{ cant: 1, d: "", u: "" }],
     no_incluye: "Albañilería, pintura, instalación eléctrica de 220 V, internet y trabajos en altura.",
     materiales: "", mano_obra: "", ajuste: 0, iva: "final", abono: "", abono_iva: false,
+    solo_global: false, precio_global: "",
     anticipo: 50, forma_pago: "", garantia: 12, validez: 3, plazo: "A coordinar una vez acreditado el anticipo",
     presupuesto: "", adicional_de: "",
   });
@@ -52,6 +53,8 @@
       items: (Array.isArray(o.items) ? o.items : []).slice(0, 120).map((i) => ({ cant: entre(i && i.cant, 1, 9999), d: t(i && i.d, 300), u: t(i && i.u, 200) })).filter((i) => i.d),
       no_incluye: t(o.no_incluye, 800),
       materiales: plata(o.materiales), mano_obra: plata(o.mano_obra), ajuste: Math.round(numero(o.ajuste)), iva: IVAS[o.iva] ? o.iva : "final",
+      // Precio global: el cliente ve un solo importe. Materiales y mano de obra quedan guardados para la oficina.
+      ...(o.solo_global === true ? { solo_global: true, precio_global: plata(o.precio_global) } : {}),
       abono: plata(o.abono), abono_iva: o.abono_iva === true,
       anticipo: entre(o.anticipo, 0, 100), forma_pago: t(o.forma_pago, 120), garantia: entre(o.garantia, 1, 120), validez: entre(o.validez, 1, 90),
       plazo: t(o.plazo, 200), presupuesto: t(o.presupuesto, 30), adicional_de: t(o.adicional_de, 20),
@@ -67,10 +70,11 @@
     if (!o.desc) return "Contá qué pidió el cliente.";
     if (!o.items.length) return "Cargá al menos un equipo o trabajo.";
     if (totales(o).total <= 0) return "Falta el precio.";
+    if (o.solo_global && o.iva === "mas_mo") return "Con precio global, elegí si el IVA ya está incluido o se suma.";
     return "";
   }
   function totales(o) {
-    const total = numero(o.materiales) + numero(o.mano_obra) + numero(o.ajuste);
+    const total = o.solo_global ? numero(o.precio_global) : numero(o.materiales) + numero(o.mano_obra) + numero(o.ajuste);
     const anticipo = Math.round((total * Math.max(0, Math.min(100, numero(o.anticipo)))) / 100);
     return { total, anticipo, saldo: total - anticipo };
   }
@@ -84,9 +88,12 @@
       { titulo: "Trabajo solicitado", texto: `${o.tipo}${o.adicional_de ? ` de la orden ${o.adicional_de}` : ""}. ${o.desc}` },
       { titulo: "Equipos y ubicación", equipos: o.items.map((i) => [String(i.cant), i.d, i.u || "A definir con el cliente"]) },
       { titulo: "Precio y pago", datos: [
-        ["Materiales", pesos(o.materiales)], ["Mano de obra", pesos(o.mano_obra)],
-        ...(o.ajuste ? [["Ajuste por redondeo", (o.ajuste < 0 ? "- " : "") + pesos(Math.abs(o.ajuste))]] : []),
-        ["Total", pesos(t.total)], ["IVA", IVAS[o.iva]],
+        ...(o.solo_global ? [["Precio global", pesos(t.total)]] : [
+          ["Materiales", pesos(o.materiales)], ["Mano de obra", pesos(o.mano_obra)],
+          ...(o.ajuste ? [["Ajuste por redondeo", (o.ajuste < 0 ? "- " : "") + pesos(Math.abs(o.ajuste))]] : []),
+          ["Total", pesos(t.total)],
+        ]),
+        ["IVA", IVAS[o.iva]],
         ...(hayAnticipo ? [[`Anticipo ${o.anticipo}%`, pesos(t.anticipo)], ["Saldo al finalizar", pesos(t.saldo)]] : [["Anticipo", "Sin anticipo"]]),
         ...(o.forma_pago ? [["Forma de pago", o.forma_pago]] : []),
         ...(o.abono ? [["Abono mensual", pesos(o.abono) + (o.abono_iva ? " + IVA" : "")]] : []),
@@ -110,7 +117,7 @@
   // HTML del documento (vista previa y página del cliente). Las clases las pinta cada página.
   function html(secs) {
     return secs.map((s) => `<h3>${esc(s.titulo)}</h3>` + (
-      s.datos ? `<dl>${s.datos.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === "Total" ? ' class="od-total"' : ""}>${esc(v) || "Sin dato"}</dd>`).join("")}</dl>`
+      s.datos ? `<dl>${s.datos.map(([k, v]) => `<dt>${esc(k)}</dt><dd${k === "Total" || k === "Precio global" ? ' class="od-total"' : ""}>${esc(v) || "Sin dato"}</dd>`).join("")}</dl>`
         : s.equipos ? `<table><thead><tr><th>Cant.</th><th>Equipo</th><th>Ubicación</th></tr></thead><tbody>${s.equipos.map((f) => `<tr>${f.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
           : s.lista ? `<ol>${s.lista.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`
             : `<p>${esc(s.texto)}</p>`)).join("");
