@@ -89,3 +89,16 @@ test("batería baja: si no se pudo guardar, no se da por leído; sin clave avisa
   assert.ok((await correr(gh, [directo])).r.error); assert.ok(!gh.f["mail-estacion.json"]);
   delete process.env.MAIL_ESTACION_CLAVE; assert.ok((await M.leerCasilla({})).sinConfigurar);
 });
+test("batería baja: si el reenvío dice REPETIDO pega la tachuela, también en tarjetas ya cargadas, y no insiste si la sacan", async () => {
+  const gh = ghFalso(), con = (n) => service("318C", "PEREZ EJEMPLO", "16/12/2026 02:04", "miércoles, 16 de diciembre de 2026 2:04", n);
+  await correr(gh, [con("REPETIDO")]);
+  let t = tarjetas(gh)[0]; assert.strictEqual(t.nota.texto, "REITERADO. Último: 16/12 02:04");
+  // La sacan: no vuelve
+  let db = gh.db(); db.tareas[0].nota = null; gh.f["tareas.json"].t = JSON.stringify(db);
+  await correr(gh, [con("REPETIDO")]); assert.ok(!tarjetas(gh)[0].nota);
+  // Cargada antes de que existiera la marca: se pega en la próxima revisión aunque no haya mails nuevos
+  db = gh.db(); delete db.tareas[0].auto.marcada; gh.f["tareas.json"].t = JSON.stringify(db);
+  await correr(gh, []); assert.match(tarjetas(gh)[0].nota.texto, /^REITERADO/);
+  // Y si la estación avisa de nuevo, pasa a decir la cantidad
+  await correr(gh, [notif("318C", "PEREZ EJEMPLO", "17/12/2026", "2026-12-17T13:00:00Z")]); assert.match(tarjetas(gh)[0].nota.texto, /^REITERADO \(2 avisos\)/);
+});
