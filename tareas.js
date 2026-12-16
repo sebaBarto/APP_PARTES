@@ -1340,7 +1340,7 @@
     venc: "Lo que entra en aviso o vence en Vencimientos. Va al responsable si usa el tablero; si no, a quien elijas. Se cierra sola al renovarlo.",
     sims: "Avisos de SIMs que dejan los instaladores y SIMs que figuran en stock y en un cliente a la vez. Se cierra sola al resolverse.",
     emerg: "Emergencias cargadas que nadie marcó como pasadas después de las horas que elijas. Se cierra sola al marcarla.",
-    bateria: "Lee los avisos de batería baja que la estación manda a ventas@ y crea la tarjeta con los datos del cliente. Si vuelven a avisar y sigue abierta, le pega la nota REITERADO. Revisa cada 10 minutos; no toca los mails.",
+    bateria: "Lee los avisos de batería baja que la estación manda a ventas@ y crea la tarjeta con los datos del cliente. Si vuelven a avisar y sigue abierta, le pega la nota REITERADO. Revisa cada 10 minutos mientras haya una APP o un panel abierto; no toca los mails.",
     resumen: "Notificación cada mañana (lun. a sáb., entre las 8 y las 9) a cada uno con sus tareas: abiertas, que vencen hoy, vencidas y para controlar.",
   };
   function editarReglas() {
@@ -1657,7 +1657,23 @@
   // Al iniciar sesión: { acceso } dice si la persona usa el tablero; { cartel } si se mostraron novedades.
   async function alEntrar() {
     try { await cargar(); } catch (e) { return { acceso: false, cartel: false, error: e.message }; }
+    vigilarMails();
     return { acceso: true, cartel: cartel() };
+  }
+  // El programador de GitHub corre solo unas pocas veces por día: mientras alguien de la oficina tenga
+  // abierta la APP o el panel (aunque esté en otra ventana), se pide la revisión de los mails de la
+  // estación cada 10 minutos. Una sola vez por navegador, aunque haya varias pestañas.
+  let timerMails = null;
+  function vigilarMails() {
+    if (timerMails) return;
+    const K = "tareas_mails_ultima", CADA = 10 * 60e3;
+    const pedir = () => {
+      if (navigator.onLine === false) return;
+      try { const u = Number(localStorage.getItem(K)) || 0; if (Date.now() - u < CADA && u <= Date.now()) return; localStorage.setItem(K, String(Date.now())); } catch (e) { return; }
+      fetch("/api/cron-diario?solo=mails", { cache: "no-store" }).catch(() => { /* en la próxima */ });
+    };
+    setTimeout(pedir, 5000);
+    timerMails = setInterval(pedir, 60e3);
   }
   window.Tareas = { iniciar, mostrar, ocultar, alEntrar, contarAvisos, refrescar: async () => { await cargar(); if (visible) render(); } };
 })();

@@ -800,7 +800,10 @@ module.exports = async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (Date.now() - ultimaMails < 4 * 60e3) { res.status(200).json({ ok: true, salteado: true }); return; }
     ultimaMails = Date.now();
-    const r = await require("../lib/tareas-auto").revisarAutomaticas({ forzar: true, soloRegla: "bateria", conMail: true, push: (n, a) => enviarASeleccionados(n, a) });
+    // Se lee de a tandas; si quedaron mails, sigue mientras haya tiempo (si no, en la próxima vuelta).
+    const desde = Date.now();
+    let r;
+    do { r = await require("../lib/tareas-auto").revisarAutomaticas({ forzar: true, soloRegla: "bateria", conMail: true, push: (n, a) => enviarASeleccionados(n, a) }); } while (!r.error && r.mail && !r.mail.error && r.mail.faltan > 0 && Date.now() - desde < 15000);
     const mal = r.error || (r.mail && r.mail.error);
     res.status(mal ? 502 : 200).json({ ok: !mal });
     return;
