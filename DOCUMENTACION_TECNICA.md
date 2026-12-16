@@ -420,7 +420,7 @@ La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma des
 
 `lib/mail-estacion.js` lee la casilla ventas@ por IMAP **en solo lectura** y saca los avisos de batería baja de Security 24. La regla «bateria» de `lib/tareas-auto.js` arma las tarjetas en el tablero «Servicios Técnicos».
 
-- **Cada cuánto:** cada 10 minutos mientras alguien de la oficina tenga abierta la APP o el panel (`vigilarMails` en `tareas.js`), llamando a `/api/cron-diario?solo=mails`. El workflow `recordatorios.yml` es el respaldo: está programado cada 10 minutos, pero GitHub lo corre solo 2 o 3 veces por día.
+- **Cada cuánto:** cada 10 minutos mientras alguien de la oficina tenga abierta la APP o el panel (`vigilarPedidos` en `tareas.js`, que también pide cada 2 minutos los «Recordar en 1 hora»), llamando a `/api/cron-diario?solo=mails`. El workflow `recordatorios.yml` es el respaldo: está programado cada 10 minutos, pero GitHub lo corre solo 2 o 3 veces por día.
 - **«REPETIDO» en el reenvío:** también pega la tachuela (una vez por tarjeta). A mano: Tareas → ⚡ Automáticas → Batería baja → Revisar ahora.
 - **Vercel:** `MAIL_ESTACION_CLAVE` (obligatoria; sin ella no hace nada). Opcionales: `MAIL_ESTACION_USUARIO` (ventas@sat365.com.ar) y `MAIL_ESTACION_HOST` (si falta, usa `SMTP_HOST`).
 - **Reenvíos:** cada aviso se identifica por abonado y hora original de la estación, así un reenvío no cuenta como REITERADO.

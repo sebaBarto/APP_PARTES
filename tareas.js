@@ -1657,23 +1657,25 @@
   // Al iniciar sesión: { acceso } dice si la persona usa el tablero; { cartel } si se mostraron novedades.
   async function alEntrar() {
     try { await cargar(); } catch (e) { return { acceso: false, cartel: false, error: e.message }; }
-    vigilarMails();
+    vigilarPedidos();
     return { acceso: true, cartel: cartel() };
   }
   // El programador de GitHub corre solo unas pocas veces por día: mientras alguien de la oficina tenga
-  // abierta la APP o el panel (aunque esté en otra ventana), se pide la revisión de los mails de la
-  // estación cada 10 minutos. Una sola vez por navegador, aunque haya varias pestañas.
-  let timerMails = null;
-  function vigilarMails() {
-    if (timerMails) return;
-    const K = "tareas_mails_ultima", CADA = 10 * 60e3;
+  // abierta la APP o el panel (aunque esté en otra ventana), se piden desde acá los mails de la estación
+  // y los «Recordar en 1 hora» que ya cumplieron. Una sola vez por navegador, aunque haya varias pestañas.
+  let timerPedidos = null;
+  const PEDIDOS = [{ solo: "mails", k: "tareas_mails_ultima", cada: 10 * 60e3 }, { solo: "recordatorios", k: "recordatorios_ultima", cada: 2 * 60e3 }];
+  function vigilarPedidos() {
+    if (timerPedidos) return;
     const pedir = () => {
       if (navigator.onLine === false) return;
-      try { const u = Number(localStorage.getItem(K)) || 0; if (Date.now() - u < CADA && u <= Date.now()) return; localStorage.setItem(K, String(Date.now())); } catch (e) { return; }
-      fetch("/api/cron-diario?solo=mails", { cache: "no-store" }).catch(() => { /* en la próxima */ });
+      PEDIDOS.forEach((p) => {
+        try { const u = Number(localStorage.getItem(p.k)) || 0, ya = Date.now(); if (ya - u < p.cada && u <= ya) return; localStorage.setItem(p.k, String(ya)); } catch (e) { return; }
+        fetch("/api/cron-diario?solo=" + p.solo, { cache: "no-store" }).catch(() => { /* en la próxima */ });
+      });
     };
     setTimeout(pedir, 5000);
-    timerMails = setInterval(pedir, 60e3);
+    timerPedidos = setInterval(pedir, 30e3);
   }
   window.Tareas = { iniciar, mostrar, ocultar, alEntrar, contarAvisos, refrescar: async () => { await cargar(); if (visible) render(); } };
 })();
