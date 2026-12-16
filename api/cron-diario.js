@@ -770,6 +770,7 @@ async function chequearPropuestas3d(ghHeaders) {
   return nombres.map((n) => `${n}: ${porVendedor[n].length}`);
 }
 
+let ultimaMails = 0; // dentro de la misma instancia del servidor
 module.exports = async (req, res) => {
   // «⏰ Recordar en 1 hora»: no usan CRON_SECRET. «posponer» solo acepta avisos firmados
   // por este servidor, y «recordatorios» solo manda los que ya cumplieron la hora.
@@ -791,6 +792,17 @@ module.exports = async (req, res) => {
       webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:soporte@sat365.com.ar", process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
       res.status(200).json(await R.enviarVencidos({ gh, enviar: (sub, payload) => webpush.sendNotification(sub, payload) }));
     } catch (e) { res.status(500).json({ error: String(e.message || e).slice(0, 200) }); }
+    return;
+  }
+  // Batería baja avisada por mail: lo pide el workflow cada 10 minutos. No recibe datos ni devuelve
+  // detalles; lo único que puede hacer quien lo llame es adelantar la revisión (y hay un mínimo entre una y otra).
+  if (solo === "mails") {
+    res.setHeader("Cache-Control", "no-store");
+    if (Date.now() - ultimaMails < 4 * 60e3) { res.status(200).json({ ok: true, salteado: true }); return; }
+    ultimaMails = Date.now();
+    const r = await require("../lib/tareas-auto").revisarAutomaticas({ forzar: true, soloRegla: "bateria", conMail: true, push: (n, a) => enviarASeleccionados(n, a) });
+    const mal = r.error || (r.mail && r.mail.error);
+    res.status(mal ? 502 : 200).json({ ok: !mal });
     return;
   }
   const authHeader = req.headers["authorization"] || "";

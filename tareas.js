@@ -312,7 +312,7 @@
     const tot = (t.checklist || []).length, ok = (t.checklist || []).filter((x) => x.ok).length;
     const nAdj = (t.adjuntos || []).length;
     return `<article class="task pr-${t.prioridad} ${t.nota ? "con-nota" : ""} ${nAdj ? "con-adj" : ""}" data-id="${esc(t.id)}" style="--rot:${rotDe(t.id)}deg">
-      ${t.nota ? `<div class="nota-pegada" title="Nota de ${esc(t.nota.por)}: ${esc(t.nota.texto)}"><span class="chinche np-pin" aria-hidden="true"></span><span class="np-t">${esc(t.nota.texto)}</span><small class="np-por">— ${t.nota.por === yo() ? "vos" : esc(t.nota.por)}</small></div>` : ""}
+      ${t.nota ? `<div class="nota-pegada${t.nota.por === "APP SAT" ? " de-app" : ""}" title="Nota de ${esc(t.nota.por)}: ${esc(t.nota.texto)}"><span class="chinche np-pin" aria-hidden="true"></span><span class="np-t">${esc(t.nota.texto)}</span><small class="np-por">— ${t.nota.por === yo() ? "vos" : esc(t.nota.por)}</small></div>` : ""}
       ${nAdj ? `<span class="clip-adj" title="${nAdj} archivo${nAdj === 1 ? "" : "s"} adjunto${nAdj === 1 ? "" : "s"}" aria-label="${nAdj} archivo${nAdj === 1 ? "" : "s"} adjunto${nAdj === 1 ? "" : "s"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5v9.2a4.5 4.5 0 0 1-9 0V5.8a3 3 0 0 1 6 0v9.4a1.5 1.5 0 0 1-3 0V7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>${nAdj > 1 ? `<b>${nAdj}</b>` : ""}</span>` : ""}
       <span class="pin chinche ${t.prioridad}" title="Prioridad ${t.prioridad}"></span>${esMia(t) ? `<i class="mk ${noLeida(t) ? "unread" : ""}"></i>` : ""}
       <span class="tag" style="--tg:${et[0]};--tc:${et[1]}">${esc(t.etiqueta)}</span>${t.auto ? `<span class="auto-tag" title="Cargada automáticamente por la APP SAT">⚡ ${esc(t.auto.regla === "presupuesto" ? "Presupuesto" : String(t.auto.origen || "APP").split(" ")[0])}</span>` : ""}
@@ -1333,13 +1333,14 @@
   }
 
   // ---------- ⚡ tareas automáticas (solo administradores) ----------
-  const ICONOS_REGLA = { presupuesto: "🧾", stock: "📦", venc: "📅", sims: "📶", emerg: "🚨", resumen: "☀️" };
+  const ICONOS_REGLA = { presupuesto: "🧾", stock: "📦", venc: "📅", sims: "📶", emerg: "🚨", bateria: "🔋", resumen: "☀️" };
   const DETALLE_REGLA = {
     presupuesto: "Cuando entra en los servicios pendientes uno de «Serv. Téc. Oficina» o que pide presupuestar o cotizar, crea el post-it con la ficha del cliente.",
     stock: "Artículos del depósito por debajo del mínimo (Stock › Pedidos): una tarea por proveedor. Se tildan solos al marcarlos como pedidos.",
     venc: "Lo que entra en aviso o vence en Vencimientos. Va al responsable si usa el tablero; si no, a quien elijas. Se cierra sola al renovarlo.",
     sims: "Avisos de SIMs que dejan los instaladores y SIMs que figuran en stock y en un cliente a la vez. Se cierra sola al resolverse.",
     emerg: "Emergencias cargadas que nadie marcó como pasadas después de las horas que elijas. Se cierra sola al marcarla.",
+    bateria: "Lee los avisos de batería baja que la estación manda a ventas@ y crea la tarjeta con los datos del cliente. Si vuelven a avisar y sigue abierta, le pega la nota REITERADO. Revisa cada 10 minutos; no toca los mails.",
     resumen: "Notificación cada mañana (lun. a sáb., entre las 8 y las 9) a cada uno con sus tareas: abiertas, que vencen hoy, vencidas y para controlar.",
   };
   function editarReglas() {
@@ -1387,6 +1388,10 @@
             const msg = g.error ? `No pude leer los servicios: <b>${esc(g.error)}</b>`
               : `Leí <b>${g.leidos}</b> servicio(s) pendiente(s), <b>${g.deOficina}</b> para presupuestar (de oficina o que dicen presupuestar/cotizar), y ya tienen su post-it.<br><small>Columna de tipo: <b>${esc(g.columnaTipo || "no la encontré")}</b> · Tipos: ${g.tipos.map(([k, n]) => esc(k) + " (" + n + ")").join(" · ") || "ninguno"}<br>Origen: ${esc(g.archivo || "Drive")}${g.columnaTipo || !(g.columnas || []).length ? "" : "<br>Columnas: " + g.columnas.map(esc).join(", ")}</small>`;
             toast(msg, 12000);
+            return;
+          }
+          if (pr.dataset.probar === "bateria" && r.mail && (r.mail.error || r.mail.sinConfigurar)) {
+            toast(r.mail.sinConfigurar ? "Falta cargar la clave de la casilla en Vercel (MAIL_ESTACION_CLAVE)" : esc(r.mail.error), 12000);
             return;
           }
           toast(pr.dataset.probar === "resumen" ? (r.resumen ? `☀️ Se mandó el resumen a ${r.resumen} persona(s)` : "Hoy ya se mandó el resumen (o nadie tiene tareas)") : r.nuevas ? `⚡ Se cargaron <b>${r.nuevas}</b> tarea(s) nueva(s)` : r.cambios ? "⚡ Se actualizaron tareas automáticas" : "No hay nada nuevo para cargar");

@@ -959,6 +959,8 @@ html:not([data-theme="day"]):not([data-theme="contraste"]) body.tk-apaisado #tar
 .tk .task .nota-pegada .np-ico{flex:none;font-size:13px;margin-top:-1px}
 .tk .task .nota-pegada .np-t{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .tk .task .nota-pegada .np-por{flex:none;align-self:flex-end;font-weight:500;font-size:11px;opacity:.75;white-space:nowrap}
+/* Nota que pega la APP sola (REITERADO): sin firma, así el texto usa todo el ancho */
+.tk .task .nota-pegada.de-app .np-por{display:none}
 .tk .task.con-nota .clip-adj{top:-8px}
 
 /* Vista compacta: clip chico al lado del título y la nota en una línea arriba */
