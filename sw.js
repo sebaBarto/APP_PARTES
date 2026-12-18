@@ -1,6 +1,6 @@
 // Versión del caché: subir este número cada vez que se publican cambios
 // importantes fuerza a los celulares a descartar la copia vieja.
-const CACHE_NAME = "parte-tecnico-v318";
+const CACHE_NAME = "parte-tecnico-v319";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -19,6 +19,7 @@ const APP_SHELL = [
   "./orden-doc.js",
   "./ordenes-ui.js",
   "./tareas.js",
+  "./debitos-cartel.js",
   "./tareas-voz.js",
   "./tareas-avatares.js",
   "./cargando.js",

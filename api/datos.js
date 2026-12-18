@@ -2554,6 +2554,14 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
   if (req.query && req.query.coleccion === "vencimientos") {
     // Vencimientos de la oficina (matafuegos, seguros, habilitaciones...).
     if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    // Cartel de débitos automáticos (APP y panel): cualquiera con sesión, solo los que le avisan a él.
+    if (req.method === "GET" && req.query.cartel) {
+      const { debitosParaCartel, hoyArgentina } = require("../lib/vencimientos");
+      res.setHeader("Cache-Control", "no-store");
+      try { const { data } = await leerArchivoDatos("vencimientos.json", []); res.status(200).json(debitosParaCartel(data, autorizacion.nombre || "", hoyArgentina())); }
+      catch (e) { res.status(500).json({ error: e.message }); }
+      return;
+    }
     if (autorizacion.rol !== "admin") { res.status(403).json({ error: "Solo desde el panel de administración" }); return; }
     const { limpiarVencimiento, renovarVencimiento } = require("../lib/vencimientos");
     const RUTA = "vencimientos.json";
