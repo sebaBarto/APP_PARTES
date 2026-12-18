@@ -67,3 +67,23 @@ test("Vencimientos: el aviso puede ir a varias personas (y lo viejo con un solo 
   assert.deepStrictEqual(V.responsablesDe({ responsable: "Norma", responsables: ["Norma", "Melina"] }), ["Norma", "Melina"]);
   assert.deepStrictEqual(V.responsablesDe({}), []);
 });
+
+test("Débitos automáticos: el cartel en pantalla muestra a cada responsable lo que necesita atención", () => {
+  const lista = [
+    { id: "aaaaaa", nombre: "Débitos Macro", debito: { periodos: PER }, aviso_dias: 3, responsables: ["Brenda Thiesing", "Norma"] },
+    { id: "bbbbbb", nombre: "Débitos Galicia", debito: { periodos: PER }, aviso_dias: 0, responsables: ["Paula"] },
+    { id: "cccccc", nombre: "Seguro", fecha: "2026-12-06", aviso_dias: 30, responsables: ["Brenda Thiesing"] },
+  ];
+  // El día que empieza el período aparece como «abierto», aunque el aviso sea de 0 días
+  const d = V.debitosParaCartel(lista, "Paula", f("2026-12-05"));
+  assert.deepStrictEqual(d.map((x) => [x.id, x.fase, x.inicio, x.fin]), [["bbbbbb", "abierto", "2026-12-05", "2026-12-15"]]);
+  // Solo los de la persona (sin importar tildes ni mayúsculas); los vencimientos comunes no
+  assert.deepStrictEqual(V.debitosParaCartel(lista, "brenda thiesing", f("2026-12-05")).map((x) => x.id), ["aaaaaa"]);
+  // Lejos del período no sale nada
+  assert.strictEqual(V.debitosParaCartel(lista, "Brenda Thiesing", f("2026-12-20")).length, 0);
+  // 3 días antes, «antes»; el último día, «ultimo»
+  assert.strictEqual(V.debitosParaCartel(lista, "Norma", f("2027-01-04"))[0].fase, "antes");
+  assert.strictEqual(V.debitosParaCartel(lista, "Norma", f("2027-01-14"))[0].fase, "ultimo");
+  // Hoy en Argentina: a las 23 h (02 h UTC del día siguiente) sigue siendo el mismo día
+  assert.strictEqual(V.hoyArgentina(new Date("2026-12-19T02:00:00Z")).getDate(), 18);
+});

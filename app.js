@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.13.0";
+const APP_VERSION = "5.14.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -1253,6 +1253,8 @@ function entrarComoTecnico(nombreTecnico) {
   });
   precargarNotasYAvisar();
   setTimeout(tareasAlEntrarApp, 2500);
+  // Cartel de débitos automáticos para quien recibe sus avisos (después del de Tareas).
+  setTimeout(() => { if (window.DebitosCartel) window.DebitosCartel.iniciar({ token: () => SERVICIOS_API_TOKEN }); }, 4000);
   prepararAvisoSimsPendientes();
   Promise.allSettled([promesaServicios, precargarCronogramaParaSugerencias()]).then(() => { actualizarProximoService(); iniciarRecordatorioTestGeo(); });
   mostrarTestPendientesDeQuitar();

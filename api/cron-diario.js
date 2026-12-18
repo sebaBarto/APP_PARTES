@@ -656,6 +656,14 @@ async function chequearVencimientos(ghHeaders, headersBackendNuevo, estado, hoy)
         if (estado.vencimientos[clave]) continue;
         await enviarASeleccionados(quienes, { posponible: true, titulo: `💳 ${v.nombre}`, cuerpo: `El período de carga de débitos empieza ${e.dias === 0 ? "hoy" : e.dias === 1 ? "mañana" : `en ${e.dias} días`} (del ${dm(e.inicio)} al ${dm(e.fin)}).`, url: "/" });
         estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (empieza)`);
+      } else if (e.fase === "abierto") {
+        // Arrancó el período: aviso aparte del «X días antes» (que no sale si el aviso es 0 días
+        // o si el período se cargó tarde). Una vez por período, aunque el cron se haya salteado el primer día.
+        const clave = `d|${v.id}|${e.inicio}|abre`;
+        if (estado.vencimientos[clave]) continue;
+        const hoyEs = e.inicio === `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+        await enviarASeleccionados(quienes, { posponible: true, importante: true, titulo: `💳 ${v.nombre}: ${hoyEs ? "hoy empieza" : "período abierto"}`, cuerpo: `${hoyEs ? "Hoy empieza" : "Está abierto"} el período de carga de débitos (del ${dm(e.inicio)} al ${dm(e.fin)}, ${e.dias === 1 ? "queda 1 día" : `quedan ${e.dias} días`}).`, url: "/" });
+        estado.vencimientos[clave] = "1"; avisados.push(`${quienes.join(", ")}: ${v.nombre} (abre)`);
       } else if (e.fase === "ultimo") {
         const clave = `d|${v.id}|${e.fin}|fin`;
         if (estado.vencimientos[clave]) continue;

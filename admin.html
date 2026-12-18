@@ -4079,6 +4079,8 @@ function entrarAlPanel() {
   cargarEmergenciasAdmin();
   if (typeof abrirInicioAdmin === "function") abrirInicioAdmin();
   tareasAlEntrarAdmin();
+  // Cartel de débitos automáticos (período por empezar, abierto, último día o sin cargar).
+  if (window.DebitosCartel) window.DebitosCartel.iniciar({ token: () => SERVICIOS_API_TOKEN, alIrAVencimientos: () => irAPestana("tabVencimientosBtn") });
   window.Ordenes.alContar = (n) => { const b = document.getElementById("ordenesTabBadge"); b.textContent = n; b.classList.toggle("hidden", !n); };
   window.Ordenes.contar();
 }
@@ -18068,6 +18070,7 @@ document.getElementById("miQr").addEventListener("click", () => {
 <script src="tareas-voz.js"></script>
 <script src="tareas-avatares.js"></script>
 <script src="tareas.js"></script>
+<script src="debitos-cartel.js"></script>
 <script>
 // «Volver a la APP»: si el panel se abrió desde la APP (en otra pestaña o ventana),
 // se cierra y queda la APP adelante; si no, va al inicio de la APP en esta misma ventana.
