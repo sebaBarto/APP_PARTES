@@ -770,6 +770,17 @@
   .ex-nivel { display: flex; gap: 6px; flex-wrap: wrap; } .ex-nivel button { border: 1px solid rgba(16,24,32,.18); background: #fff; color: #101820; border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; } .ex-nivel button.on { background: #101820; color: #fff; border-color: #101820; }
   .misat-f { border: 1px solid rgba(16,24,32,.15); background: #fff; color: #101820; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13.5px; cursor: pointer; }
   .misat-f.on { background: #101820; color: #fff; border-color: #101820; }
+  .fac-estado { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fac-estado span { border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 600; background: #EEF1F4; }
+  .fac-estado .ok { background: #E2F1EE; color: #0F6E63; } .fac-estado .mal { background: #FDE7E4; color: #B42318; }
+  .fac-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid rgba(16,24,32,.08); }
+  .fac-fila:first-child { border-top: 0; }
+  .fac-pdf { width: 36px; height: 36px; flex: none; border-radius: 9px; background: #FDE7E4; color: #B42318; display: grid; place-items: center; font-weight: 800; font-size: 10px; }
+  .fac-info { flex: 1 1 260px; min-width: 0; } .fac-info b { display: block; } .fac-info small { display: block; color: #6B7680; overflow-wrap: anywhere; }
+  .fac-acc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .fac-acc input { height: 34px; border-radius: 999px; border: 1px solid rgba(16,24,32,.2); padding: 0 12px; width: 190px; font: inherit; font-size: 13.5px; }
+  .fac-acc button { width: auto; margin: 0; }
+  .fac-pos { border: 1px dashed #0F6E63; color: #0F6E63; background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
   .misat-card { background: #fff; border: 1px solid rgba(16,24,32,.1); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: grid; gap: 6px; }
   .misat-card h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .misat-card .fila { display: grid; grid-template-columns: 150px 1fr; gap: 8px; font-size: 14px; }
@@ -3004,7 +3015,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
     <div id="panelMiSat" class="hidden">
       <h1>Portal de clientes (Mi SAT)</h1>
       <p class="subtitle">Pedidos de acceso al portal <a href="https://pedido.sat365.com.ar/oficina" target="_blank" rel="noopener">pedido.sat365.com.ar/oficina</a>. Antes de aprobar, controlá que el DNI sea del titular y que el celular coincida con el de la cuenta. Al aprobar, avisale al cliente por WhatsApp.</p>
-      <div class="misat-filtros"><button type="button" class="misat-f" data-f="solicitudes">📞 Pedidos para monitoreo <b class="msol-badge hidden" id="misatSolBadge">0</b></button><button type="button" class="misat-f" data-f="bandeja">📥 Services, ventas y claves <b class="msol-badge hidden" id="misatBanBadge">0</b></button><span class="misat-sep"></span><button type="button" class="misat-f on" data-f="pendiente">Pendientes</button><button type="button" class="misat-f" data-f="activa">Activas</button><button type="button" class="misat-f" data-f="otras">Rechazadas y bajas</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="estado">Estado de cuenta</button><button type="button" class="misat-f" data-f="fichas">Datos de clientes</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="consulta">🔎 Buscar clientes</button><button type="button" class="misat-f" data-f="invitar">✉️ Invitar clientes</button></div>
+      <div class="misat-filtros"><button type="button" class="misat-f" data-f="solicitudes">📞 Pedidos para monitoreo <b class="msol-badge hidden" id="misatSolBadge">0</b></button><button type="button" class="misat-f" data-f="bandeja">📥 Services, ventas y claves <b class="msol-badge hidden" id="misatBanBadge">0</b></button><span class="misat-sep"></span><button type="button" class="misat-f on" data-f="pendiente">Pendientes</button><button type="button" class="misat-f" data-f="activa">Activas</button><button type="button" class="misat-f" data-f="otras">Rechazadas y bajas</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="estado">Estado de cuenta</button><button type="button" class="misat-f" data-f="fichas">Datos de clientes</button><button type="button" class="misat-f" data-f="facturas">🧾 Facturas <b class="msol-badge hidden" id="misatFacBadge">0</b></button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="consulta">🔎 Buscar clientes</button><button type="button" class="misat-f" data-f="invitar">✉️ Invitar clientes</button></div>
       <p id="misatStatus" class="subtitle"></p>
       <div id="misatLista"></div>
       <div id="misatEstado" class="hidden">
@@ -3066,6 +3077,31 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
           </div>
           <div class="misat-acc" style="align-items:center"><span id="mcResumen" class="subtitle" style="margin:0;font-weight:600"></span><button type="button" class="btn-secondary-admin" style="width:auto;margin-left:auto" id="mcLimpiar">Limpiar filtros</button><button type="button" class="btn-secondary-admin" style="width:auto" id="mcExcel">Descargar Excel</button></div>
           <div style="overflow:auto"><table class="misat-tabla" id="mcTabla"></table></div>
+        </div>
+      </div>
+      <div id="misatFacturas" class="hidden">
+        <div class="misat-card">
+          <h3>Facturas en Mi SAT</h3>
+          <p class="subtitle" style="margin:0">Cada cliente ve en el portal sus <b>últimas 3 facturas</b> en PDF: cuando entra una nueva, se borra la más vieja. Todos los días a la mañana se revisan los <b>Enviados</b> de administracion@sat365.com.ar (solo lectura: no se borra ni se mueve nada) y se toman los PDF de las facturas. Se reconoce al cliente por el mail del destinatario; si no se sabe, queda abajo en «Sin asignar» y, al asignarla, ese mail se recuerda para las próximas.</p>
+          <div id="facEstado" class="fac-estado"></div>
+          <div class="misat-acc" style="align-items:center"><button type="button" class="btn-secondary-admin" id="facRevisar" style="width:auto">↻ Revisar enviados ahora</button><span id="facRevisarSt" class="subtitle" style="margin:0"></span></div>
+        </div>
+        <div class="misat-card">
+          <h3>Subir una factura a mano</h3>
+          <div class="misat-cols">
+            <label>Cliente<input id="facCliente" list="facClientesLista" placeholder="N° de cliente o nombre" autocomplete="off"></label>
+            <label>Fecha de la factura<input type="date" id="facFecha"></label>
+            <label>PDF<input type="file" id="facArchivo" accept="application/pdf,.pdf"></label>
+          </div>
+          <datalist id="facClientesLista"></datalist>
+          <p id="facClienteNom" class="subtitle" style="margin:0;font-weight:600"></p>
+          <div id="facDelCliente"></div>
+          <div class="misat-acc"><button type="button" class="misat-aprobar" id="facSubir">⬆ Subir factura</button><span id="facSubirSt" class="subtitle" style="margin:0"></span></div>
+        </div>
+        <div class="misat-card">
+          <h3>Sin asignar <span id="facSinN" style="font-weight:500;color:#6B7680"></span></h3>
+          <p class="subtitle" style="margin:0">Facturas de los enviados que no se pudo saber de qué cliente son (mail nuevo o que usan varios clientes). Elegí el cliente y tocá «Asignar».</p>
+          <div id="facSinLista"></div>
         </div>
       </div>
       <div id="misatFichas" class="hidden">
@@ -16485,6 +16521,7 @@ async function cargarMiSatAdmin() {
     misatPintar();
     misatCargarSolicitudes();
     misatLeerJson("/api/datos?coleccion=mi_sat&bandeja=1").then((d) => { misatBandeja = d; misatBandejaBadge(); }).catch(() => {});
+    misatLeerJson("/api/datos?coleccion=facturas").then((d) => { facDatos = d; facActualizarBadge(); }).catch(() => {});
     if (misatFiltroPedido) { const b = document.querySelector(`.misat-f[data-f="${misatFiltroPedido}"]`); misatFiltroPedido = ""; if (b) b.click(); }
   } catch (e) { st.textContent = "No se pudo cargar: " + e.message; }
 }
@@ -16611,6 +16648,9 @@ function misatPintar() {
 }
 document.querySelectorAll(".misat-f").forEach((b) => b.addEventListener("click", () => {
   misatFiltro = b.dataset.f; document.querySelectorAll(".misat-f").forEach((x) => x.classList.toggle("on", x === b));
+  const esFac = misatFiltro === "facturas";
+  document.getElementById("misatFacturas").classList.toggle("hidden", !esFac);
+  if (esFac) { ["misatLista", "misatBandeja", "misatInvitar", "misatSolicitudes", "misatEstado", "misatFichas", "misatConsulta"].forEach((id) => document.getElementById(id).classList.add("hidden")); facCargar(); return; }
   const esEstado = misatFiltro === "estado", esFichas = misatFiltro === "fichas", esConsulta = misatFiltro === "consulta", esSol = misatFiltro === "solicitudes", esBan = misatFiltro === "bandeja", esInv = misatFiltro === "invitar";
   document.getElementById("misatLista").classList.toggle("hidden", esEstado || esFichas || esConsulta || esSol || esBan || esInv);
   document.getElementById("misatBandeja").classList.toggle("hidden", !esBan);
@@ -16847,6 +16887,113 @@ document.getElementById("misatGuardarEstado").addEventListener("click", async (e
 let misatFichasData = {}, misatClientesBase = [];
 const MISAT_TECLADOS = { paradox: [["lcd", "K32 LCD (con pantalla)"], ["k10", "K10H (sin pantalla)"]], dsc: [["pk", "PK5501 (con pantalla)"], ["rkz", "PC1555RKZ (de luces)"]], ajax: [["ts", "KeyPad TouchScreen"], ["combi", "Teclado común"]], otra: [] };
 const misatSinCero = (n) => String(n || "").trim().replace(/^0+/, "");
+// ----- Facturas: las últimas 3 de cada cliente (lib/facturas.js) -----
+let facDatos = null;
+const facFechaTxt = (f) => (f ? String(f).slice(0, 10).split("-").reverse().join("/") : "");
+function facNombre(n) { const c = misatClientesBase.find((x) => misatSinCero(x.numero_cliente) === misatSinCero(n)); return c ? c.nombre || "" : ""; }
+// «1234 — PÉREZ, JUAN» o «1234» → número de cliente
+function facNumeroDe(txt) { const m = String(txt || "").trim().match(/^0*(\d+)/); return m ? m[1] : ""; }
+async function facCargar() {
+  const est = document.getElementById("facEstado"); est.innerHTML = `<span>Cargando…</span>`;
+  try {
+    if (!misatClientesBase.length) { const c = await misatLeerJson("/api/datos?coleccion=clientes"); misatClientesBase = Array.isArray(c) ? c : []; }
+    const dl = document.getElementById("facClientesLista");
+    if (!dl.children.length) dl.innerHTML = misatClientesBase.slice(0, 5000).map((c) => `<option value="${misatEsc(misatSinCero(c.numero_cliente) + " — " + (c.nombre || ""))}">`).join("");
+    if (!document.getElementById("facFecha").value) document.getElementById("facFecha").value = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    facDatos = await misatLeerJson("/api/datos?coleccion=facturas");
+    facPintar();
+  } catch (e) { est.innerHTML = `<span class="mal">No se pudo cargar: ${misatEsc(e.message)}</span>`; }
+}
+function facActualizarBadge() { const n = facDatos ? facDatos.sin_asignar.length : 0, b = document.getElementById("misatFacBadge"); b.textContent = n; b.classList.toggle("hidden", !n); }
+function facPintar() {
+  const d = facDatos, u = d.ultima_revision;
+  document.getElementById("facEstado").innerHTML = [
+    d.configurado.mail ? `<span class="ok">✓ Casilla de administración conectada</span>` : `<span class="mal">Falta la clave de administracion@ en Vercel (MAIL_ADMIN_CLAVE)</span>`,
+    d.configurado.r2 ? `<span class="ok">✓ Almacenamiento R2 conectado</span>` : `<span class="mal">Falta configurar R2 en Vercel (R2_ACCOUNT_ID, R2_ACCESS_KEY, R2_SECRET_KEY)</span>`,
+    `<span>${d.clientes_con_facturas} cliente${d.clientes_con_facturas === 1 ? "" : "s"} con facturas · ${d.facturas} PDF</span>`,
+    d.mails_aprendidos ? `<span>${d.mails_aprendidos} mail${d.mails_aprendidos === 1 ? "" : "s"} recordado${d.mails_aprendidos === 1 ? "" : "s"}</span>` : "",
+    u ? `<span class="${u.error ? "mal" : ""}">Última revisión: ${misatFecha(u.en)}${u.error ? " · " + misatEsc(u.error) : ` · ${u.asignadas} asignada${u.asignadas === 1 ? "" : "s"}, ${u.sin_asignar} sin asignar`}</span>` : `<span>Todavía no se revisaron los enviados</span>`,
+  ].join("");
+  document.getElementById("facSinN").textContent = d.sin_asignar.length ? `(${d.sin_asignar.length})` : "";
+  document.getElementById("facSinLista").innerHTML = d.sin_asignar.length ? d.sin_asignar.map((f) => `<div class="fac-fila"><span class="fac-pdf">PDF</span>
+      <span class="fac-info"><b>${misatEsc(f.asunto || f.archivo)}</b><small>${facFechaTxt(f.fecha)} · para ${misatEsc((f.para || []).join(", ") || "—")} · ${misatEsc(f.archivo)}</small>
+      ${(f.posibles || []).length ? `<small>Ese mail lo usan: ${f.posibles.map((n) => `<button type="button" class="fac-pos" data-fac-pos="${misatEsc(n)}" data-id="${misatEsc(f.id)}">N° ${misatEsc(n)} ${misatEsc(facNombre(n))}</button>`).join(" ")}</small>` : ""}</span>
+      <span class="fac-acc"><input list="facClientesLista" placeholder="N° de cliente" data-fac-num="${misatEsc(f.id)}"><button type="button" class="misat-aprobar" data-fac="asignar" data-id="${misatEsc(f.id)}">Asignar</button><button type="button" class="btn-secondary-admin" data-fac="ver" data-id="${misatEsc(f.id)}">Ver</button><button type="button" class="btn-secondary-admin" data-fac="descartar" data-id="${misatEsc(f.id)}" style="color:#B3261E">No es factura</button></span></div>`).join("")
+    : `<p class="subtitle" style="margin:0">No hay facturas sin asignar.</p>`;
+  facActualizarBadge();
+}
+async function facDelCliente() {
+  const n = facNumeroDe(document.getElementById("facCliente").value), cont = document.getElementById("facDelCliente");
+  document.getElementById("facClienteNom").textContent = n ? (facNombre(n) ? `N° ${n} — ${facNombre(n)}` : `N° ${n} (no está en la base de clientes)`) : "";
+  if (!n) { cont.innerHTML = ""; return; }
+  try {
+    const d = await misatLeerJson("/api/datos?coleccion=facturas&numero=" + encodeURIComponent(n));
+    cont.innerHTML = d.facturas.length ? `<p class="subtitle" style="margin:4px 0 0">Las que ve hoy en Mi SAT${d.facturas.length >= 3 ? " (al subir otra se borra la más vieja)" : ""}:</p>` + d.facturas.map((f) => `<div class="fac-fila"><span class="fac-pdf">PDF</span><span class="fac-info"><b>${facFechaTxt(f.fecha)}</b><small>${misatEsc(f.archivo)} · ${f.origen === "mail" ? "de los enviados" : "subida a mano"}</small></span>
+      <span class="fac-acc"><button type="button" class="btn-secondary-admin" data-fac="ver" data-id="${misatEsc(f.id)}">Ver</button><button type="button" class="btn-secondary-admin" data-fac="borrar" data-id="${misatEsc(f.id)}" data-num="${misatEsc(n)}" style="color:#B3261E">Borrar</button></span></div>`).join("")
+      : `<p class="subtitle" style="margin:4px 0 0">Todavía no tiene facturas en Mi SAT.</p>`;
+  } catch (e) { cont.innerHTML = `<p class="subtitle">${misatEsc(e.message)}</p>`; }
+}
+let facTimer = null;
+document.getElementById("facCliente").addEventListener("input", () => { clearTimeout(facTimer); facTimer = setTimeout(facDelCliente, 400); });
+async function facPost(cuerpo) {
+  const r = await fetch("/api/datos?coleccion=facturas", { method: "POST", headers: rllHeaders(true), body: JSON.stringify(cuerpo) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Error " + r.status);
+  return d;
+}
+document.getElementById("facSubir").addEventListener("click", async () => {
+  const st = document.getElementById("facSubirSt"), n = facNumeroDe(document.getElementById("facCliente").value), arch = document.getElementById("facArchivo").files[0];
+  if (!n) { st.textContent = "Elegí el cliente."; return; }
+  if (!arch) { st.textContent = "Elegí el PDF."; return; }
+  if (arch.size > 4 * 1024 * 1024) { st.textContent = "El PDF pesa más de 4 MB."; return; }
+  st.textContent = "Subiendo…";
+  try {
+    const base64 = await new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = mal; fr.readAsDataURL(arch); });
+    const d = await facPost({ accion: "subir", numero_cliente: n, base64, archivo: arch.name, fecha: document.getElementById("facFecha").value });
+    st.textContent = d.repetida ? "Esa factura ya estaba cargada." : "✓ Subida." + (d.borradas ? " Se borró la más vieja." : "");
+    document.getElementById("facArchivo").value = "";
+    facDelCliente(); facCargar();
+  } catch (e) { st.textContent = "No se pudo subir: " + e.message; }
+});
+document.getElementById("facRevisar").addEventListener("click", async (ev) => {
+  const st = document.getElementById("facRevisarSt"); ev.target.disabled = true; st.textContent = "Revisando los enviados… (puede tardar un minuto)";
+  try {
+    const r = await facPost({ accion: "revisar" });
+    st.textContent = r.sinConfigurar ? "Falta configurar " + (r.sinConfigurar === "r2" ? "R2" : "la clave del mail") + " en Vercel." : r.error ? "Error: " + r.error : `✓ ${r.asignadas} asignada(s), ${r.sin_asignar} sin asignar${r.repetidas ? `, ${r.repetidas} ya estaban` : ""}${r.faltan ? `. Quedan ${r.faltan} mails: tocá de nuevo para seguir` : ""}.`;
+    facCargar();
+  } catch (e) { st.textContent = "No se pudo: " + e.message; }
+  finally { ev.target.disabled = false; }
+});
+document.getElementById("misatFacturas").addEventListener("click", async (ev) => {
+  const pos = ev.target.closest("[data-fac-pos]");
+  if (pos) { const inp = document.querySelector(`[data-fac-num="${CSS.escape(pos.dataset.id)}"]`); if (inp) inp.value = pos.dataset.facPos; return; }
+  const b = ev.target.closest("[data-fac]"); if (!b) return;
+  const id = b.dataset.id, acc = b.dataset.fac;
+  try {
+    if (acc === "ver") {
+      b.disabled = true;
+      const d = await misatLeerJson("/api/datos?coleccion=facturas&ver=" + encodeURIComponent(id));
+      const bin = atob(d.base64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      window.open(URL.createObjectURL(new Blob([u8], { type: "application/pdf" })), "_blank");
+      b.disabled = false;
+      return;
+    }
+    if (acc === "asignar") {
+      const n = facNumeroDe(document.querySelector(`[data-fac-num="${CSS.escape(id)}"]`).value);
+      if (!n) { alert("Escribí o elegí el número de cliente."); return; }
+      b.disabled = true; await facPost({ accion: "asignar", id, numero_cliente: n });
+    } else if (acc === "descartar") {
+      if (!await confirmarAdmin("¿Sacar este PDF de la lista? No es una factura (no se muestra a ningún cliente).")) return;
+      await facPost({ accion: "descartar", id });
+    } else if (acc === "borrar") {
+      if (!await confirmarAdmin("¿Borrar esta factura de Mi SAT? El cliente deja de verla.")) return;
+      await facPost({ accion: "borrar", id, numero_cliente: b.dataset.num });
+      facDelCliente();
+    }
+    facCargar();
+  } catch (e) { b.disabled = false; alert("No se pudo: " + e.message); }
+});
+
 async function misatCargarFichas() {
   const cont = document.getElementById("misatFichaLista"); cont.innerHTML = `<p class="subtitle">Cargando…</p>`;
   try {
