@@ -862,10 +862,14 @@ module.exports = async (req, res) => {
     let campanasLlaves = null;
     try { const C = require("../lib/campana-llaves"); campanasLlaves = await C.chequearCampanas(C.ghDirecto(), Date.now()); } catch (e) { campanasLlaves = "error: " + e.message; }
 
+    // Facturas de Mi SAT: lee los enviados de administracion@ y guarda las últimas 3 de cada cliente.
+    let facturasMiSat = null;
+    try { const gh = require("../lib/tareas").ghDatos(); if (gh) facturasMiSat = await require("../lib/facturas").revisarEnviados({ gh }); } catch (e) { facturasMiSat = "error: " + e.message; }
+
     await guardarJSON(ghHeaders, ESTADO_PATH, estado, shaEstado);
     const tareasAutomaticas = await tareasAuto(false);
 
-    res.status(200).json({ ok: true, tareas_automaticas: tareasAutomaticas, guardia_notificada: tecnicoDeGuardia || null, recordatorio_en_calle: tecnicosRecordados || null, felicitacion_semanal: ganadoresSemana || null, recordatorio_devolver: recordadosDevolver || null, resumen_semanal: resumenSemanal || null, instalaciones_avisadas: instalacionesAvisadas || null, propuestas_3d: propuestasAvisadas, vencimientos: vencimientosAvisados, stock_envios: enviosStock, stock_cuadre: cuadreStock, campanas_llaves: campanasLlaves });
+    res.status(200).json({ ok: true, tareas_automaticas: tareasAutomaticas, guardia_notificada: tecnicoDeGuardia || null, recordatorio_en_calle: tecnicosRecordados || null, felicitacion_semanal: ganadoresSemana || null, recordatorio_devolver: recordadosDevolver || null, resumen_semanal: resumenSemanal || null, instalaciones_avisadas: instalacionesAvisadas || null, propuestas_3d: propuestasAvisadas, vencimientos: vencimientosAvisados, stock_envios: enviosStock, stock_cuadre: cuadreStock, campanas_llaves: campanasLlaves, facturas_mi_sat: facturasMiSat });
   } catch (err) {
     res.status(500).json({ error: "Error interno en el cron diario", detail: String(err.message || err) });
   }

@@ -2474,6 +2474,12 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     await require("../lib/mi-sat").manejarAdmin(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos });
     return;
   }
+  if (req.query && req.query.coleccion === "facturas") {
+    // Facturas de Mi SAT (las últimas 3 de cada cliente): carga manual, sin asignar y revisión de enviados.
+    if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    await require("../lib/facturas").manejarAdmin(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion || {});
+    return;
+  }
   if (req.query && req.query.coleccion === "examen") {
     if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
     await require("../lib/examen").manejarAdmin(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos });

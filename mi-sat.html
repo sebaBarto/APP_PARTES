@@ -132,6 +132,15 @@
   .vivo { display: inline-flex; gap: 7px; align-items: center; margin-top: 10px; background: rgba(61,220,110,.12); color: #7BE8A0; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; }
   .cab-casa { width: 132px; flex: none; position: relative; } .cab-casa svg { width: 100%; height: auto; }
   .cuerpo { padding: 0 14px 96px; margin-top: -32px; position: relative; z-index: 2; }
+  /* Mis facturas: las últimas 3 en PDF */
+  .facturas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .facturas li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #F6F5F1; }
+  .facturas .fi { width: 40px; height: 40px; flex: none; border-radius: 11px; background: var(--rojo-soft); color: var(--rojo); display: grid; place-items: center; font-weight: 800; font-size: 10.5px; letter-spacing: .4px; }
+  .facturas .fx { flex: 1; min-width: 0; } .facturas .fx b { display: block; font-size: 15px; } .facturas .fx small { display: block; opacity: .6; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .facturas .nueva { display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; color: var(--amber-dark); background: var(--amber-soft); border-radius: 999px; padding: 2px 7px; vertical-align: 2px; }
+  .facturas button { flex: none; border: 0; border-radius: 999px; padding: 9px 14px; background: var(--ink, #121114); color: #fff; font-weight: 700; font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
+  .facturas button svg { width: 15px; height: 15px; } .facturas button[disabled] { opacity: .55; }
+  .facturas .vacio { background: none; padding: 4px 0; opacity: .65; font-size: 14px; }
   .vista { display: none; flex-direction: column; gap: 12px; } .vista.on { display: flex; }
   .vista.on > * { animation: sube .5s cubic-bezier(.2,.8,.2,1) both; }
   .vista.on > *:nth-child(2) { animation-delay: .05s; } .vista.on > *:nth-child(3) { animation-delay: .1s; } .vista.on > *:nth-child(4) { animation-delay: .15s; } .vista.on > *:nth-child(5) { animation-delay: .2s; } .vista.on > *:nth-child(n+6) { animation-delay: .25s; }
@@ -612,6 +621,11 @@
             <div class="productos" id="lProductos"></div>
           </div>
 
+          <div class="tarjeta" id="pFacturas" hidden>
+            <h3>Mis facturas</h3>
+            <ul class="facturas" id="lFacturas"></ul>
+          </div>
+
           <div class="tarjeta">
             <h3>Últimos services <button class="ver" type="button" data-vista="vServicios">Ver todos <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></h3>
             <ul class="servicios" id="lUltimos"></ul>
@@ -861,11 +875,38 @@
     pintarProductos(d.productos);
     if (d.ultima_visita) sis.push(`<li><span class="eq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg></span><div><b>Última visita técnica</b><small>${fecha(d.ultima_visita)}</small></div></li>`);
     $("#lSistema").innerHTML = sis.join("");
+    pintarFacturas(d.facturas || []);
     const vacio = `<li class="vacio">Todavía no hay services cargados desde que usamos el sistema nuevo (julio 2026).</li>`;
     $("#lUltimos").innerHTML = d.services.length ? d.services.slice(0, 2).map((s) => itemService(s, false)).join("") : vacio;
     $("#lServicios").innerHTML = (d.services.length ? d.services.map((s) => itemService(s, true)).join("") : vacio)
       + (d.visita_anterior ? `<li class="viejo"><span class="f">${fecha(d.visita_anterior)}</span><b>Última visita registrada antes de julio 2026</b><p>El detalle de visitas anteriores lo tiene la oficina.</p></li>` : "");
   }
+  // ---------- Mis facturas (las últimas 3, en PDF) ----------
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  function pintarFacturas(lista) {
+    $("#pFacturas").hidden = !lista.length; // sin facturas cargadas no se muestra la tarjeta
+    const icoBajar = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`;
+    $("#lFacturas").innerHTML = lista.length ? lista.map((f, i) => {
+      const [y, m] = String(f.fecha || "").split("-").map(Number);
+      const mes = m ? MESES[m - 1].charAt(0).toUpperCase() + MESES[m - 1].slice(1) + " " + y : "Factura";
+      return `<li><span class="fi">PDF</span><span class="fx"><b>${esc(mes)}${i === 0 ? `<span class="nueva">ÚLTIMA</span>` : ""}</b><small>Emitida el ${fecha(f.fecha)}</small></span><button type="button" data-fac="${esc(f.id)}" data-nom="${esc(f.archivo || "factura.pdf")}">${icoBajar}Ver</button></li>`;
+    }).join("") : `<li class="vacio">Todavía no hay facturas cargadas. Las vas a ver acá a medida que te las enviemos.</li>`;
+  }
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-fac]");
+    if (!b) return;
+    const txt = b.innerHTML; b.disabled = true; b.textContent = "Abriendo…";
+    try {
+      const d = await api({ accion: "factura", id: b.dataset.fac });
+      const bin = atob(d.base64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: "application/pdf" }));
+      const a = document.createElement("a"); a.href = url; a.download = d.archivo || b.dataset.nom; a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60e3);
+    } catch (err) { alert(err.message); }
+    finally { b.disabled = false; b.innerHTML = txt; }
+  });
   // ---------- Avisos a la central de monitoreo ----------
   const MAX_CONT = 10;
   function editorContactos(caja, inicial) {
