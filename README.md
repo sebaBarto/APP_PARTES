@@ -3515,3 +3515,13 @@ El cliente ve y descarga sus facturas en Mi SAT. La oficina las sube desde el pa
   carpeta `misat-facturas` y un nombre al azar; el índice en el repo de datos, `mi-sat/facturas-AAAA.json` (año de carga).
 - El cliente ve solo sus últimas 5 facturas (`VISIBLES`); las anteriores siguen guardadas y se ven en el panel. En cada descarga se comprueba que la factura sea de esa cuenta.
 - Pruebas: `tests/facturas.test.js`.
+
+### Diseño de Mi SAT (22/12/2026)
+
+`mi-sat.html`, `guia-alarmas.html` y `guia-camaras.html` usan la identidad de sat365.com.ar: negro `#0C0C0C`, amarillo
+`#FFC033`, blanco, tipografía Poppins (en `vendor/fonts`, sin Google Fonts) y botones redondeados.
+
+- Cada sección queda en el historial (`vista()`): el botón Atrás vuelve a la anterior en vez de salir del portal.
+- Lo que depende del monitoreo lleva `data-monit` y se oculta para quien no lo tiene. `[hidden]` siempre gana sobre el CSS.
+- `nombreVisible()` saca del nombre las aclaraciones internas entre paréntesis antes de mandarlo al cliente.
+- Pruebas: `tests/mi-sat-portal.test.js`.
