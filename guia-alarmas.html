@@ -5,19 +5,29 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guía rápida de tu alarma Paradox — SAT</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
+  /* Barlow: solo para las teclas dibujadas. */
+  @font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/barlow-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('/vendor/fonts/barlow-latin-500-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('/vendor/fonts/barlow-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; font-display: swap; src: url('/vendor/fonts/barlow-semi-condensed-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/barlow-semi-condensed-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/poppins-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 500; font-display: swap; src: url('/vendor/fonts/poppins-latin-500-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 600; font-display: swap; src: url('/vendor/fonts/poppins-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/poppins-latin-700-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2'); }
   :root {
-    --ink: #121114; --head: #26252B; --paper: #F5F3EE; --card: #fff;
+    --ink: #0C0C0C; --head: #0C0C0C; --paper: #D9D7D1; --card: #F8F7F4;
     --text: #16151A; --text-2: #4A4842; --muted: #6B6860; --line: #E4E0D6; --line-2: #ECE9E1;
-    --amber: #F6B828; --amber-dark: #7A5300; --amber-soft: #FFF3D1;
+    --amber: #FFC033; --amber-dark: #7A5200; --amber-soft: #FFF5DC;
     --ok: #0F6E63; --ok-soft: #E2F1EE; --rojo: #B42318; --rojo-soft: #FDE7E4; --azul: #2348C8; --azul-soft: #E4ECFF;
-    --cond: 'Barlow Semi Condensed', 'Barlow', sans-serif; --mono: 'IBM Plex Mono', monospace;
+    --cond: 'Poppins', system-ui, sans-serif; --mono: 'IBM Plex Mono', monospace;
     --sh: 0 1px 2px rgba(18,17,20,.05), 0 12px 28px -18px rgba(18,17,20,.4);
     --hex: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Barlow', system-ui, sans-serif; background: var(--paper); color: var(--text); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; font-family: 'Poppins', system-ui, sans-serif; background: var(--paper); color: var(--text); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
   button { font: inherit; cursor: pointer; color: inherit; }
   .barra { background: var(--head); color: #fff; }
   .barra-in { max-width: 1100px; margin: 0 auto; padding: 12px 18px; display: flex; align-items: center; gap: 12px; }
@@ -163,14 +173,29 @@
   .ayuda-sat img { height: 26px; } .ayuda-sat b { display: block; } .ayuda-sat small { color: #B9B6AC; }
   .ayuda-sat a { margin-left: auto; background: #1FA855; color: #fff; text-decoration: none; font-weight: 700; padding: 9px 14px; border-radius: 12px; font-size: 14px; white-space: nowrap; }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+
+  /* ---- Mismo estilo que Mi SAT y sat365.com.ar ---- */
+  body { font-size: 15px; line-height: 1.55; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 65L0 49V16L28 0l28 16v33zM28 65v32M0 97V81l28-16 28 16v16' fill='none' stroke='%230C0C0C' stroke-opacity='.055' stroke-width='1.5'/%3E%3C/svg%3E"); }
+  :focus-visible { outline: 3px solid #A06C00; outline-offset: 2px; }
+  .barra-in { padding-top: 12px; padding-bottom: 12px; } .barra img { height: 30px; margin-left: -8px; }
+  .barra .sec { font-family: inherit; letter-spacing: 0; text-transform: none; font-size: 15px; color: #fff; }
+  .barra .volver { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: #1C1C1C; color: #fff; font-size: 14px; font-weight: 500; text-decoration: none; }
+  .hero::after { display: none; }
+  .hero h1 { font-style: normal; text-transform: none; font-weight: 700; font-size: clamp(25px, 5vw, 36px); line-height: 1.22; margin: 6px 0; }
+  .eyebrow { font-family: inherit; letter-spacing: 0; text-transform: none; font-weight: 600; font-size: 14.5px; }
+  .grupo-tit { font-family: inherit; letter-spacing: 0; text-transform: none; font-weight: 600; font-size: 15px; color: var(--text); }
+  .selector.marca button { letter-spacing: 0; font-size: 14.5px; font-weight: 600; } .selector button { font-weight: 600; min-height: 42px; }
+  .fun, .ayuda-sat, .problemas, .aviso { border-radius: 14px; box-shadow: none; } .fun { border-color: #CBC8C0; } .fun.activa { border-color: var(--amber); }
+  @media (min-width: 900px) { .hero { padding-bottom: 32px; } .cuerpo { margin-top: 28px; } }
+  .visor { background: #161616; border-radius: 18px; } .controles button { border-radius: 999px; min-height: 44px; }
 </style>
 </head>
 <body>
-<header class="barra"><div class="barra-in"><img src="/icons/logo.png" alt="SAT"><span class="sep"></span><span class="sec">Guía de uso</span></div></header>
+<header class="barra"><div class="barra-in"><img src="/icons/logo.png" alt="SAT"><span class="sec">Mi SAT</span><a class="volver" href="/oficina" id="volver">Volver</a></div></header>
 <section class="hero"><div class="hero-in">
   <div class="selector marca" role="tablist"><button class="on" data-marca="paradox" role="tab">Paradox</button><button data-marca="dsc" role="tab">DSC</button><button data-marca="ajax" role="tab">Ajax</button></div>
   <span class="eyebrow" id="eyeMarca">Alarma Paradox</span>
-  <h1>Usá tu alarma <em>sin vueltas</em></h1>
+  <h1>Usá tu alarma sin vueltas</h1>
   <p>Elegí tu teclado y tocá una función: el teclado te muestra qué tocar, paso por paso.</p>
   <div class="selector" id="selTec" role="tablist"></div>
 </div></section>
@@ -737,6 +762,10 @@
   $("#bAnt").onclick = () => { if (actual) reproducir(Math.max(0, paso - 1)); };
   const p = new URLSearchParams(location.search);
   setMarca(MARCAS[p.get("marca")] ? p.get("marca") : "paradox", p.get("teclado"), p.get("f"));
+</script>
+<script>
+  // Si se llegó desde Mi SAT, vuelve a la sección donde estaba.
+  document.getElementById("volver").addEventListener("click", (ev) => { try { const r = new URL(document.referrer); if (r.origin === location.origin && /oficina|mi-sat/.test(r.pathname) && history.length > 1) { ev.preventDefault(); history.back(); } } catch (e) { /* link común */ } });
 </script>
 </body>
 </html>

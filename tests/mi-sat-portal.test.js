@@ -1,0 +1,39 @@
+// Portal del cliente (mi-sat.html): lo que ve cada uno según tenga o no monitoreo, y que los formularios no se pisen.
+const test = require("node:test"), assert = require("node:assert"), http = require("http"), fs = require("fs"), path = require("path");
+const { chromium } = require("playwright");
+const raiz = path.join(__dirname, "..");
+const { nombreVisible } = require("../lib/mi-sat")._prueba;
+const base = { numero_cliente: "7117", nombre_completo: "Pérez Juan", direccion: "San Martín 1 · Rosario", celular: "3415551234", comunicadores: [], services: [], productos: [], facturas: [], en_curso: [], solicitudes: [], ficha: null, cuenta: null, servicios_deuda: null, mantenimiento: null };
+let srv, url, br, monitoreo = true; const pedidos = [];
+test.before(async () => {
+  srv = http.createServer((q, s) => {
+    const p = q.url.split("?")[0];
+    if (p.startsWith("/api/")) { let b = ""; q.on("data", (c) => (b += c)).on("end", () => { const a = JSON.parse(b); pedidos.push(a.accion); s.setHeader("Content-Type", "application/json"); s.end(JSON.stringify(a.accion === "login" ? { pase: "x" } : a.accion === "datos" ? { ...base, monitoreo, abonado: monitoreo ? "12" : "" } : { ok: true, pedido: { tipo: "pedido", id: "1", tarea: a.tarea, estado: "recibido", creado_en: "2026-12-01T10:00:00Z" } })); }); return; }
+    const f = path.join(raiz, p); if (!fs.existsSync(f)) { s.statusCode = 404; return s.end(); }
+    s.setHeader("Content-Type", { ".html": "text/html", ".png": "image/png" }[path.extname(f)] || "application/octet-stream"); fs.createReadStream(f).pipe(s);
+  });
+  await new Promise((r) => srv.listen(0, r)); url = `http://localhost:${srv.address().port}/mi-sat.html`;
+  br = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+});
+test.after(async () => { await br?.close(); srv?.close(); });
+async function entrar() {
+  const p = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.errores = []; p.on("pageerror", (e) => p.errores.push(e.message));
+  await p.goto(url); await p.fill("#lNum", "7117"); await p.fill("#lClave", "x"); await p.click("#lBtn"); await p.waitForSelector("#pPanel:not(.cargando) #lSistema .fila"); return p;
+}
+test("sin monitoreo no aparecen el cartel ni los avisos a la central", async () => {
+  monitoreo = false; let p = await entrar();
+  for (const s of ["#pMonit", ".nav [data-monit]", "#pAtajos [data-monit]"]) assert.strictEqual(await p.isVisible(s), false, s);
+  monitoreo = true; p = await entrar();
+  for (const s of ["#pMonit", ".nav [data-monit]", "#pAtajos [data-monit]"]) assert.strictEqual(await p.isVisible(s), true, s);
+});
+test("pedir un service funciona después de pasar por Avisos, y Atrás vuelve a la sección anterior", async () => {
+  monitoreo = true; const p = await entrar();
+  await p.click('#pAtajos [data-ir-av="llamadas"]'); assert.ok(await p.isVisible("#fLlamadas"));
+  await p.goBack(); assert.ok(await p.isVisible("#vInicio"));
+  await p.click(".cab-acc [data-pedir]"); await p.fill("#psTarea", "La alarma suena sola");
+  pedidos.length = 0; await p.click("#fPedir button[type=submit]"); await p.waitForSelector("#fPedir .ok-box");
+  assert.deepStrictEqual(pedidos, ["pedir_service"]); assert.deepStrictEqual(p.errores, []);
+});
+test("el nombre se muestra sin las aclaraciones internas", () => {
+  assert.strictEqual(nombreVisible("Acuña Graciela (Seivane)"), "Acuña Graciela"); assert.strictEqual(nombreVisible("ABI -  Hiskin Sergio"), "ABI - Hiskin Sergio"); assert.strictEqual(nombreVisible("(x)"), "(x)");
+});
