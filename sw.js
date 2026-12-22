@@ -1,6 +1,6 @@
 // Versión del caché: subir este número cada vez que se publican cambios
 // importantes fuerza a los celulares a descartar la copia vieja.
-const CACHE_NAME = "parte-tecnico-v319";
+const CACHE_NAME = "parte-tecnico-v320";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const APP_SHELL = [
   "./app.js",
   "./manifest.json",
   "./icons/icon.svg",
+  "./icons/logo.png",
   "./sims-utils.js",
   "./stock-utils.js",
   "./tablero-stock.js",
@@ -141,12 +142,15 @@ self.addEventListener("fetch", (event) => {
   // aunque tenga conexión.
   event.respondWith(
     fetch(event.request, { cache: "no-store" })
-      .then((response) => {
+      .then(async (response) => {
+        // Una respuesta con error no se guarda ni reemplaza a la copia buena
+        // (así se rompía el logo si la conexión fallaba un instante).
+        if (!response.ok && response.type === "basic") return (await caches.match(event.request)) || response;
         const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => (await caches.match(event.request)) || Response.error())
   );
 });
 
