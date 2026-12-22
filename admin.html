@@ -3004,7 +3004,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
     <div id="panelMiSat" class="hidden">
       <h1>Portal de clientes (Mi SAT)</h1>
       <p class="subtitle">Pedidos de acceso al portal <a href="https://pedido.sat365.com.ar/oficina" target="_blank" rel="noopener">pedido.sat365.com.ar/oficina</a>. Antes de aprobar, controlá que el DNI sea del titular y que el celular coincida con el de la cuenta. Al aprobar, avisale al cliente por WhatsApp.</p>
-      <div class="misat-filtros"><button type="button" class="misat-f" data-f="solicitudes">📞 Pedidos para monitoreo <b class="msol-badge hidden" id="misatSolBadge">0</b></button><button type="button" class="misat-f" data-f="bandeja">📥 Services, ventas y claves <b class="msol-badge hidden" id="misatBanBadge">0</b></button><span class="misat-sep"></span><button type="button" class="misat-f on" data-f="pendiente">Pendientes</button><button type="button" class="misat-f" data-f="activa">Activas</button><button type="button" class="misat-f" data-f="otras">Rechazadas y bajas</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="estado">Estado de cuenta</button><button type="button" class="misat-f" data-f="fichas">Datos de clientes</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="consulta">🔎 Buscar clientes</button><button type="button" class="misat-f" data-f="invitar">✉️ Invitar clientes</button></div>
+      <div class="misat-filtros"><button type="button" class="misat-f" data-f="solicitudes">📞 Pedidos para monitoreo <b class="msol-badge hidden" id="misatSolBadge">0</b></button><button type="button" class="misat-f" data-f="bandeja">📥 Services, ventas y claves <b class="msol-badge hidden" id="misatBanBadge">0</b></button><span class="misat-sep"></span><button type="button" class="misat-f on" data-f="pendiente">Pendientes</button><button type="button" class="misat-f" data-f="activa">Activas</button><button type="button" class="misat-f" data-f="otras">Rechazadas y bajas</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="estado">Estado de cuenta</button><button type="button" class="misat-f" data-f="facturas">🧾 Facturas</button><button type="button" class="misat-f" data-f="fichas">Datos de clientes</button><span class="misat-sep"></span><button type="button" class="misat-f" data-f="consulta">🔎 Buscar clientes</button><button type="button" class="misat-f" data-f="invitar">✉️ Invitar clientes</button></div>
       <p id="misatStatus" class="subtitle"></p>
       <div id="misatLista"></div>
       <div id="misatEstado" class="hidden">
@@ -3031,6 +3031,22 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
             <div id="misatPrevia" style="overflow:auto;max-height:320px"></div>
             <div class="misat-acc"><button type="button" class="misat-aprobar" id="misatGuardarEstado">Guardar estado de cuenta</button></div>
           </div>
+        </div>
+      </div>
+      <div id="misatFacturas" class="hidden">
+        <div class="misat-card">
+          <h3>Subir facturas</h3>
+          <p class="subtitle" style="margin:0">Elegí la carpeta donde el sistema exporta los PDF. Cada archivo se tiene que llamar «cliente 7117-factura 0003-00036623.pdf», con el N° de <b>cliente</b> (no el de abonado). Las que ya están cargadas se saltean solas. Nada se publica hasta que toques «Subir».</p>
+          <div class="misat-acc"><button type="button" class="misat-aprobar" id="mfCarpetaBtn">📁 Elegir carpeta</button><button type="button" class="btn-secondary-admin" id="mfArchivosBtn">Elegir archivos sueltos</button></div>
+          <input type="file" id="mfCarpeta" webkitdirectory multiple hidden><input type="file" id="mfArchivos" accept=".pdf,application/pdf" multiple hidden>
+          <p id="mfResumen" class="subtitle" role="status" style="margin:0;font-weight:600"></p>
+          <div style="overflow:auto;max-height:460px"><table class="misat-tabla" id="mfTabla"></table></div>
+          <div class="misat-acc"><button type="button" class="misat-aprobar hidden" id="mfSubir"></button></div>
+        </div>
+        <div class="misat-card">
+          <h3>Facturas cargadas</h3>
+          <div class="misat-cols"><label>Buscar<input id="mfBuscar" type="search" placeholder="N° de cliente, nombre o N° de factura"></label></div>
+          <div style="overflow:auto"><table class="misat-tabla" id="mfCargadas"></table></div>
         </div>
       </div>
       <div id="misatBandeja" class="hidden">
@@ -16612,7 +16628,9 @@ function misatPintar() {
 document.querySelectorAll(".misat-f").forEach((b) => b.addEventListener("click", () => {
   misatFiltro = b.dataset.f; document.querySelectorAll(".misat-f").forEach((x) => x.classList.toggle("on", x === b));
   const esEstado = misatFiltro === "estado", esFichas = misatFiltro === "fichas", esConsulta = misatFiltro === "consulta", esSol = misatFiltro === "solicitudes", esBan = misatFiltro === "bandeja", esInv = misatFiltro === "invitar";
-  document.getElementById("misatLista").classList.toggle("hidden", esEstado || esFichas || esConsulta || esSol || esBan || esInv);
+  const esFac = misatFiltro === "facturas";
+  document.getElementById("misatFacturas").classList.toggle("hidden", !esFac);
+  document.getElementById("misatLista").classList.toggle("hidden", esEstado || esFichas || esConsulta || esSol || esBan || esInv || esFac);
   document.getElementById("misatBandeja").classList.toggle("hidden", !esBan);
   document.getElementById("misatInvitar").classList.toggle("hidden", !esInv);
   if (esBan) { misatCargarBandeja(); return; }
@@ -16621,7 +16639,7 @@ document.querySelectorAll(".misat-f").forEach((b) => b.addEventListener("click",
   document.getElementById("misatEstado").classList.toggle("hidden", !esEstado);
   document.getElementById("misatFichas").classList.toggle("hidden", !esFichas);
   document.getElementById("misatConsulta").classList.toggle("hidden", !esConsulta);
-  if (esSol) misatCargarSolicitudes(); else if (esEstado) misatCargarEstado(); else if (esFichas) misatCargarFichas(); else if (esConsulta) misatCargarConsulta(); else misatPintar();
+  if (esFac) misatCargarFacturas(); else if (esSol) misatCargarSolicitudes(); else if (esEstado) misatCargarEstado(); else if (esFichas) misatCargarFichas(); else if (esConsulta) misatCargarConsulta(); else misatPintar();
 }));
 
 // ----- Buscar clientes: todo lo del portal junto, con filtros -----
@@ -18272,5 +18290,7 @@ document.getElementById("volverAppBtn").addEventListener("click", () => {
   setInterval(() => { const n = nombre() + "|" + (SERVICIOS_API_TOKEN ? 1 : 0); if (n !== ultimo) { ultimo = n; estado().catch(() => {}); } }, 1000);
 })();
 </script>
+<script src="facturas-utils.js"></script>
+<script src="facturas-panel.js"></script>
 </body>
 </html>
