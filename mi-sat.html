@@ -294,6 +294,13 @@
   .aviso-acc small { display: block; color: var(--amber-dark); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 11.5px; }
   .aviso-acc b { display: block; font-size: 16px; } .aviso-acc em { font-style: normal; font-size: 13px; opacity: .75; }
   .aviso-acc > svg { width: 18px; }
+  .facturas { list-style: none; margin: 0; padding: 0; }
+  .facturas li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 13px 0; border-top: 1px solid var(--line-2); }
+  .facturas li:first-child { border-top: 0; padding-top: 2px; }
+  .facturas b { display: block; font-size: 15.5px; } .facturas small { display: block; font-size: 13px; color: var(--muted); }
+  .facturas .imp { font-weight: 700; font-size: 15px; margin-top: 2px; display: block; }
+  .facturas button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .facturas button[disabled] { opacity: .6; }
   .av-intro p, .av-ayuda { font-size: 14px; color: #5C5A53; margin: 0 0 12px; line-height: 1.45; }
   .av-intro a { color: var(--amber-dark); font-weight: 700; }
   .av-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -601,6 +608,8 @@
 
           <button class="tarjeta aviso-acc" type="button" id="iAvisos" data-vista="vAvisos" hidden><span class="hx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5L3 11l1.5-1.5 8 .5 4-4.5a2.1 2.1 0 0 1 3 3l-4.5 4 .5 8L14 22l-2.5-7.5-3.5 3V20l-1.5 1-1-3.5L2 16.5 3 15h2.5z"/></svg></span><span><small>Central de monitoreo</small><b>¿Te vas de viaje o cambian tus contactos?</b><em>Aviso de viaje, listado de llamadas y palabra clave</em></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
 
+          <button class="tarjeta aviso-acc" type="button" id="iFacturas" data-vista="vFacturas" hidden><span class="hx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span><small>Tu última factura</small><b id="ifTit"></b><em id="ifTxt"></em></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+
           <div class="tarjeta">
             <h3>Tu sistema</h3>
             <ul class="equipos" id="lSistema"></ul>
@@ -627,6 +636,15 @@
           <button class="btn" type="button" data-pedir>Pedir un service <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>
 
+
+        <div class="vista" id="vFacturas">
+          <div class="tarjeta">
+            <h3>Tus facturas</h3>
+            <p class="error" id="facErr" role="alert"></p>
+            <ul class="facturas" id="lFacturas"></ul>
+          </div>
+          <button class="link" type="button" data-vista="vInicio">Volver</button>
+        </div>
 
         <div class="vista" id="vPedir">
           <form class="tarjeta av-form on" id="fPedir" novalidate>
@@ -859,6 +877,7 @@
     pintarCurso(d.en_curso || []);
     pintarMant(d.mantenimiento);
     pintarProductos(d.productos);
+    pintarFacturas(d.facturas || []);
     if (d.ultima_visita) sis.push(`<li><span class="eq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg></span><div><b>Última visita técnica</b><small>${fecha(d.ultima_visita)}</small></div></li>`);
     $("#lSistema").innerHTML = sis.join("");
     const vacio = `<li class="vacio">Todavía no hay services cargados desde que usamos el sistema nuevo (julio 2026).</li>`;
@@ -866,6 +885,31 @@
     $("#lServicios").innerHTML = (d.services.length ? d.services.map((s) => itemService(s, true)).join("") : vacio)
       + (d.visita_anterior ? `<li class="viejo"><span class="f">${fecha(d.visita_anterior)}</span><b>Última visita registrada antes de julio 2026</b><p>El detalle de visitas anteriores lo tiene la oficina.</p></li>` : "");
   }
+  // ---------- Facturas ----------
+  const pesosFac = (n) => "$ " + Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function pintarFacturas(lista) {
+    const u = lista[0];
+    $("#iFacturas").hidden = !u;
+    if (u) {
+      $("#ifTit").textContent = [u.fecha ? fecha(u.fecha) : "N° " + u.comprobante, u.total != null ? pesosFac(u.total) : ""].filter(Boolean).join(" · ");
+      $("#ifTxt").textContent = lista.length > 1 ? "Ver y descargar tus facturas" : "Ver y descargar";
+    }
+    $("#lFacturas").innerHTML = lista.map((f) => `<li><div><b>Factura ${esc(f.letra)} <span class="mono">${esc(f.comprobante)}</span></b><small>${[f.fecha ? fecha(f.fecha) : "", f.vence ? "Vence el " + fecha(f.vence) : ""].filter(Boolean).join(" · ")}</small>${f.total != null ? `<span class="imp">${pesosFac(f.total)}</span>` : ""}</div><button type="button" data-factura="${esc(f.id)}" aria-label="Descargar la factura ${esc(f.comprobante)}">Descargar</button></li>`).join("");
+  }
+  $("#lFacturas").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-factura]"); if (!b) return;
+    const err = $("#facErr"); err.textContent = ""; b.disabled = true; b.textContent = "Bajando…";
+    try {
+      let r;
+      try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "X-MiSat": pase }, body: JSON.stringify({ accion: "factura", id: b.dataset.factura }) }); }
+      catch (e) { throw new Error("No hay conexión. Probá de nuevo en un momento"); }
+      if (!r.ok) { const d = await r.json().catch(() => ({})); if (d.sesion_vencida) { guardarPase(""); ir("pLogin"); } throw new Error(d.error || "No pudimos bajar la factura. Probá de nuevo en un rato"); }
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+      a.href = url; a.download = ((r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || "Factura-SAT.pdf";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { err.textContent = e.message; }
+    finally { b.disabled = false; b.textContent = "Descargar"; }
+  });
   // ---------- Avisos a la central de monitoreo ----------
   const MAX_CONT = 10;
   function editorContactos(caja, inicial) {

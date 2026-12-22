@@ -3501,3 +3501,17 @@ por año. Arriba hay filtros por tipo; al tocar un evento se abre una ventanita 
 - De los trámites de Mi SAT solo se muestra el tipo y el estado: la palabra clave nunca sale.
 - Dibujo: `linea-tiempo-ui.js` (compartido por `index.html` y `admin.html`).
 - Pruebas: `tests/linea-tiempo.test.js`.
+
+## Facturas en Mi SAT
+
+El cliente ve y descarga sus facturas en Mi SAT. La oficina las sube desde el panel:
+**Portal de clientes → 🧾 Facturas → Elegir carpeta**.
+
+- **Nombre del archivo**: `cliente 7117-factura 0003-00036623.pdf`. Es el N° de **cliente**, no el de abonado.
+- **Controles antes de subir** (en el navegador, `facturas-utils.js` y `facturas-panel.js`): que el cliente exista,
+  que su nombre y el N° de factura figuren en el PDF, y que no esté cargada. Lo dudoso queda en «Revisar» y solo se
+  sube si alguien lo confirma. La letra, la fecha, el vencimiento y el total salen del texto del PDF.
+- **Dónde se guarda** (`lib/facturas.js`): el PDF en R2, por la ruta de fotos de instalaciones del backend con la
+  carpeta `misat-facturas` y un nombre al azar; el índice en el repo de datos, `mi-sat/facturas-AAAA.json` (año de carga).
+- El portal muestra las del año actual y el anterior (hasta 36). En cada descarga se comprueba que la factura sea de esa cuenta.
+- Pruebas: `tests/facturas.test.js`.
