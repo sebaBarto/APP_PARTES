@@ -89,3 +89,9 @@ test("cargar, no repetir, y que cada cliente vea y baje solo las suyas", async (
   assert.strictEqual((await portal(paseA, { accion: "factura", id: a[0].id })).status, 404);
   assert.strictEqual(Object.keys(r2).filter((k) => JSON.parse(store[Object.keys(store).find((s) => /facturas/.test(s))].t).some((f) => f.archivo === k)).length, 2);
 });
+test("el cliente ve solo sus últimas 5, de la más nueva a la más vieja", async () => {
+  const items = []; for (let i = 1; i <= 7; i++) items.push(await subir({ cliente: "42", numero: String(500 + i), fecha: `2026-0${i}-10` }));
+  await admin({ accion: "registrar_facturas", facturas: items });
+  const f = await require("../lib/facturas").deCliente(gh, "0042");
+  assert.deepStrictEqual(f.map((x) => x.fecha.slice(5, 7)), ["12", "07", "06", "05", "04"]);
+});

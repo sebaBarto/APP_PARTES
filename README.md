@@ -3513,5 +3513,5 @@ El cliente ve y descarga sus facturas en Mi SAT. La oficina las sube desde el pa
   sube si alguien lo confirma. La letra, la fecha, el vencimiento y el total salen del texto del PDF.
 - **Dónde se guarda** (`lib/facturas.js`): el PDF en R2, por la ruta de fotos de instalaciones del backend con la
   carpeta `misat-facturas` y un nombre al azar; el índice en el repo de datos, `mi-sat/facturas-AAAA.json` (año de carga).
-- El portal muestra las del año actual y el anterior (hasta 36). En cada descarga se comprueba que la factura sea de esa cuenta.
+- El cliente ve solo sus últimas 5 facturas (`VISIBLES`); las anteriores siguen guardadas y se ven en el panel. En cada descarga se comprueba que la factura sea de esa cuenta.
 - Pruebas: `tests/facturas.test.js`.
