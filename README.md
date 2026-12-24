@@ -3566,4 +3566,6 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 
 **Pregunta al técnico (5.21.0)**: al pasar a la firma, si el parte es de alarma y del cliente no se sabe el sistema, la APP pregunta marca y comunicador. Se puede saltear. La respuesta va en Observaciones («Equipo del cliente: sistema Paradox, comunicador CityMesh.») y el robot la toma como dato confirmado.
 
+**Cada parte arranca en blanco (5.21.1)**: `empezarParteLimpio` en `app.js` corre al abrir cualquier service, tarea del cronograma o parte manual. Lo que estaba a medias queda como borrador de ese service; los manuales, en `borrador_parte_sin-numero`, y la APP ofrece seguirlos.
+
 **Ir a una dirección (5.20.0)**: calle y altura, esquina, lugar o localidad (`mapa_direccion` en `lib/mapa-clientes.js`: Georef y, si no aparece, OpenStreetMap). Deja una marca y el mapa sigue moviéndose desde ahí; no guarda nada. Sin localidad usa la del filtro o Rosario. Al marcar a mano un cliente, ofrece «queda acá».

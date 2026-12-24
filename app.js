@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.21.0";
+const APP_VERSION = "5.21.1";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -840,6 +840,7 @@ function claveBorrador(numeroServicio) {
 function armarBorrador() {
   return {
     cliente: document.getElementById("f_cliente").value,
+    numero_cliente: currentNumeroCliente,
     direccion: document.getElementById("f_direccion").value,
     localidad: document.getElementById("f_localidad").value,
     cliente_email: document.getElementById("f_cliente_email").value,
@@ -894,6 +895,26 @@ function guardarBorradorActual() {
     // si falla (almacenamiento lleno, modo privado, etc.), no se
     // interrumpe el flujo — simplemente no queda guardado el borrador
   }
+}
+
+// Cada parte arranca en blanco. Se llama ANTES de abrir otro: si se llegó sin tocar «Volver» (desde
+// las sugerencias al terminar, el inicio, la ficha…) el formulario todavía tiene lo del anterior.
+// Lo que estaba a medias queda guardado como borrador; lo ya enviado, no.
+const BORRADOR_SIN_NUMERO = "sin-numero"; // partes manuales
+let parteEnviado = false;
+function empezarParteLimpio(numeroNuevo) {
+  if (!parteEnviado) {
+    if (currentNumeroServicio) {
+      guardarBorradorActual();
+      if (String(currentNumeroServicio) === String(numeroNuevo || "")) return; // es el mismo: sigue donde estaba
+    } else {
+      const b = armarBorrador();
+      if (b.tarea.trim() || b.observaciones.trim() || b.importe || b.materiales_otros || b.materiales_agregados.length || b.materiales_retirados || b.materiales_retirados_agregados.length || b.parte_stock.usados.length || b.parte_stock.retirados.length || b.claves.length) {
+        try { localStorage.setItem(claveBorrador(BORRADOR_SIN_NUMERO), JSON.stringify(b)); } catch (e) { /* sin espacio */ }
+      }
+    }
+  }
+  resetForm(true);
 }
 
 function borrarBorrador(numeroServicio) {
@@ -2292,6 +2313,7 @@ verPlanoClienteBtn.addEventListener("click", async () => {
 });
 
 function seleccionarServicio(item) {
+  empezarParteLimpio(item.numero_servicio);
   tareaCronogramaEnCurso = "";
   currentNumeroServicio = item.numero_servicio ?? "";
   currentNumeroCliente = item.numero_cliente ?? "";
@@ -2300,7 +2322,6 @@ function seleccionarServicio(item) {
   if (item.localidad) document.getElementById("f_localidad").value = item.localidad;
   setTareaAsignada(item.tarea);
   document.getElementById("f_tarea").value = "";
-  sacarRenglonEquipo();
   actualizarBotonLlamar(item.telefono);
   actualizarBotonWhatsapp(item.telefono);
   actualizarBotonVerPlano(item.numero_cliente);
@@ -2319,8 +2340,8 @@ function seleccionarServicio(item) {
 }
 
 refreshServiciosBtn.addEventListener("click", fetchServicios);
-manualReportBtn.addEventListener("click", () => {
-  sacarRenglonEquipo();
+manualReportBtn.addEventListener("click", async () => {
+  empezarParteLimpio("");
   tareaCronogramaEnCurso = "";
   currentNumeroServicio = "";
   currentNumeroCliente = "";
@@ -2333,6 +2354,17 @@ manualReportBtn.addEventListener("click", () => {
   mostrarVisitaAnterior();
   cargarOpcionesSimInstalar();
   showScreen("form");
+  let previo = null;
+  try { previo = JSON.parse(localStorage.getItem(claveBorrador(BORRADOR_SIN_NUMERO)) || "null"); } catch (e) { /* dañado */ }
+  if (!previo) return;
+  const seguir = await confirmarApp(`Tenés un parte a medias${previo.cliente ? ` de «${previo.cliente}»` : ""}. ¿Seguís con ese?`, { aceptar: "Seguir con ese", cancelar: "Empezar uno nuevo", fijo: true });
+  if (seguir) {
+    restaurarBorradorSiExiste(BORRADOR_SIN_NUMERO);
+    currentNumeroCliente = previo.numero_cliente || "";
+    ponerFechaHoraDeAhora();
+    mostrarVisitaAnterior();
+  }
+  borrarBorrador(BORRADOR_SIN_NUMERO);
 });
 
 
@@ -3024,6 +3056,7 @@ function seleccionarTareaCronograma(t) {
     tareaCronogramaEnCurso = claveTareaCronograma(t);
     return;
   }
+  empezarParteLimpio("");
   tareaCronogramaEnCurso = claveTareaCronograma(t);
   const parsed = parsearTareaCronograma(t.tarea);
   currentNumeroServicio = "";
@@ -3290,11 +3323,6 @@ async function completarEquipoDelParte(data) {
     guardarBorradorActual();
   }
   return true;
-}
-// Al abrir otro service no puede quedar escrita la alarma del cliente anterior.
-function sacarRenglonEquipo() {
-  const obs = document.getElementById("f_observaciones");
-  obs.value = obs.value.replace(/\n?Equipo del cliente: [^\n]*/g, "").trim();
 }
 function dialogoEquipo(cliente, conComunicador) {
   return new Promise((resolver) => {
@@ -4586,7 +4614,10 @@ function getFormData() {
   };
 }
 
-function resetForm() {
+// abriendoOtro: quien llama completa enseguida técnico, fecha, visita anterior y SIMs.
+function resetForm(abriendoOtro) {
+  parteEnviado = false;
+  currentNumeroCliente = "";
   equipoYaPreguntado = "";
   instalacionCheck.checked = false;
   signAclaracion.value = "";
@@ -4652,11 +4683,12 @@ function resetForm() {
   fotoStatus.textContent = "";
   actualizarBotonLlamar(null);
   actualizarBotonWhatsapp(null);
+  clearSignature();
+  if (abriendoOtro === true) return;
   autocompletarTecnico();
   autocompletarFecha();
   mostrarVisitaAnterior();
   cargarOpcionesSimInstalar();
-  clearSignature();
 }
 
 // ---------- ID único por parte ----------
@@ -5326,6 +5358,7 @@ confirmSignBtn.addEventListener("click", async () => {
   marcarTareaCronogramaHecha(tareaCronogramaEnCurso);
   tareaCronogramaEnCurso = "";
 
+  parteEnviado = true;
   showScreen("sending");
   setStatus("ENVIANDO", "busy");
 

@@ -1791,6 +1791,45 @@ test("Equipo del cliente: al abrir el service avisa si la batería es vieja (18/
   await ctx.close();
 });
 
+test("Abrir otro service arranca en blanco: lo que estaba a medias queda en su borrador y lo enviado no se arrastra", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.goto(base + "/"); await page.waitForTimeout(300);
+  await page.evaluate(() => { tecnicoLogueado = "Juan Pérez"; });
+  const abrir = (n, numero, cliente) => page.evaluate(([n, numero, cliente]) => seleccionarServicio({ numero_servicio: n, cliente, numero_cliente: numero, direccion: "Mitre 1", tarea: "Service" }), [n, numero, cliente]);
+  const cargar = () => page.evaluate(() => {
+    document.getElementById("f_tarea").value = "Hice A"; document.getElementById("f_observaciones").value = "Obs de A"; document.getElementById("f_importe").value = "$ 100"; document.getElementById("f_cliente_email").value = "a@a.com";
+    materialesAgregados = [{ categoria: "X", modelo: "Sirena A", cantidad: 1 }]; parteStock = { usados: [{ c: "1", d: "PIR A", cant: 1, unidades: [] }], retirados: [] };
+    clavesAgregadas = [{ titulo: "WiFi de A", clave: "secreta" }]; fotoBase64 = "abc"; imprevistoCheck.checked = true;
+  });
+  const ver = () => page.evaluate(() => { const b = armarBorrador(); return [b.cliente, b.tarea, b.observaciones, b.importe, b.cliente_email, b.materiales_agregados.length, b.parte_stock.usados.length, b.claves.length, b.imprevisto, fotoBase64 || "", currentNumeroCliente]; });
+  const limpio = (cliente, num) => [cliente, "", "", "", "", 0, 0, 0, false, "", num];
+  await abrir("700", "1", "Cliente A"); await cargar();
+  await abrir("701", "2", "Cliente B"); assert.deepStrictEqual(await ver(), limpio("Cliente B", "2"));
+  // Vuelve al primero: está todo (la foto no va en el borrador)
+  await abrir("700", "1", "Cliente A"); assert.deepStrictEqual(await ver(), ["Cliente A", "Hice A", "Obs de A", "$ 100", "a@a.com", 1, 1, 1, true, "", "1"]);
+  // Tocar el mismo service sin salir no pierde lo último, ni la foto
+  await page.evaluate(() => { document.getElementById("f_observaciones").value = "Obs más nueva"; fotoBase64 = "abc"; });
+  await abrir("700", "1", "Cliente A"); assert.deepStrictEqual((await ver()).filter((_, i) => i === 2 || i === 9), ["Obs más nueva", "abc"]);
+  // Ya enviado (sugerencia de service cercano): no se arrastra ni vuelve a quedar como borrador
+  await page.evaluate(() => { borrarBorrador("700"); parteEnviado = true; showScreen("done"); });
+  await abrir("702", "3", "Cliente C"); assert.deepStrictEqual(await ver(), limpio("Cliente C", "3"));
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem("borrador_parte_700")), null);
+  // Tarea del cronograma sin service: tampoco hereda el N° de cliente
+  await cargar(); await page.evaluate(() => seleccionarTareaCronograma({ tarea: "Cliente D\nSalta 5\nRosario", fecha: "2026-12-24", tecnico: "Juan Pérez" }));
+  assert.deepStrictEqual((await ver()).slice(1), limpio("", "").slice(1));
+  // Parte manual a medias: se ofrece seguirlo
+  await page.evaluate(() => { document.getElementById("f_cliente").value = "Manual"; document.getElementById("f_tarea").value = "A medias"; });
+  await abrir("703", "4", "Cliente E"); assert.deepStrictEqual(await ver(), limpio("Cliente E", "4"));
+  await page.evaluate(() => manualReportBtn.click()); await page.waitForSelector(".dlg-app .dlg-si");
+  assert.match(await page.textContent(".dlg-app .dlg-texto"), /parte a medias de «Manual»/);
+  await page.click(".dlg-app .dlg-si"); await page.waitForTimeout(200);
+  assert.deepStrictEqual((await ver()).slice(0, 2), ["Manual", "A medias"]);
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem("borrador_parte_sin-numero")), null);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("Parte de alarma de un cliente sin datos: antes de la firma pregunta el sistema y el comunicador, sin trabar", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   const partes = [{ id_parte: "a", numero_servicio: "10", cliente: "Con Dato", numero_cliente: "900", fecha: "2026-01-05", tarea: "Teclado K32 no enciende", tecnico: "Luis" }];
