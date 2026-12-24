@@ -51,7 +51,7 @@ window.MapaClientes = (function () {
       mapa = new ml.Map({ container: $(".mcl-mapa"), style: E.estilo(paleta()), center: [ROSARIO[1], ROSARIO[0]], zoom: 11.5, maxZoom: 19.5, maxPitch: 70, attributionControl: { compact: false } });
     } catch (e) {
       $(".mcl-mapa").innerHTML = '<p class="status err" style="padding:16px;">Este navegador no puede dibujar el mapa. Probá con Chrome o Edge actualizado y la aceleración por hardware activada. La lista de clientes funciona igual.</p>';
-      mapa = null; return;
+      mapa = null; $(".mcl-3d").remove(); $(".mcl-estilo").remove(); return;
     }
     mapa.on("error", (e) => console.warn("[mapa]", e && e.error && e.error.message)); // sin fondo, los clientes se ven igual
     mapa.addControl(new ml.NavigationControl({ visualizePitch: true }), "top-left");

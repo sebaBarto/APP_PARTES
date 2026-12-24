@@ -53,7 +53,7 @@ window.MapaClientesEstilo = (function () {
             "fill-extrusion-opacity": .88,
           },
         }),
-        texto("lugares", "poi", 11, { minzoom: 16, filter: ["all", ["<=", ["coalesce", ["get", "rank"], 99], 12], clase("hospital", "school", "college", "park", "town_hall", "police", "fire_station", "stadium", "railway", "bus")], layout: { "text-max-width": 8 } }),
+        texto("lugares", "poi", 11, { minzoom: 16, filter: ["all", ["<=", ["coalesce", ["get", "rank"], 99], 12], clase("hospital", "school", "college", "park", "town_hall", "police", "fire_station", "stadium", "railway")], layout: { "text-max-width": 8 } }),
         texto("nombre-agua", "water_name", 13, { }, p.textoAgua),
         texto("barrios", "place", 12, { minzoom: 12, maxzoom: 16, filter: clase("suburb", "neighbourhood", "quarter"), layout: { "text-transform": "uppercase", "text-letter-spacing": .08, "text-max-width": 8 } }),
         texto("localidades", "place", ["interpolate", ["linear"], ["zoom"], 7, 11, 13, 18], { maxzoom: 14, filter: clase("city", "town", "village") }, p.texto, "Noto Sans Bold"),
