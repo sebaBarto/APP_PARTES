@@ -2461,6 +2461,10 @@ test("Equipo del cliente: batería (cambio hecho vs. pedido, 18/24 meses) y sist
   const puesto = { fecha: "2026-01-01", tarea: "Se instala City mesh" };
   assert.deepStrictEqual([cq([puesto]), cq([puesto, { fecha: "2026-02-01", tarea: "Se retira citymesh" }]), cq([puesto], { comunicador: "NT-Link", comunicador_fecha: "2026-03-01" }), cq([{ ...puesto, fecha: "2026-04-01" }], { comunicador: "NT-Link", comunicador_fecha: "2026-03-01" })], ["CityMesh", "", "NT-Link", "CityMesh"]);
   assert.strictEqual(s("Se instala sistema ax pro").marca, "Hikvision");
+  // Lo que contesta el técnico en el cartel
+  const contesta = (sistema, comunicador) => { const r = E.equipoDeCliente([{ fecha: "2026-01-02", tarea: "Revisar zona 3", observaciones: "Presupuestar sirena\n" + E.textoEquipo({ sistema, comunicador }) }], null, "2026-11-16"); return [r.sistema.marca, r.sistema.estado, r.comunicador.equipo]; };
+  assert.deepStrictEqual([contesta("X-28", "Paradox IP150"), contesta("DSC", ""), contesta("Garnet", "NT-Link"), contesta("", "CityMesh")], [["X-28", "confirmado", "Paradox IP150"], ["DSC", "confirmado", ""], ["Otro", "confirmado", "NT-Link"], ["", "sin_datos", "CityMesh"]]);
+  assert.deepStrictEqual(["Falla zona 4", "Se cambia batería agotada", "Cambio de cámara", "Portero eléctrico no abre"].map((t) => E.esDeAlarma(t)), [true, true, false, false]);
   // Palabras clave de la oficina
   const marcaDe = (t, m) => (s(t, m) || {}).marca || "";
   for (const [marca, textos] of Object.entries({

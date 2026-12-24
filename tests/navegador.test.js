@@ -1791,6 +1791,40 @@ test("Equipo del cliente: al abrir el service avisa si la batería es vieja (18/
   await ctx.close();
 });
 
+test("Parte de alarma de un cliente sin datos: antes de la firma pregunta el sistema y el comunicador, sin trabar", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  const partes = [{ id_parte: "a", numero_servicio: "10", cliente: "Con Dato", numero_cliente: "900", fecha: "2026-01-05", tarea: "Teclado K32 no enciende", tecnico: "Luis" }];
+  await page.route("**/api/**", (route) => { const u = route.request().url(); route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(/\/api\/historial(\?|$)/.test(u) && !u.includes("tipo=") ? partes : u.includes("equipos_clientes") ? {} : []) }); });
+  await page.goto(base + "/"); await page.waitForTimeout(300);
+  await page.evaluate(async () => { tecnicoLogueado = "Juan Pérez"; await precargarHistorialParaVisitas(); });
+  const firmar = async (n, numero, cliente, tarea) => {
+    await page.evaluate(([n, numero, cliente, tarea]) => {
+      seleccionarServicio({ numero_servicio: n, cliente, numero_cliente: numero, direccion: "Mitre 1", tarea: "Service" });
+      document.getElementById("f_fecha").value = fechaLocalISO(); document.getElementById("f_tarea").value = tarea;
+      tecnicoSelect.value = "otro"; tecnicoOtro.value = "Juan Pérez"; toSignBtn.click();
+    }, [n, numero, cliente, tarea]);
+    await page.waitForTimeout(600);
+  };
+  const enFirma = () => page.evaluate(() => { const c = document.getElementById("signCanvas") || canvas; return c.offsetParent !== null; });
+  const obs = () => page.inputValue("#f_observaciones");
+  await firmar("600", "901", "Sin Dato", "Se cambió magnético zona 3");
+  assert.match(await page.textContent(".dlg-equipo"), /¿Qué alarma tiene Sin Dato\?/);
+  assert.strictEqual(await page.isDisabled(".dlg-equipo .dlg-si"), true);
+  await page.click('.dlg-equipo [data-v="Paradox"]'); await page.click('.dlg-equipo [data-v="CityMesh"]');
+  if (process.env.CAPTURA) { await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: process.env.CAPTURA + "-7.png" }); }
+  await page.click(".dlg-equipo .dlg-si"); await page.waitForTimeout(200);
+  assert.strictEqual(await obs(), "Equipo del cliente: sistema Paradox, comunicador CityMesh."); assert.strictEqual(await enFirma(), true);
+  await firmar("601", "902", "Otro Sin Dato", "Falla la sirena");
+  await page.click(".dlg-equipo .dlg-no"); await page.waitForTimeout(200);
+  assert.strictEqual(await obs(), ""); assert.strictEqual(await enFirma(), true);
+  await page.evaluate(() => { showScreen("form"); toSignBtn.click(); }); await page.waitForTimeout(300);
+  assert.strictEqual(await page.locator(".dlg-equipo").count(), 0, "no insiste en el mismo parte");
+  await firmar("602", "903", "De Cámaras", "Se cambió una cámara y el balun"); assert.strictEqual(await page.locator(".dlg-equipo").count(), 0); assert.strictEqual(await enFirma(), true);
+  await firmar("603", "900", "Con Dato", "Falla zona 2"); assert.strictEqual(await page.locator(".dlg-equipo").count(), 0);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
 test("Admin, ficha del cliente: muestra la alarma (sistema y batería) y la oficina la corrige", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
   let equipos = {};

@@ -3564,4 +3564,6 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 
 **Palabras clave por marca (5.21.0)**, en `PATRONES_MARCA`: Ajax = HUB, HUB2, REx, REx2; DSC = 585, 1832 (junto a central, placa, panel, etc., o como material, para no tomar alturas de calle); Paradox = SP4000, SP6000, SP7000, EVO, Digiplex, ZX8, K10, K32, K64, ACM12; Caddx = NX4, NX6, NX8.
 
+**Pregunta al técnico (5.21.0)**: al pasar a la firma, si el parte es de alarma y del cliente no se sabe el sistema, la APP pregunta marca y comunicador. Se puede saltear. La respuesta va en Observaciones («Equipo del cliente: sistema Paradox, comunicador CityMesh.») y el robot la toma como dato confirmado.
+
 **Ir a una dirección (5.20.0)**: calle y altura, esquina, lugar o localidad (`mapa_direccion` en `lib/mapa-clientes.js`: Georef y, si no aparece, OpenStreetMap). Deja una marca y el mapa sigue moviéndose desde ahí; no guarda nada. Sin localidad usa la del filtro o Rosario. Al marcar a mano un cliente, ofrece «queda acá».

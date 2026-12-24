@@ -81,9 +81,27 @@
     // La AX Pro también tiene «hub»: sin la palabra Ajax, es de la Hikvision.
     return r.some((x) => x.marca === "Hikvision") && !/\bajax\b/.test(t) ? r.filter((x) => x.marca !== "Ajax") : r;
   }
+  // Lo que contesta el técnico en el cartel del parte queda como un renglón en Observaciones:
+  // «Equipo del cliente: sistema Paradox, comunicador CityMesh.» Es un dato firme.
+  function textoEquipo({ sistema, comunicador }) {
+    const partes = [sistema && `sistema ${sistema}`, comunicador && `comunicador ${comunicador}`].filter(Boolean);
+    return partes.length ? `Equipo del cliente: ${partes.join(", ")}.` : "";
+  }
+  function equipoDeclarado(p) {
+    const m = sinAcentos(p && p.observaciones).match(/equipo del cliente: (?:sistema ([^,.\n]+))?(?:, )?(?:comunicador ([^,.\n]+))?\./);
+    if (!m) return {};
+    const de = (lista, v) => v && lista.find((x) => sinAcentos(x) === v.trim());
+    return { sistema: m[1] ? de(EQUIPO_MARCAS, m[1]) || "Otro" : "", comunicador: de(Object.keys(COMUNICADORES), m[2]) || "" };
+  }
+  // ¿El parte es de una alarma? (cámaras, porteros y cocheras solos no lo son)
+  const ES_ALARMA = /\b(alarmas?|central(es)?|teclados?|zonas?|sirenas?|magneticos?|mg|sensor(es)?|infrarrojos?|pir|barreras?|monitoreo|abonado|comunicador|gprs|chip|city ?mesh|nt ?link|nanocomm?|reporta(ndo)?|(falso )?disparos?|hub|panico|particion(es)?|z\d{1,2})\b/;
+  const NO_ALARMA = /\b(camaras?|dvr|nvr|ups|porteros?|videoporteros?|cerraduras?|porton(es)?)\b/;
+  const esDeAlarma = (...textos) => { const t = sinAcentos(textos.filter(Boolean).join(" ")); return ES_ALARMA.test(t) || (/\bbaterias?\b/.test(t) && !NO_ALARMA.test(t)); };
   // De un parte: { marca, fuerza (1 mención, 2 junto a un equipo, 3 instalado/cambio), cambio } o null.
   function sistemaDeParte(p) {
     if (!p) return null;
+    const declarado = equipoDeclarado(p).sistema;
+    if (declarado) return { marca: declarado, fuerza: 3, cambio: false };
     const enMat = marcasEn(p.materiales);
     const texto = [p.tarea, p.observaciones].filter(Boolean).map(sinPropuestas).join(". ");
     const enTexto = marcasEn(texto);
@@ -121,6 +139,8 @@
   const SACADO = /\b(se retir\w*|retir(a|o|an|aron)|sac(a|o|an|aron)|desinstal\w*|quit(a|o|an|aron))\b[^.;\n]*$/;
   function comunicadorDeParte(p) {
     if (!p) return null;
+    const declarado = equipoDeclarado(p).comunicador;
+    if (declarado) return { equipo: declarado, firme: true };
     const retirado = [];
     const buscar = (texto) => {
       const t = sinAcentos(texto), vistos = [];
@@ -215,7 +235,7 @@
     return { sistema, bateria, comunicador, nota: (manual && manual.nota) || "" };
   }
 
-  const api = { EQUIPO_BATERIA_ATENCION, EQUIPO_BATERIA_CAMBIAR, EQUIPO_MARCAS, claveCliente, cambioDeBateriaEn, bateriaDeParte, comunicadorDeParte, chipsDe, EQUIPO_COMUNICADORES: Object.keys(COMUNICADORES), marcasEn, sistemaDeParte, equipoDeCliente, mesesEntre, textoAntiguedad, nivelBateria };
+  const api = { EQUIPO_BATERIA_ATENCION, EQUIPO_BATERIA_CAMBIAR, EQUIPO_MARCAS, claveCliente, cambioDeBateriaEn, bateriaDeParte, comunicadorDeParte, textoEquipo, esDeAlarma, chipsDe, EQUIPO_COMUNICADORES: Object.keys(COMUNICADORES), marcasEn, sistemaDeParte, equipoDeCliente, mesesEntre, textoAntiguedad, nivelBateria };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.EquipoCliente = api;
 })(typeof window !== "undefined" ? window : globalThis);
