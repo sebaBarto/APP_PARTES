@@ -32,6 +32,28 @@ test("Georef: elige la calle que tiene esa altura, sin confundir homónimas ni �
   assert.strictEqual(U.elegirGeoref([g("SARMIENTO", 5)], U.separarDireccion("Mitre 800", "Rosario")), null);
 });
 
+test("Ir a una dirección: calle y altura, esquina, localidad", async () => {
+  const l = (t, def) => { const r = U.leerDireccion(t, def, ["Funes", "Villa Gobernador Galvez", "Rosario"]); return r.direccion + "|" + r.localidad; };
+  assert.deepStrictEqual([l("Mitre 800"), l("Mitre 800", "Funes"), l("Mitre 800, funes"), l("Mitre 800 Funes"), l("Mitre 800, piso 2"), l("Mitre 800, Rosario, Santa Fe"), l("funes"), l("Córdoba y Oroño"), l("25 de Mayo 384, Roldán")],
+    ["Mitre 800|Rosario", "Mitre 800|Funes", "Mitre 800|Funes", "Mitre 800|Funes", "Mitre 800, piso 2|Rosario", "Mitre 800|Rosario", "|Funes", "Córdoba y Oroño|Rosario", "25 de Mayo 384|Roldán"]);
+  const M = require("../lib/mapa-clientes.js"), pedidos = [], original = global.fetch;
+  const buscar = async (direccion, rol = "admin") => { const r = { code: 200, setHeader() {}, status(c) { r.code = c; return r; }, json(d) { r.data = d; } }; await M.manejar({ method: "POST" }, r, { rol }, { accion: "mapa_direccion", direccion, localidad: "Rosario" }, { escribir: () => assert.fail("no guarda nada") }); return r; };
+  let geo = [], osm = [], cae = false;
+  global.fetch = async (u) => { pedidos.push(String(u)); if (/georef/.test(u)) { if (cae) throw new Error("caído"); return { ok: true, json: async () => ({ direcciones: geo }) }; } return { ok: true, json: async () => osm }; };
+  try {
+    geo = [{ nomenclatura: "BV NICASIO OROÑO (ESQUINA CORDOBA), Rosario", ubicacion: { lat: -32.94, lon: -60.65 } }];
+    assert.strictEqual((await buscar("Cordoba y Oroño")).data.lugar.lat, -32.94);
+    assert.strictEqual(pedidos.length, 1);
+    geo = [g("MORENO", -32.9)]; assert.strictEqual((await buscar("Moreno 2475")).data.lugar.lat, -32.9);
+    geo = []; assert.strictEqual((await buscar("Moreno 2475")).data.lugar, null);
+    osm = [{ lat: "-32.95", lon: "-60.63", display_name: "Monumento, Rosario", address: {} }];
+    assert.deepStrictEqual((await buscar("Monumento a la Bandera")).data.lugar, { lat: -32.95, lon: -60.63, nombre: "Monumento, Rosario", aprox: false });
+    cae = true; assert.strictEqual((await buscar("Moreno 2475")).data.lugar.aprox, true);
+    osm = []; assert.strictEqual((await buscar("Moreno 2475")).code, 502);
+    assert.strictEqual((await buscar("Moreno 2475", "tecnico")).code, 403);
+  } finally { global.fetch = original; }
+});
+
 test("Presupuestos: en curso, cerrados, última revisión y express viejos", () => {
   const ahora = Date.parse("2026-12-24T12:00:00Z"), hace = (d) => ahora - d * 864e5;
   const r = U.resumirPresupuestos({ ahora, tareas: [
@@ -115,7 +137,9 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
       if (body.includes("verificar_admin")) return json({ ok: true, sesion: "s1.A.F", nombre: "Juan" });
       if (u.includes("/api/geocode") && q.method() === "GET") return json({ ubicaciones, clave_frente: claveFrente, presupuestos: [{ numero_cliente: "2", titulo: "Cámaras", estado: "Enviado, sin respuesta", fecha: Date.now(), monto: 450000 }, { numero_cliente: "1", titulo: "Comunicador", estado: "Para hacer" }], incompletas: [] });
       if (u.includes("/api/geocode")) {
-        const b = JSON.parse(body); posts.push(b);
+        const b = JSON.parse(body);
+        if (b.accion === "mapa_direccion") return json({ ok: true, lugar: /nada/i.test(b.direccion) ? null : { lat: -32.9437, lon: -60.6533, nombre: b.direccion + ", " + b.localidad, aprox: false } });
+        posts.push(b);
         if (b.accion === "mapa_mano") return json({ ok: true, ubicaciones: { [b.numero_cliente]: { d: U.claveDir(b.direccion, b.localidad), lat: b.lat, lon: b.lon, f: "mano" } } });
         return json({ ok: true, ubicaciones: Object.fromEntries(b.items.map((x) => [x.numero_cliente, { d: U.claveDir(x.direccion, x.localidad), f: b.paso, ...(x.numero_cliente === "4" ? { lat: -32.98274, lon: -60.64321 } : {}) }])) });
       }
@@ -186,6 +210,23 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     await page.click(".mcl-mapa", { position: { x: 300, y: 400 } });
     await page.waitForFunction(() => /Sin ubicar\s*0/.test(document.querySelector(".mcl-chips").textContent));
     assert.strictEqual(posts.at(-1).numero_cliente, "5");
+    // Ir a una dirección: mueve el mapa, deja la marca y se puede seguir moviendo
+    await page.fill("#mclIrTexto", "Nada 1"); await page.press("#mclIrTexto", "Enter");
+    await page.waitForFunction(() => /No se encontró «Nada 1, Rosario»/.test(document.querySelector(".mcl-ir-aviso").textContent));
+    await page.fill("#mclIrTexto", "Córdoba y Oroño"); await page.click(".mcl-ir button"); await page.waitForTimeout(2300);
+    assert.match(await page.textContent(".mcl-pop h3"), /Córdoba y Oroño, Rosario/);
+    const lugarMeta = () => page.evaluate(() => { const m = document.querySelector(".mcl-meta").getBoundingClientRect(), c = document.querySelector(".mcl-mapa").getBoundingClientRect(); return [m.x - c.x, m.y - c.y, c.width, c.height]; });
+    const m0 = await lugarMeta(); assert.ok(m0[0] > 0 && m0[0] < m0[2] && m0[1] > 0 && m0[1] < m0[3], `marca a la vista ${m0}`);
+    if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-6.png" });
+    const cj = await page.locator(".mcl-mapa").boundingBox();
+    await page.mouse.move(cj.x + 120, cj.y + 400); await page.mouse.down(); await page.mouse.move(cj.x + 220, cj.y + 400, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(900);
+    assert.ok((await lugarMeta())[0] - m0[0] > 50, "se desplaza desde ese punto");
+    await page.click('.mcl-pop [data-a="quitar"]'); assert.strictEqual(await page.locator(".mcl-meta").count(), 0);
+    // Marcando un cliente, la dirección encontrada sirve como su ubicación
+    await page.click('.mcl-chip[data-f="todos"]'); await page.click('.mcl-item[data-n="5"]'); await page.waitForTimeout(1900); await page.click('.mcl-pop [data-a="mover"]');
+    await page.fill("#mclIrTexto", "Mitre 800, Funes"); await page.click(".mcl-ir button"); await page.waitForTimeout(2000);
+    await page.click('.mcl-pop [data-a="aca"]'); await page.waitForTimeout(400);
+    assert.deepStrictEqual([posts.at(-1).numero_cliente, posts.at(-1).lat], ["5", -32.9437]); assert.strictEqual(await page.locator(".mcl-meta").count(), 0);
     // Ficha completa
     await page.click('.mcl-chip[data-f="service"]'); await page.click('.mcl-item[data-n="3"]'); await page.click('.mcl-pop [data-a="ficha"]');
     await page.waitForSelector(".ficha-adm");

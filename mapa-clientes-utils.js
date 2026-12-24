@@ -36,6 +36,31 @@
     return { calle, altura: m[2], bis: !!m[3] || /\bbis\b/i.test(m[1]), localidad: loc, provincia };
   }
 
+  const ubicarLocalidad = (localidad) => { const [nombre, provincia] = LOCALIDADES[norm(localidad)] || [String(localidad).trim(), SF]; return { nombre, provincia }; };
+  // Lo que se escribe en «Ir a una dirección»: "Mitre 800, Funes", "Mitre 800 Funes", "Funes".
+  // Sin localidad vale la que está elegida en el filtro o Rosario.
+  function leerDireccion(texto, porDefecto, conocidas) {
+    const t = String(texto || "").replace(/\s+/g, " ").replace(/[\s,]+$/, "").trim();
+    const loc = (x) => (conocidas || []).find((c) => c && norm(c) === norm(x)) || (norm(x) === "rosario" ? "Rosario" : "");
+    if (loc(t)) return { direccion: "", localidad: loc(t) };
+    const coma = t.match(/^(.+?),\s*([^,\d]+?)(?:,\s*(?:santa fe|argentina))*$/i);
+    if (coma && !/\b(piso|depto|dto|local|casa|santa fe|argentina)\b/i.test(coma[2])) return { direccion: coma[1].trim(), localidad: loc(coma[2]) || coma[2].trim() };
+    const suelta = t.match(/^(.*\d\s*(?:bis)?)\s+([^\d,]+)$/i);
+    if (suelta && loc(suelta[2])) return { direccion: suelta[1].trim(), localidad: loc(suelta[2]) };
+    return { direccion: t, localidad: porDefecto || "Rosario" };
+  }
+  // "Cordoba y Oroño", "Mitre esq. San Lorenzo" -> las dos calles.
+  function separarEsquina(direccion) {
+    const m = String(direccion || "").match(/^(.+?)\s+(?:y|e|esq\.?|esquina)\s+(.+)$/i);
+    return m && !/\d{3,}/.test(direccion) ? [m[1].trim(), m[2].trim()] : null;
+  }
+  function elegirEsquina(direcciones, calles) {
+    const pedidas = calles.map(palabras);
+    if (pedidas.some((p) => !p.length)) return null;
+    const x = (Array.isArray(direcciones) ? direcciones : []).find((d) => { const u = d && d.ubicacion, tiene = palabras(d && d.nomenclatura); return u && u.lat != null && u.lon != null && pedidas.every((p) => tiene.includes(p[p.length - 1])); });
+    return x ? { lat: Number(x.ubicacion.lat), lon: Number(x.ubicacion.lon), nombre: x.nomenclatura } : null;
+  }
+
   const RELLENO = new Set(["av", "avda", "avenida", "bv", "bulevar", "boulevard", "pje", "pasaje", "calle", "de", "del", "la", "las", "los", "el", "y", "bis", "dr", "doctor", "general", "gral", "presidente", "pte", "ingeniero", "ing", "coronel", "cnel", "sargento"]);
   const palabras = (t) => norm(t).split(" ").filter((p) => (p.length > 1 || /\d/.test(p)) && !RELLENO.has(p));
   // Georef devuelve varias calles parecidas («MORENO», «MORENO BIS», «FERNANDEZ MORENO»…) y solo da
@@ -52,9 +77,9 @@
       const tiene = palabras(nombre);
       if (!tiene.includes(ultima) || pedidas.some((p) => /^\d+$/.test(p) && !tiene.includes(p))) return; // 3 de Febrero no es 27 de Febrero
       const puntaje = tiene.filter((p) => !pedidas.includes(p)).length + pedidas.filter((p) => !tiene.includes(p)).length * 2;
-      if (!mejor || puntaje < mejor.puntaje) mejor = { puntaje, lat: Number(u.lat), lon: Number(u.lon) };
+      if (!mejor || puntaje < mejor.puntaje) mejor = { puntaje, lat: Number(u.lat), lon: Number(u.lon), nombre: x.nomenclatura || "" };
     });
-    return mejor && Number.isFinite(mejor.lat) && Number.isFinite(mejor.lon) ? { lat: mejor.lat, lon: mejor.lon } : null;
+    return mejor && Number.isFinite(mejor.lat) && Number.isFinite(mejor.lon) ? { lat: mejor.lat, lon: mejor.lon, nombre: mejor.nombre } : null;
   }
 
   const DIAS_EXPRESS = 60;
@@ -158,5 +183,5 @@
     return { lista, sinCliente };
   }
 
-  return { norm, num, claveDir, separarDireccion, elegirGeoref, resumirPresupuestos, sistemasDeClientes, armarClientes, DIAS_EXPRESS };
+  return { norm, num, claveDir, separarDireccion, ubicarLocalidad, leerDireccion, separarEsquina, elegirEsquina, elegirGeoref, resumirPresupuestos, sistemasDeClientes, armarClientes, DIAS_EXPRESS };
 });
