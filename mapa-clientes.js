@@ -36,7 +36,7 @@ window.MapaClientes = (function () {
       <div class="mcl-chips" role="group" aria-label="Qué clientes mostrar"></div>
       <div class="mcl-estado" role="status"></div>
       <div class="mcl-cuerpo">
-        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
+        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
         <div class="mcl-lista"></div>
       </div>
       <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; con el botón derecho (o dos dedos) se gira. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
@@ -79,7 +79,7 @@ window.MapaClientes = (function () {
       if (!tres) mapa.easeTo({ pitch: 0, bearing: 0 }); else if (mapa.getZoom() >= 14.5) mapa.easeTo({ pitch: 55, bearing: -20 });
     });
     listo.then(pintar3d);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && marcando) marcar(null); });
+    document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (marcando) marcar(null); else cerrarFrente(); });
   }
 
   function pintarEstilo() { listo.then(() => E.aplicar(mapa, paleta())); }
@@ -112,7 +112,7 @@ window.MapaClientes = (function () {
       if (!Array.isArray(clientes) || !clientes.length || !mapaDatos || !mapaDatos.ubicaciones) { estado("No se pudieron cargar los clientes o sus ubicaciones. Tocá «Actualizar» para probar de nuevo.", true); return; }
       const sem = armarFilasSemaforo({ clientes, partes, instalaciones, presencias, historicas, sims });
       conEstado = sem.fuenteAbonado === "oficina"; // el estado real; por la SIM no alcanza (hay clientes sin SIM)
-      datos = { filas: sem.filas, clientes, servicios, partes, presupuestos: mapaDatos.presupuestos, ubicaciones: mapaDatos.ubicaciones, fallas: fallas.concat(mapaDatos.incompletas || []) };
+      datos = { filas: sem.filas, clientes, servicios, partes, presupuestos: mapaDatos.presupuestos, claveFrente: mapaDatos.clave_frente || "", ubicaciones: mapaDatos.ubicaciones, fallas: fallas.concat(mapaDatos.incompletas || []) };
       $(".mcl-activos").classList.toggle("hidden", !conEstado);
       armar();
       const sel = $(".mcl-localidad"), previa = sel.value, locs = new Map();
@@ -249,6 +249,19 @@ window.MapaClientes = (function () {
     $(".mcl-estado").innerHTML = avisoBusqueda + avisos.join("");
   }
 
+  // ---------- Frente del cliente (Google Street View) ----------
+  const urlPano = (c) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c.lat},${c.lon}`;
+  function verFrente(c) {
+    const caja = $(".mcl-frente");
+    caja.innerHTML = `<header><div><b>${esc(c.nombre)}</b><small>${dir(c)}</small></div><a href="${urlPano(c)}" target="_blank" rel="noopener">Abrir en Google Maps</a><button type="button" aria-label="Cerrar">×</button></header>
+      <iframe title="Street View" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(datos.claveFrente)}&location=${c.lat},${c.lon}&fov=80&language=es"></iframe>
+      <p>Arrastrá para girar hacia el frente. Es la foto de Google más cercana al punto: puede ser vieja o faltar en algunas calles.</p>`;
+    caja.classList.remove("hidden");
+    caja.querySelector("button").addEventListener("click", cerrarFrente);
+    caja.querySelector("button").focus();
+  }
+  function cerrarFrente() { const caja = $(".mcl-frente"); caja.classList.add("hidden"); caja.innerHTML = ""; }
+
   // ---------- Globo con la info ----------
   function globo(c) {
     const el = document.createElement("div"); el.className = "mcl-pop";
@@ -262,8 +275,10 @@ window.MapaClientes = (function () {
       ${c.hechos.length ? `<section><b>Service con parte hecho, sigue abierto en el sistema</b>${c.hechos.slice(0, 3).map((s) => `<p>N° ${esc(s.numero_servicio)} · parte del ${esc(dia(s.parte_fecha))}</p>`).join("")}</section>` : ""}
       ${c.presupuestos.length ? `<section class="p"><b>Presupuesto en curso</b>${c.presupuestos.slice(0, 4).map((p) => `<p><b>${esc(p.estado)}</b>${esc(p.titulo)}${p.fecha ? " · " + esc(diaTs(p.fecha)) : ""}${p.monto ? " · $ " + Math.round(p.monto).toLocaleString("es-AR") : ""}</p>`).join("")}</section>` : ""}
       ${c.aprox ? '<p class="sub">Ubicación aproximada: solo se encontró la calle.</p>' : ""}
-      <div class="mcl-botones"><button type="button" class="principal" data-a="ficha">Ver ficha</button><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Cómo llegar</a>${mapa && tres ? '<button type="button" data-a="tres">Ver en 3D</button>' : ""}<button type="button" data-a="mover">Corregir ubicación</button></div>`;
+      <div class="mcl-botones"><button type="button" class="principal" data-a="ficha">Ver ficha</button><a href="${urlPano(c)}" target="_blank" rel="noopener" data-a="frente">📷 Ver el frente</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Cómo llegar</a>${mapa && tres ? '<button type="button" data-a="tres">Ver en 3D</button>' : ""}<button type="button" data-a="mover">Corregir ubicación</button></div>`;
     el.querySelector('[data-a="ficha"]').addEventListener("click", () => verFicha(c));
+    // Con la clave de Google cargada se ve acá mismo; sin clave, el enlace abre Street View en otra pestaña.
+    el.querySelector('[data-a="frente"]').addEventListener("click", (e) => { if (datos.claveFrente && mapa) { e.preventDefault(); verFrente(c); } });
     const b3 = el.querySelector('[data-a="tres"]'); if (b3) b3.addEventListener("click", () => acercar(c));
     el.querySelector('[data-a="mover"]').addEventListener("click", () => marcar(c));
     return el;
@@ -286,7 +301,7 @@ window.MapaClientes = (function () {
 
   // ---------- Marcar a mano ----------
   function marcar(c) {
-    marcando = c; cerrar();
+    marcando = c; cerrar(); cerrarFrente();
     $(".mcl-mapa").classList.toggle("marcando", !!c);
     const a = $(".mcl-aviso"); a.classList.toggle("hidden", !c);
     if (c) { a.querySelector("span").textContent = `Tocá en el mapa dónde queda ${c.nombre} (${[c.direccion, c.localidad].filter(Boolean).join(", ")})`; if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); }
