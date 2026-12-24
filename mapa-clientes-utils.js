@@ -183,5 +183,76 @@
     return { lista, sinCliente };
   }
 
-  return { norm, num, claveDir, separarDireccion, ubicarLocalidad, leerDireccion, separarEsquina, elegirEsquina, elegirGeoref, resumirPresupuestos, sistemasDeClientes, armarClientes, DIAS_EXPRESS };
+  // ---------- Agenda del día ----------
+  // Tarea del cronograma: "Servicio: Nombre\nDirección - Localidad\ndetalle…" (misma lectura que app.js).
+  function separarTarea(texto) {
+    const l = String(texto || "").replace(/_x000D_|\r/g, " ").split("\n").map((x) => x.trim()).filter(Boolean);
+    const partes = (l[1] || "").split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean), sola = partes.length < 2;
+    return { cliente: (l[0] || "").replace(/^Servicio:\s*/i, "").trim(), direccion: sola ? l[1] || "" : partes.slice(0, -1).join(" - "), localidad: sola ? "" : partes[partes.length - 1], detalle: l.slice(2).join(" ") };
+  }
+  const sinCeros = (p) => p.replace(/^0+(?=\d)/, "");
+  function mismaDireccion(a, b) {
+    const x = separarDireccion(a.direccion, a.localidad || "Rosario"), y = separarDireccion(b.direccion, b.localidad || "Rosario");
+    if (!x || !y) return null; // no se puede saber
+    const px = palabras(x.calle), py = palabras(y.calle);
+    return x.altura === y.altura && x.bis === y.bis && norm(x.localidad) === norm(y.localidad) && !!px.length && !!py.length && (px.includes(py[py.length - 1]) || py.includes(px[px.length - 1]));
+  }
+  // Qué cliente es: por nombre y dirección. Ante la duda, ninguno: la tarea igual se ubica por su dirección.
+  function clienteDeTarea(t, lista) {
+    const nombre = norm(t.cliente), fichas = new Set(nombre.split(" ").map(sinCeros));
+    const corto = nombre.split(" ").filter((p) => p.length > 2 || /\d/.test(p)).map(sinCeros);
+    let mejor = null, empate = false;
+    lista.forEach((c) => {
+      const pal = norm(c.nombre).split(" ").filter((p) => p.length > 2 || /\d/.test(p)).map(sinCeros);
+      if (!pal.length) return;
+      const comunes = pal.filter((p) => fichas.has(p)).length, igual = norm(c.nombre) === nombre, todas = comunes === pal.length, dir = mismaDireccion(t, c);
+      let puntos = igual ? 4 : todas && pal.length > 1 ? 3 : 0;
+      if (!puntos && corto.length > 1 && corto.every((p) => pal.includes(p))) puntos = 2.5; // «Hogar Español» -> «Centro Hogar Español»
+      if (dir) puntos = comunes ? Math.max(puntos, 3) + 2 : 0; // misma puerta y otro nombre: puede ser un vecino
+      else if (dir === false) puntos -= 2;                      // mismo nombre en otra dirección: otra sucursal
+      if (puntos < 2) return;
+      puntos += comunes / 100;
+      if (!mejor || puntos > mejor.puntos) { mejor = { c, puntos }; empate = false; } else if (puntos === mejor.puntos) empate = true;
+    });
+    return mejor && !empate ? mejor.c : null;
+  }
+  const horaMin = (h) => { const m = String(h || "").match(/(\d{1,2}):(\d{2})/); return m ? m[1] * 60 + +m[2] : 9999; };
+  // -> paradas { fecha, inicio, fin, tecnico, cliente, direccion, localidad, detalle, c, n } en orden, con n por técnico y día.
+  function armarParadas(tareas, lista) {
+    const paradas = (Array.isArray(tareas) ? tareas : []).filter((t) => t && t.fecha && String(t.tarea || "").trim()).map((t) => {
+      const x = { fecha: t.fecha, inicio: t.hora_inicio || "", fin: t.hora_fin || "", tecnico: t.tecnico || "Sin técnico", ...separarTarea(t.tarea) };
+      x.c = clienteDeTarea(x, lista); return x;
+    }).sort((a, b) => a.fecha.localeCompare(b.fecha) || horaMin(a.inicio) - horaMin(b.inicio) || a.tecnico.localeCompare(b.tecnico));
+    const cuenta = {};
+    paradas.forEach((x) => { const k = x.fecha + "|" + x.tecnico; x.n = cuenta[k] = (cuenta[k] || 0) + 1; });
+    return paradas;
+  }
+  // Dónde queda: la dirección escrita en la agenda manda; si es la del cliente o no hay, el punto del cliente.
+  // -> { lat, lon } o { buscar: clave } (hay que buscar esa dirección) o null.
+  function lugarDeParada(x, lugares) {
+    const c = x.c, clave = claveDir(x.direccion, x.localidad);
+    if (c && c.lat != null && (!x.direccion || mismaDireccion(x, c) !== false)) return { lat: c.lat, lon: c.lon };
+    if (!x.direccion) return null;
+    if (!(clave in lugares)) return { buscar: clave };
+    return lugares[clave];
+  }
+  function metros(a, b) {
+    const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2;
+    return 12742000 * Math.asin(Math.sqrt(h));
+  }
+  // Pendientes más cercanos a cualquiera de los puntos, en línea recta.
+  function pendientesCerca(puntos, lista, menos) {
+    const fuera = new Set(menos || []);
+    return lista.filter((c) => c.services.length && c.lat != null && !fuera.has(c.num))
+      .map((c) => ({ c, m: Math.min(...puntos.map((p) => metros(p, c))) })).filter((x) => isFinite(x.m)).sort((a, b) => a.m - b.m);
+  }
+  // Días desde que se cargó el service ("20/12/2026" o "2026-12-20").
+  function diasEspera(fecha, hoy) {
+    const t = String(fecha || ""), a = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/), b = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const d = a ? Date.UTC(a[3], a[2] - 1, a[1]) : b ? Date.UTC(b[1], b[2] - 1, b[3]) : NaN, h = String(hoy).split("-");
+    const n = Math.round((Date.UTC(h[0], h[1] - 1, h[2]) - d) / 864e5);
+    return n >= 0 ? n : null;
+  }
+
+  return { separarTarea, clienteDeTarea, armarParadas, lugarDeParada, pendientesCerca, metros, diasEspera, norm, num, claveDir, separarDireccion, ubicarLocalidad, leerDireccion, separarEsquina, elegirEsquina, elegirGeoref, resumirPresupuestos, sistemasDeClientes, armarClientes, DIAS_EXPRESS };
 });

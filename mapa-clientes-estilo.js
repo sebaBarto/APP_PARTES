@@ -80,6 +80,7 @@ window.MapaClientesEstilo = (function () {
       sources: {
         osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
         clientes: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+        agenda: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       },
       light: { anchor: "viewport", intensity: p.luz, position: [1.3, 210, 35] },
       layers: [
@@ -113,10 +114,21 @@ window.MapaClientesEstilo = (function () {
         texto("nombre-agua", "water_name", 13, { }, p.textoAgua),
         texto("barrios", "place", 12, { minzoom: 12, maxzoom: 16, filter: clase("suburb", "neighbourhood", "quarter"), layout: { "text-transform": "uppercase", "text-letter-spacing": .08, "text-max-width": 8 } }),
         texto("localidades", "place", ["interpolate", ["linear"], ["zoom"], 7, 11, 13, 18], { maxzoom: 14, filter: clase("city", "town", "village") }, p.texto, "Noto Sans Bold"),
+        { id: "agenda-borde", type: "line", source: "agenda", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 8, "line-opacity": .85, "line-offset": ["get", "corre"] } },
+        { id: "agenda-linea", type: "line", source: "agenda", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 5, "line-offset": ["get", "corre"] } },
+        { id: "agenda-flechas", type: "symbol", source: "agenda", minzoom: 12, layout: { "symbol-placement": "line", "symbol-spacing": 90, "icon-image": "flecha", "icon-size": .5, "icon-allow-overlap": true, "icon-ignore-placement": true } },
         { id: "clientes", type: "circle", source: "clientes", maxzoom: ZOOM_PIN, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 13, 5.5, 17, 9], "circle-color": p.punto, "circle-stroke-color": p.aro, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 14, 2] } },
         { id: "clientes-pin", type: "symbol", source: "clientes", minzoom: ZOOM_PIN, layout: { "icon-image": ["get", "i"], "icon-anchor": "bottom", "icon-offset": [0, 4], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], ZOOM_PIN, .62, 15.5, 1] } },
       ],
     };
+  }
+  // Flecha que marca para qué lado va el recorrido.
+  function sumarFlecha(mapa) {
+    if (mapa.hasImage("flecha")) return;
+    const c = document.createElement("canvas"); c.width = c.height = 36;
+    const x = c.getContext("2d"); x.lineCap = x.lineJoin = "round";
+    [["#101820", 13], ["#FFFFFF", 6]].forEach(([color, ancho]) => { x.strokeStyle = color; x.lineWidth = ancho; x.beginPath(); x.moveTo(13, 9); x.lineTo(23, 18); x.lineTo(13, 27); x.stroke(); });
+    mapa.addImage("flecha", x.getImageData(0, 0, 36, 36));
   }
   // Cambia los colores sin volver a cargar el mapa: las capas son siempre las mismas.
   function aplicar(mapa, clave) {
@@ -124,5 +136,5 @@ window.MapaClientesEstilo = (function () {
     e.layers.forEach((c) => Object.entries(c.paint || {}).forEach(([k, v]) => mapa.setPaintProperty(c.id, k, v)));
     mapa.setLight(e.light);
   }
-  return { PALETAS, MARCAS, ZOOM_PIN, estilo, aplicar, cargarLogos, pin, sumarPin, insignia };
+  return { PALETAS, MARCAS, ZOOM_PIN, estilo, aplicar, cargarLogos, sumarFlecha, pin, sumarPin, insignia };
 })();

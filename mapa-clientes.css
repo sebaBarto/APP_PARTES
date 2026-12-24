@@ -10,6 +10,42 @@
 .mcl-ir-aviso.err { color: #B3261E; }
 html[data-tema="noche"] .mcl-ir-aviso.err { color: #FF9C92; }
 .mcl-meta { width: 26px; height: 26px; margin: 0; padding: 0; border: 4px solid #101820; border-radius: 50%; background: #F5A623; box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); cursor: pointer; z-index: 4; }
+.mcl-modo { display: inline-flex; margin-bottom: 10px; border: 2px solid #101820; border-radius: 999px; overflow: hidden; }
+.mcl-modo button { width: auto; margin: 0; padding: 9px 18px; border: 0; border-radius: 0; background: #fff; color: #101820; font-weight: 700; font-size: 14px; box-shadow: none; }
+.mcl-modo button[aria-pressed="true"] { background: #101820; color: #F5A623; }
+.mcl-agenda { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.mcl-agenda > button { width: auto; margin: 0; }
+.mcl-agenda > button:disabled { opacity: .35; }
+.mcl-agenda select { flex: 0 1 230px; width: auto; margin: 0; }
+.mcl-tecnicos { display: flex; flex-wrap: wrap; gap: 8px; }
+.mcl-tecnicos .mcl-chip i { width: 12px; height: 12px; border-radius: 50%; background: var(--tec); }
+.mcl-tecnicos .mcl-chip[aria-pressed="true"], html[data-tema="noche"] .mcl-tecnicos .mcl-chip[aria-pressed="true"] { background: var(--tec); border-color: var(--tec); color: #fff; }
+.mcl-tecnicos .mcl-chip[aria-pressed="true"] i { background: #fff; }
+.mcl-verpend { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
+.mcl-verpend input { width: 18px; height: 18px; margin: 0; }
+.mcl-agenda.hidden, .mcl-barra.hidden, .mcl-chips.hidden { display: none; }
+.mcl-parada { display: flex; gap: 2px; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; z-index: 4; }
+.mcl-parada span { display: grid; place-items: center; min-width: 30px; height: 30px; border: 3px solid #fff; border-radius: 50%; box-sizing: border-box; color: #fff; font: 800 14px/1 'Barlow', sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.mcl-ruta { padding: 0 0 12px; border-bottom: 1px solid #D8DCD4; }
+.mcl-ruta header { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px 14px; background: var(--tec); color: #fff; }
+.mcl-ruta .mcl-item { position: relative; padding-left: 46px; }
+.mcl-ruta .n { position: absolute; left: 12px; top: 10px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--tec); color: #fff; font-weight: 800; font-size: 12px; }
+.mcl-ruta .mcl-botones { padding: 0 12px; }
+.mcl-lista .mcl-item .falta { color: #A3231A; }
+.mcl-pop section.t { border-left: 5px solid var(--tec); }
+.mcl-tag.a { background: #DCE9F7; color: #0D4A8A; }
+.mcl-tag.ok { background: #DDF0DE; color: #1E5E22; }
+.mcl-item .km { display: inline-block; min-width: 52px; color: #0D4A8A; font-variant-numeric: tabular-nums; }
+.mcl-cerca { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; padding: 10px 14px; background: #101820; color: #fff; }
+.mcl-cerca button { grid-column: 2; grid-row: 1 / 3; width: auto; margin: 0; padding: 7px 12px; border: 1px solid #fff; border-radius: 999px; background: none; color: #fff; font-size: 12px; box-shadow: none; }
+.mcl-lista > p.mcl-sub { padding: 10px 14px 6px; font-weight: 700; font-size: 13px; background: #F4F5F0; }
+html[data-tema="noche"] .mcl-modo { border-color: #F5A623; }
+html[data-tema="noche"] .mcl-modo button { background: #2A2925; color: #EDEAE2; }
+html[data-tema="noche"] .mcl-modo button[aria-pressed="true"] { background: #F5A623; color: #101820; }
+html[data-tema="noche"] .mcl-ruta { border-color: #3A3833; }
+html[data-tema="noche"] .mcl-lista .mcl-item .falta { color: #FF9C92; }
+html[data-tema="noche"] .mcl-lista .km { color: #9CC7F2; }
+html[data-tema="noche"] .mcl-lista > p.mcl-sub { background: #2E2D29; }
 .mcl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .mcl-chip { display: inline-flex; align-items: center; gap: 7px; width: auto; margin: 0; padding: 8px 14px; border: 2px solid #D8DCD4; border-radius: 999px; background: #fff; color: #101820; font-weight: 600; font-size: 13px; cursor: pointer; }
 .mcl-chip[aria-pressed="true"] { background: #101820; border-color: #101820; color: #fff; }
