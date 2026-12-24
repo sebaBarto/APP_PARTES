@@ -300,7 +300,7 @@ window.MapaClientes = (function () {
   function acercar(c, el) {
     frenar();
     abrir(c, el || globo(c));
-    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * .36], duration: 1600 });
+    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * (el ? .08 : .36)], duration: 1600 });
   }
   // ---------- Ir a una dirección ----------
   // Lleva el mapa a cualquier dirección y deja una marca; desde ahí se sigue moviendo normal.
