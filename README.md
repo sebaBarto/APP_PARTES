@@ -3525,3 +3525,18 @@ El cliente ve y descarga sus facturas en Mi SAT. La oficina las sube desde el pa
 - Lo que depende del monitoreo lleva `data-monit` y se oculta para quien no lo tiene. `[hidden]` siempre gana sobre el CSS.
 - `nombreVisible()` saca del nombre las aclaraciones internas entre paréntesis antes de mandarlo al cliente.
 - Pruebas: `tests/mi-sat-portal.test.js`.
+
+## Mapa de clientes (panel, 5.15.0)
+
+**Clientes → Mapa de clientes**: un punto por cliente. Rojo = service pendiente; insignia **$** = presupuesto en curso;
+un punto con número = varios clientes en la misma dirección. Al tocarlo se ven los datos, el service, el presupuesto,
+«Ver ficha», «Cómo llegar» y «Corregir ubicación».
+
+- **Service pendiente**: el listado de pendientes, unido por N° de cliente, N° de abonado o nombre (con homónimos, solo si
+  coincide la dirección). Los que ya tienen parte se avisan aparte, sin rojo. Los de tipo «oficina» cuentan como presupuesto.
+- **Presupuesto en curso**: tareas del tablero Presupuesto sin terminar ni rechazar, y express de los últimos 60 días sin respuesta.
+- **Ubicaciones**: `clientes-ubicaciones.json` en el repo de datos. Se buscan solas al abrir el mapa, una vez por dirección:
+  primero Georef (por lotes), después OpenStreetMap (de a una por segundo) y lo que falte se marca a mano. Si cambia la
+  dirección del cliente, se vuelve a buscar. A los buscadores va solo la dirección, nunca el nombre.
+- En Rosario «bis» es otra cuadra: `separarDireccion()` lo conserva.
+- Código: `mapa-clientes.js`, `mapa-clientes-utils.js`, `mapa-clientes.css`, `lib/mapa-clientes.js`. Pruebas: `tests/mapa-clientes.test.js`.

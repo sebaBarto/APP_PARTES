@@ -1,0 +1,137 @@
+// Mapa de clientes: reglas compartidas por el panel (mapa-clientes.js), el servidor
+// (lib/mapa-clientes.js) y las pruebas. No toca la red ni la pantalla.
+(function (raiz, fabrica) {
+  if (typeof module === "object" && module.exports) module.exports = fabrica();
+  else raiz.MapaClientesUtils = fabrica();
+})(typeof self !== "undefined" ? self : this, function () {
+  const norm = (t) => String(t == null ? "" : t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const num = (n) => String(n == null ? "" : n).replace(/\D/g, "").replace(/^0+/, "");
+  // Con qué dirección se buscó: si cambia en la base de clientes, se vuelve a buscar.
+  const claveDir = (direccion, localidad) => norm(direccion) + "|" + norm(localidad);
+
+  // Cómo figura la localidad en la base -> cómo se llama en los buscadores.
+  const SF = "Santa Fe", LOCALIDADES = {
+    fisherton: ["Rosario", SF], "": ["Rosario", SF], "andino la rivera": ["Andino", SF], "la rivera": ["Andino", SF],
+    alvear: ["Alvear", SF], "pto gral san martin": ["Puerto General San Martín", SF], "gral lagos": ["General Lagos", SF],
+    "san nicolas": ["San Nicolás de los Arroyos", "Buenos Aires"], "villa carlos paz": ["Villa Carlos Paz", "Córdoba"],
+    "buenos aires": ["Ciudad Autónoma de Buenos Aires", "Ciudad Autónoma de Buenos Aires"],
+    "buenos aires lomas de zamora": ["Lomas de Zamora", "Buenos Aires"],
+  };
+  const ABREVIATURAS = [[/^c\.\s*(?=\d)/i, "Calle "], [/\bov\.?\s*(?=lagos)/gi, "Ovidio "], [/\balv\.\s*(?=thomas)/gi, "Alvarez "], [/\bpte\.?\s+/gi, "Presidente "], [/\bgral\.?\s+/gi, "General "],
+    [/\bbv\.?\s+/gi, "Bv "], [/\bpje\.?\s+/gi, "Pasaje "], [/\bing\.?\s+/gi, "Ingeniero "], [/\bcnel\.?\s+/gi, "Coronel "], [/\bsta\.?\s+/gi, "Santa "], [/\bsgto\.?\s+/gi, "Sargento "]];
+
+  // "Pte. Peron 5444 (ex Godoy)" -> { calle: "Presidente Peron", altura: "5444", bis: false, ... }.
+  // En Rosario «bis» es otra cuadra (del otro lado del cero): no se puede perder.
+  function separarDireccion(direccion, localidad) {
+    const [loc, provincia] = LOCALIDADES[norm(localidad)] || [String(localidad).trim(), SF];
+    let t = String(direccion || "").replace(/\([^)]*\)/g, " ").replace(/\b(av|pje|bv|pte|gral|ing|cnel|[a-z])\.(?=[a-z0-9])/gi, "$1. ").replace(/\s+/g, " ").trim();
+    ABREVIATURAS.forEach(([de, a]) => { t = t.replace(de, a); });
+    const numerada = t.match(/^(calle \d{1,4})\s+(?:n[º°ro.]*\s*)?(\d{1,5})(?!\d)\s*(bis\b)?/i); // «Calle 520 6999»
+    if (numerada) return { calle: numerada[1], altura: numerada[2], bis: !!numerada[3], localidad: loc, provincia };
+    // La altura es el primer número que viene después de una palabra que no sea «de» («25 de Mayo 384»).
+    const m = t.match(/^(.*?[a-zñáéíóúü]{2,}.*?)[\s,]+(?:n[º°ro.]*\s*)?(\d{1,5})(?!\d|\s*[°º]?\s*de\s)\s*(bis\b)?/i);
+    if (!m || /\b(km|ruta|lote)$/i.test(m[1])) return null; // un kilómetro o un lote no es una altura
+    const calle = m[1].replace(/\bbis\b/i, "").replace(/[.,-]+$/, "").replace(/\s+/g, " ").trim();
+    if (!calle || Number(m[2]) === 0) return null;
+    return { calle, altura: m[2], bis: !!m[3] || /\bbis\b/i.test(m[1]), localidad: loc, provincia };
+  }
+
+  const RELLENO = new Set(["av", "avda", "avenida", "bv", "bulevar", "boulevard", "pje", "pasaje", "calle", "de", "del", "la", "las", "los", "el", "y", "bis", "dr", "doctor", "general", "gral", "presidente", "pte", "ingeniero", "ing", "coronel", "cnel", "sargento"]);
+  const palabras = (t) => norm(t).split(" ").filter((p) => (p.length > 1 || /\d/.test(p)) && !RELLENO.has(p));
+  // Georef devuelve varias calles parecidas («MORENO», «MORENO BIS», «FERNANDEZ MORENO»…) y solo da
+  // coordenadas en la que tiene esa altura. Se queda con la que coincide de verdad, o con ninguna.
+  function elegirGeoref(direcciones, d) {
+    const pedidas = palabras(d.calle);
+    if (!pedidas.length) return null;
+    const ultima = pedidas[pedidas.length - 1];
+    let mejor = null;
+    (Array.isArray(direcciones) ? direcciones : []).forEach((x) => {
+      const u = x && x.ubicacion, nombre = (x && x.calle && x.calle.nombre) || String((x && x.nomenclatura) || "").split(",")[0].replace(/\s\d+$/, "");
+      if (!u || u.lat == null || u.lon == null) return;
+      if (/\bbis\b/i.test(nombre) !== d.bis) return;
+      const tiene = palabras(nombre);
+      if (!tiene.includes(ultima) || pedidas.some((p) => /^\d+$/.test(p) && !tiene.includes(p))) return; // 3 de Febrero no es 27 de Febrero
+      const puntaje = tiene.filter((p) => !pedidas.includes(p)).length + pedidas.filter((p) => !tiene.includes(p)).length * 2;
+      if (!mejor || puntaje < mejor.puntaje) mejor = { puntaje, lat: Number(u.lat), lon: Number(u.lon) };
+    });
+    return mejor && Number.isFinite(mejor.lat) && Number.isFinite(mejor.lon) ? { lat: mejor.lat, lon: mejor.lon } : null;
+  }
+
+  const DIAS_EXPRESS = 60;
+  // Presupuestos en curso, con lo mínimo para el mapa. `cerrado`: terminado o no aprobado.
+  function resumirPresupuestos({ tareas, express, ahora }) {
+    const salida = [], txt = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+    (Array.isArray(tareas) ? tareas : []).forEach((t) => {
+      if (!t || !(t.tablero === "presupuesto" || t.presupuesto) || !t.cliente) return;
+      const r = t.presupuesto || {}, enviado = (t.checklist || []).some((c) => c && c.ok && /envi/i.test(c.t || ""));
+      salida.push({
+        numero_cliente: txt(t.cliente.numero, 30), cliente: txt(t.cliente.nombre, 150), titulo: txt(t.titulo, 120),
+        fecha: Number(t.creada) || 0, monto: Number(r.monto) || 0, resuelto_ts: r.resultado ? Number(r.ts) || 0 : 0,
+        estado: r.resultado === "aprobado" ? "Aprobado" : r.resultado === "rechazado" ? "No aprobado" : enviado ? "Enviado, sin respuesta" : "Para hacer",
+        cerrado: r.resultado === "rechazado" || t.estado === "terminada",
+      });
+    });
+    const vistos = new Set();
+    (Array.isArray(express) ? express : []).slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).forEach((p) => {
+      const base = String(p.numero || "").replace(/-R\d+$/, "");
+      if (vistos.has(base)) return; // solo la última revisión
+      vistos.add(base);
+      const ts = Date.parse(p.fecha) || 0;
+      if (ahora - ts > DIAS_EXPRESS * 864e5) return;
+      const n = num(p.numero_cliente);
+      const respondido = salida.some((t) => t.resuelto_ts >= ts && t.resuelto_ts > 0 && n && num(t.numero_cliente) === n);
+      if (!respondido) salida.push({ numero_cliente: txt(p.numero_cliente, 30), cliente: txt(p.cliente, 150), titulo: `${txt(p.numero, 20)} · ${txt(p.titulo, 100)}`, fecha: ts, monto: Number(p.total) || 0, resuelto_ts: 0, estado: "Enviado", cerrado: false });
+    });
+    return salida;
+  }
+
+  // Une clientes con ubicación, services y presupuestos.
+  function armarClientes({ filas, clientes, servicios, partes, presupuestos, ubicaciones }) {
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    const base = new Map(arr(clientes).map((c) => [num(c.numero_cliente), c]));
+    const porNum = new Map(), porAbonado = new Map(), porNombre = new Map();
+    const lista = arr(filas).filter((f) => !f.ignorado && num(f.numero)).map((f) => {
+      const c = base.get(num(f.numero)) || {}, u = (ubicaciones || {})[num(f.numero)];
+      const vigente = u && u.d === claveDir(f.direccion, f.localidad) ? u : null;
+      const x = {
+        num: num(f.numero), numero: f.numero, nombre: f.nombre, direccion: f.direccion, localidad: f.localidad, telefono: f.telefono, numero_abonado: c.numero_abonado || "",
+        ultima: f.ultima, abonado: f.abonado, base: c, services: [], hechos: [], presupuestos: [], presCerrados: 0,
+        lat: vigente && vigente.lat != null ? vigente.lat : null, lon: vigente && vigente.lon != null ? vigente.lon : null,
+        fuente: vigente ? vigente.f : "", aprox: !!(vigente && vigente.a), buscado: vigente ? vigente.f : "",
+      };
+      porNum.set(x.num, x);
+      if (num(x.numero_abonado)) porAbonado.set(num(x.numero_abonado), x);
+      const k = norm(x.nombre); if (k) porNombre.set(k, (porNombre.get(k) || []).concat(x));
+      return x;
+    });
+    const ignorados = new Set(arr(filas).filter((f) => f.ignorado).map((f) => num(f.numero)));
+    const buscar = (r) => {
+      const n = num(r.numero_cliente);
+      if (n) return porNum.get(n) || (ignorados.has(n) ? "ignorado" : null);
+      const a = num(r.numero_abonado); if (a && porAbonado.has(a)) return porAbonado.get(a);
+      const iguales = porNombre.get(norm(r.cliente)) || [];
+      if (iguales.length === 1) return iguales[0];
+      return iguales.find((x) => r.direccion && norm(x.direccion) === norm(r.direccion)) || null; // homónimos: solo si coincide la dirección
+    };
+    const parteDe = new Map();
+    arr(partes).forEach((p) => { if (p && p.numero_servicio && p.tipo_servicio !== "carga_manual") parteDe.set(String(p.numero_servicio).trim(), p); });
+    const sinCliente = [];
+    arr(presupuestos).forEach((p) => { const c = buscar(p); if (!c || c === "ignorado") return; if (p.cerrado) c.presCerrados++; else c.presupuestos.push(p); });
+    arr(servicios).forEach((s) => {
+      const c = buscar(s);
+      if (c === "ignorado") return;
+      if (!c) { sinCliente.push(s); return; }
+      // «Servicio técnico de oficina» es un pedido de presupuesto, no una visita técnica
+      // (mismo criterio que lib/tareas.js).
+      if (/oficina/.test(norm(s.tipo))) {
+        if (!c.presupuestos.length && !c.presCerrados) c.presupuestos.push({ titulo: s.tarea || "Presupuestar", estado: "Para hacer", fecha: 0, monto: 0 });
+        return;
+      }
+      const parte = parteDe.get(String(s.numero_servicio || "").trim());
+      if (parte) c.hechos.push({ ...s, parte_fecha: parte.fecha }); else c.services.push(s);
+    });
+    return { lista, sinCliente };
+  }
+
+  return { norm, num, claveDir, separarDireccion, elegirGeoref, resumirPresupuestos, armarClientes, DIAS_EXPRESS };
+});
