@@ -85,14 +85,15 @@ test("Servidor: solo el panel, reintenta si otro guardó, no pisa lo marcado a m
 });
 
 test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", async () => {
-  const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+  const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
   const server = http.createServer((q, s) => { const f = path.join(raiz, decodeURIComponent(q.url.split("?")[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); } s.writeHead(200, { "Content-Type": TIPOS[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(s); });
   await new Promise((r) => server.listen(0, r));
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1360, height: 900 } }), page = await ctx.newPage(), errores = [], posts = [];
     page.on("pageerror", (e) => errores.push(e.message));
     await page.route(/^https?:\/\/(?!localhost)/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+    await page.route(/openfreemap/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"tilejson":"3.0.0","tiles":[],"vector_layers":[]}' }));
     const cli = (n, nombre, direccion, localidad = "Rosario") => ({ numero_cliente: n, nombre, direccion, localidad, telefono: "341 555-0000", numero_abonado: "7" + n });
     const clientes = [cli("1", "Panadería <b>Sur</b>", "Moreno 2475"), cli("2", "Farmacia Centro", "Cordoba 1101"), cli("3", "Estudio Lagos", "Ov. Lagos 2174"), cli("4", "Kiosco Laprida", "Laprida 3858"), cli("5", "Casa Lote", "Lote 53", "Funes"), cli("6", "Consultorio 2A", "Cordoba 1101 2A"), cli("7", "Bar Cerrado", "Mitre 1")];
     for (let i = 10; i < 70; i++) clientes.push(cli(String(i), "Cliente " + i, "Calle " + i));
@@ -123,7 +124,7 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     assert.match(await page.textContent(".mcl-chips"), /Todos 66\s*Service pendiente 2\s*\$Presupuesto en curso 2\s*\$Los dos 1\s*Sin ubicar 1/);
     assert.deepStrictEqual(posts.map((p) => [p.paso, p.items.length]), [["georef", 2], ["osm", 1]]);
     assert.match(await page.textContent(".mcl-estado"), /1 service pendiente no coincide/);
-    assert.strictEqual(await page.locator(".leaflet-marker-icon .mcl-pin.s").count(), 2);
+    assert.strictEqual(await page.locator(".mcl-marca .mcl-pin.s").count(), 2);
     if (process.env.CAPTURA) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.CAPTURA + "-1.png" }); }
     assert.strictEqual(await page.locator(".mcl-aviso").isVisible(), false);
     await page.click('.mcl-item[data-n="1"]');
@@ -131,7 +132,7 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     if (process.env.CAPTURA) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.CAPTURA + "-2.png" }); }
     // Mismo edificio: un punto con los dos
     await page.fill(".mcl-buscar", "cordoba 1101"); await page.waitForTimeout(400);
-    await page.locator(".leaflet-marker-icon").click();
+    await page.locator(".mcl-marca").click();
     assert.match(await page.textContent(".mcl-pop"), /2 clientes acá/);
     await page.locator(".mcl-pop .mcl-item", { hasText: "Farmacia" }).click();
     assert.match(await page.textContent(".mcl-pop"), /Farmacia Centro[\s\S]*450\.000/);
@@ -149,8 +150,8 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     // En el celular: el globo entra completo y el contenedor no se corre
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => { document.documentElement.dataset.tema = "noche"; irAPestana("tabMapaClientesBtn"); });
-    await page.waitForTimeout(900); await page.click('.mcl-item[data-n="3"]'); await page.waitForTimeout(500);
-    const [caja, globo, corrido] = await page.evaluate(() => { const r = (x) => { const b = document.querySelector(x).getBoundingClientRect(); return [b.top, b.bottom]; }; return [r(".mcl-mapa-caja"), r(".leaflet-popup"), document.querySelector(".mcl-mapa").scrollTop]; });
+    await page.waitForTimeout(900); await page.click('.mcl-item[data-n="3"]'); await page.waitForTimeout(2200);
+    const [caja, globo, corrido] = await page.evaluate(() => { const r = (x) => { const b = document.querySelector(x).getBoundingClientRect(); return [b.top, b.bottom]; }; return [r(".mcl-mapa-caja"), r(".maplibregl-popup"), document.querySelector(".mcl-mapa").scrollTop]; });
     assert.ok(globo[0] >= caja[0] && globo[1] <= caja[1], `globo ${globo} en ${caja}`); assert.strictEqual(corrido, 0);
     if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-3.png" });
     assert.deepStrictEqual(errores, []);

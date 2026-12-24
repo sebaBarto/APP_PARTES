@@ -3,8 +3,8 @@
 window.MapaClientes = (function () {
   const U = window.MapaClientesUtils, esc = (t) => escapeHtmlAdmin(t == null ? "" : String(t));
   const ROSARIO = [-32.9468, -60.6393];
-  let raiz, mapa, capa, datos = null, lista = [], sinCliente = [], conEstado = false, filtro = "todos", marcando = null, buscando = false, cargando = false, encuadrado = false;
-  let marcas = new Map(), avisoBusqueda = "";
+  let raiz, ml, mapa, globoAbierto = null, tres = true, listo = null, datos = null, lista = [], sinCliente = [], conEstado = false, filtro = "todos", marcando = null, buscando = false, cargando = false, encuadrado = false;
+  let marcas = [], dibujo = 0, avisoBusqueda = "";
   const $ = (c) => raiz.querySelector(c);
   const dia = (f) => { const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(f || ""); };
   const diaTs = (ts) => (ts ? new Date(ts).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
@@ -19,9 +19,9 @@ window.MapaClientes = (function () {
     ["sin", "Sin ubicar", "", (c) => !ubicado(c)],
   ];
 
-  function script(src) {
-    return new Promise((ok, mal) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => mal(new Error("no se pudo cargar el mapa")); document.head.appendChild(s); });
-  }
+  const guardado = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } return null; };
+  const E = window.MapaClientesEstilo, elegido = () => $(".mcl-estilo").value;
+  const paleta = () => (elegido() === "auto" ? (document.documentElement.dataset.tema === "noche" ? "noche" : "claro") : elegido());
 
   function montar() {
     raiz = document.getElementById("mapaClientesRaiz");
@@ -30,34 +30,70 @@ window.MapaClientes = (function () {
         <input type="search" class="field-input mcl-buscar" placeholder="Buscar por nombre, N° o dirección" aria-label="Buscar cliente">
         <select class="field-input mcl-localidad" aria-label="Localidad"><option value="">Todas las localidades</option></select>
         <select class="field-input mcl-activos hidden" aria-label="Estado del cliente"><option value="activo">Solo clientes activos</option><option value="">Activos y no activos</option></select>
+        <select class="field-input mcl-estilo" aria-label="Aspecto del mapa"><option value="auto">Mapa: como el panel</option>${Object.entries(E.PALETAS).map(([k, p]) => `<option value="${k}">Mapa: ${p.nombre}</option>`).join("")}</select>
         <button type="button" class="btn-secondary-admin mcl-actualizar" style="width:auto;">↻ Actualizar</button>
       </div>
       <div class="mcl-chips" role="group" aria-label="Qué clientes mostrar"></div>
       <div class="mcl-estado" role="status"></div>
       <div class="mcl-cuerpo">
-        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
+        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
         <div class="mcl-lista"></div>
       </div>
-      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
+      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; con el botón derecho (o dos dedos) se gira. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
     let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => pintar(true), 200); });
     $(".mcl-localidad").addEventListener("change", () => pintar(true));
     $(".mcl-activos").addEventListener("change", () => pintar());
     $(".mcl-actualizar").addEventListener("click", cargar);
     $(".mcl-aviso button").addEventListener("click", () => marcar(null));
-    mapa = L.map($(".mcl-mapa"), { preferCanvas: true }).setView(ROSARIO, 12);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapa);
-    capa = L.layerGroup().addTo(mapa);
-    mapa.getContainer().addEventListener("scroll", (e) => { e.currentTarget.scrollTop = 0; e.currentTarget.scrollLeft = 0; }); // navegadores sin overflow: clip
-    mapa.on("click", (e) => { if (marcando) guardarMano(marcando, e.latlng); });
+    const previo = guardado("mapaClientesEstilo"); $(".mcl-estilo").value = E.PALETAS[previo] ? previo : "auto";
+    tres = guardado("mapaClientes3d") !== "no";
+    try {
+      mapa = new ml.Map({ container: $(".mcl-mapa"), style: E.estilo(paleta()), center: [ROSARIO[1], ROSARIO[0]], zoom: 11.5, maxZoom: 19.5, maxPitch: 70, attributionControl: { compact: false } });
+    } catch (e) {
+      $(".mcl-mapa").innerHTML = '<p class="status err" style="padding:16px;">Este navegador no puede dibujar el mapa. Probá con Chrome o Edge actualizado y la aceleración por hardware activada. La lista de clientes funciona igual.</p>';
+      mapa = null; return;
+    }
+    mapa.on("error", (e) => console.warn("[mapa]", e && e.error && e.error.message)); // sin fondo, los clientes se ven igual
+    mapa.addControl(new ml.NavigationControl({ visualizePitch: true }), "top-left");
+    mapa.addControl(new ml.ScaleControl({ maxWidth: 90 }), "bottom-left");
+    listo = new Promise((ok) => (mapa.isStyleLoaded() ? ok() : mapa.once("style.load", ok)));
+    mapa.on("click", (e) => {
+      if (marcando) { guardarMano(marcando, e.lngLat); return; }
+      const t = mapa.getLayer("clientes") && mapa.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["clientes"] })[0];
+      const c = t && lista.find((x) => x.num === t.properties.n);
+      if (c) abrir(c, globo(c));
+    });
+    mapa.on("mouseenter", "clientes", () => { mapa.getCanvas().style.cursor = "pointer"; });
+    mapa.on("mouseleave", "clientes", () => { mapa.getCanvas().style.cursor = ""; });
+    // Al acercarse con la rueda o los dedos el mapa se inclina solo; al alejarse vuelve a plano.
+    mapa.on("zoomend", (e) => {
+      if (!e.originalEvent || !tres || marcando) return;
+      const z = mapa.getZoom(), inclinado = mapa.getPitch() > 5;
+      if (z >= 16 && !inclinado) setTimeout(() => { if (!mapa.isMoving()) mapa.easeTo({ pitch: 55, bearing: -20, duration: 700 }); }, 60);
+      else if (z < 14.5 && inclinado) setTimeout(() => { if (!mapa.isMoving()) mapa.easeTo({ pitch: 0, bearing: 0, duration: 500 }); }, 60);
+    });
+    $(".mcl-estilo").addEventListener("change", () => { guardado("mapaClientesEstilo", elegido()); pintarEstilo(); });
+    new MutationObserver(pintarEstilo).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
+    $(".mcl-3d").addEventListener("click", () => {
+      tres = !tres; guardado("mapaClientes3d", tres ? "si" : "no"); pintar3d();
+      if (!tres) mapa.easeTo({ pitch: 0, bearing: 0 }); else if (mapa.getZoom() >= 14.5) mapa.easeTo({ pitch: 55, bearing: -20 });
+    });
+    listo.then(pintar3d);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && marcando) marcar(null); });
   }
 
+  function pintarEstilo() { listo.then(() => E.aplicar(mapa, paleta())); }
+  function pintar3d() {
+    $(".mcl-3d").setAttribute("aria-pressed", String(tres));
+    mapa.setLayoutProperty("edificios-3d", "visibility", tres ? "visible" : "none");
+  }
+
   async function mostrar() {
-    if (!window.L) {
-      try { await script("vendor/leaflet/leaflet.js"); } catch (e) { document.getElementById("mapaClientesRaiz").innerHTML = '<p class="status err">No se pudo cargar el mapa. Revisá la conexión y volvé a entrar.</p>'; return; }
+    if (!ml) {
+      try { ml = await import("./vendor/maplibre/maplibre-gl.mjs"); } catch (e) { document.getElementById("mapaClientesRaiz").innerHTML = '<p class="status err">No se pudo cargar el mapa. Revisá la conexión y volvé a entrar.</p>'; return; }
     }
-    if (!mapa) montar();
-    setTimeout(() => mapa.invalidateSize(), 0);
+    if (!raiz) montar();
+    if (mapa) mapa.resize();
     if (!marcando) cargar();
   }
 
@@ -136,37 +172,43 @@ window.MapaClientes = (function () {
   function icono(grupo) {
     const s = grupo.some((c) => c.services.length), p = grupo.some((c) => c.presupuestos.length);
     if (!s && !p && grupo.length === 1) return null;
-    return L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -10], html: `<div class="mcl-pin${s ? " s" : ""}">${grupo.length > 1 ? grupo.length : ""}${p ? "<i>$</i>" : ""}</div>` });
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "mcl-marca"; el.title = grupo.length > 1 ? `${grupo.length} clientes` : grupo[0].nombre; el.setAttribute("aria-label", el.title);
+    el.innerHTML = `<span class="mcl-pin${s ? " s" : ""}">${grupo.length > 1 ? grupo.length : ""}${p ? "<i>$</i>" : ""}</span>`;
+    el.style.zIndex = s ? 3 : p ? 2 : 1;
+    return el;
   }
   function pintar(mover, conservar) {
     const enBase = base(), regla = FILTROS.find((f) => f[0] === filtro)[3], visibles = enBase.filter(regla);
     $(".mcl-chips").innerHTML = FILTROS.map(([k, t, ic, f]) => `<button type="button" class="mcl-chip" data-f="${k}" aria-pressed="${k === filtro}">${ic}${t} <b>${enBase.filter(f).length}</b></button>`).join("");
     raiz.querySelectorAll(".mcl-chip").forEach((b) => b.addEventListener("click", () => { filtro = b.dataset.f; pintar(filtro !== "todos"); }));
-    // Mientras se ubican direcciones no se cierra el globo que se está leyendo.
-    const abierta = conservar && [...marcas].find(([, m]) => m.isPopupOpen());
-    capa.clearLayers(); marcas = new Map();
-    // Los que comparten dirección (un edificio) van en un solo punto con la cantidad.
-    const grupos = new Map();
-    visibles.filter(ubicado).forEach((c) => { const k = c.lat.toFixed(5) + "," + c.lon.toFixed(5); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(c); });
-    grupos.forEach((g) => {
-      const ic = icono(g), pos = [g[0].lat, g[0].lon], prioridad = g.some((c) => c.services.length) ? 1000 : 500;
-      const m = ic ? L.marker(pos, { icon: ic, zIndexOffset: prioridad, title: g.length > 1 ? `${g.length} clientes` : g[0].nombre, alt: g[0].nombre })
-        : L.circleMarker(pos, { radius: 6, weight: 2, color: "#fff", fillColor: "#3D6E8F", fillOpacity: .95 });
-      m.bindPopup(() => (g.length > 1 ? globoGrupo(g, m) : globo(g[0])), { maxWidth: 300, maxHeight: Math.max(240, mapa.getSize().y - 80) });
-      m.on("click", (e) => { if (marcando) { m.closePopup(); guardarMano(marcando, e.latlng); } });
-      m.addTo(capa);
-      g.forEach((c) => marcas.set(c.num, m));
-    });
-    if (abierta && marcas.has(abierta[0])) marcas.get(abierta[0]).openPopup();
+    if (mapa) {
+      // Mientras se ubican direcciones no se cierra el globo que se está leyendo.
+      if (!conservar) cerrar();
+      marcas.forEach((m) => m.remove()); marcas = [];
+      // Los que comparten dirección (un edificio) van en un solo punto con la cantidad.
+      const grupos = new Map(), simples = [];
+      visibles.filter(ubicado).forEach((c) => { const k = c.lat.toFixed(5) + "," + c.lon.toFixed(5); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(c); });
+      grupos.forEach((g) => {
+        const el = icono(g);
+        if (!el) { simples.push({ type: "Feature", properties: { n: g[0].num }, geometry: { type: "Point", coordinates: [g[0].lon, g[0].lat] } }); return; }
+        el.addEventListener("click", (e) => { e.stopPropagation(); if (marcando) guardarMano(marcando, { lat: g[0].lat, lng: g[0].lon }); else abrir(g[0], g.length > 1 ? globoGrupo(g) : globo(g[0])); });
+        marcas.push(new ml.Marker({ element: el }).setLngLat([g[0].lon, g[0].lat]).addTo(mapa));
+      });
+      const turno = ++dibujo;
+      listo.then(() => { if (turno === dibujo) mapa.getSource("clientes").setData({ type: "FeatureCollection", features: simples }); });
+    }
     pintarLista(visibles); pintarEstado();
     if (mover) encuadrar(visibles);
   }
   function encuadrar(cuales) {
     const pts = (cuales || lista).filter(ubicado);
-    if (!pts.length) return;
+    if (!pts.length || !mapa) return;
     // Al abrir se muestra la zona de trabajo: uno solo muy lejos no aleja todo el mapa.
     const cerca = pts.filter((c) => Math.abs(c.lat - ROSARIO[0]) < .25 && Math.abs(c.lon - ROSARIO[1]) < .3);
-    mapa.fitBounds((cuales || !cerca.length ? pts : cerca).map((c) => [c.lat, c.lon]), { padding: [30, 30], maxZoom: 16 });
+    const limites = new ml.LngLatBounds();
+    (cuales || !cerca.length ? pts : cerca).forEach((c) => limites.extend([c.lon, c.lat]));
+    mapa.fitBounds(limites, { padding: 45, maxZoom: 15.5, pitch: 0, bearing: 0, duration: 0 });
     encuadrado = true;
   }
   const etiquetas = (c) => (c.services.length ? `<span class="mcl-tag s">${c.services.length > 1 ? c.services.length + " services" : "Service pendiente"}</span>` : "") + (c.presupuestos.length ? `<span class="mcl-tag p">$ ${esc(c.presupuestos[0].estado)}</span>` : "");
@@ -182,12 +224,21 @@ window.MapaClientes = (function () {
   function ir(n) {
     const c = lista.find((x) => x.num === n);
     if (!c) return;
+    if (!mapa) { verFicha(c); return; }
     if (!ubicado(c)) { marcar(c); return; }
-    const m = marcas.get(n); if (!m) return;
     if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" });
-    mapa.setView([c.lat, c.lon], Math.max(mapa.getZoom(), 16), { animate: false });
-    m.openPopup();
-    m.setPopupContent(globo(c));
+    acercar(c);
+  }
+  // Vuela hasta el cliente; con el 3D prendido llega inclinado, a la altura de los edificios.
+  function acercar(c) {
+    abrir(c, globo(c));
+    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * .27], duration: 1600 });
+  }
+  function cerrar() { if (globoAbierto) { globoAbierto.remove(); globoAbierto = null; } }
+  function abrir(c, el) {
+    cerrar();
+    el.style.maxHeight = Math.max(220, mapa.getContainer().clientHeight * .72) + "px";
+    globoAbierto = new ml.Popup({ maxWidth: "300px", offset: 14, focusAfterOpen: false }).setLngLat([c.lon, c.lat]).setDOMContent(el).addTo(mapa);
   }
   function estado(t, mal) { $(".mcl-estado").innerHTML = `<p class="status${mal ? " err" : ""}">${esc(t)}</p>`; }
   function pintarEstado() {
@@ -211,15 +262,16 @@ window.MapaClientes = (function () {
       ${c.hechos.length ? `<section><b>Service con parte hecho, sigue abierto en el sistema</b>${c.hechos.slice(0, 3).map((s) => `<p>N° ${esc(s.numero_servicio)} · parte del ${esc(dia(s.parte_fecha))}</p>`).join("")}</section>` : ""}
       ${c.presupuestos.length ? `<section class="p"><b>Presupuesto en curso</b>${c.presupuestos.slice(0, 4).map((p) => `<p><b>${esc(p.estado)}</b>${esc(p.titulo)}${p.fecha ? " · " + esc(diaTs(p.fecha)) : ""}${p.monto ? " · $ " + Math.round(p.monto).toLocaleString("es-AR") : ""}</p>`).join("")}</section>` : ""}
       ${c.aprox ? '<p class="sub">Ubicación aproximada: solo se encontró la calle.</p>' : ""}
-      <div class="mcl-botones"><button type="button" class="principal" data-a="ficha">Ver ficha</button><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Cómo llegar</a><button type="button" data-a="mover">Corregir ubicación</button></div>`;
+      <div class="mcl-botones"><button type="button" class="principal" data-a="ficha">Ver ficha</button><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Cómo llegar</a>${mapa && tres ? '<button type="button" data-a="tres">Ver en 3D</button>' : ""}<button type="button" data-a="mover">Corregir ubicación</button></div>`;
     el.querySelector('[data-a="ficha"]').addEventListener("click", () => verFicha(c));
+    const b3 = el.querySelector('[data-a="tres"]'); if (b3) b3.addEventListener("click", () => acercar(c));
     el.querySelector('[data-a="mover"]').addEventListener("click", () => marcar(c));
     return el;
   }
-  function globoGrupo(g, m) {
+  function globoGrupo(g) {
     const el = document.createElement("div"); el.className = "mcl-pop";
     el.innerHTML = `<h3>${g.length} clientes acá</h3><p class="sub">${dir(g[0])}</p>` + g.map((c, i) => `<button type="button" class="mcl-item" data-i="${i}"><b>${esc(c.nombre)}</b><small>N° ${esc(c.numero)} · ${esc(c.direccion)}</small>${etiquetas(c)}</button>`).join("");
-    el.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); m.setPopupContent(globo(g[Number(b.dataset.i)])); }));
+    el.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); const c = g[Number(b.dataset.i)]; abrir(c, globo(c)); }));
     return el;
   }
   async function verFicha(c) {
@@ -234,7 +286,7 @@ window.MapaClientes = (function () {
 
   // ---------- Marcar a mano ----------
   function marcar(c) {
-    marcando = c; mapa.closePopup();
+    marcando = c; cerrar();
     $(".mcl-mapa").classList.toggle("marcando", !!c);
     const a = $(".mcl-aviso"); a.classList.toggle("hidden", !c);
     if (c) { a.querySelector("span").textContent = `Tocá en el mapa dónde queda ${c.nombre} (${[c.direccion, c.localidad].filter(Boolean).join(", ")})`; if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); }
