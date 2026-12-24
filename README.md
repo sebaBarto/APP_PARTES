@@ -3540,3 +3540,13 @@ un punto con número = varios clientes en la misma dirección. Al tocarlo se ven
   dirección del cliente, se vuelve a buscar. A los buscadores va solo la dirección, nunca el nombre.
 - En Rosario «bis» es otra cuadra: `separarDireccion()` lo conserva.
 - Código: `mapa-clientes.js`, `mapa-clientes-utils.js`, `mapa-clientes.css`, `lib/mapa-clientes.js`. Pruebas: `tests/mapa-clientes.test.js`.
+
+### Estilos y 3D del mapa (5.16.0)
+
+El mapa usa MapLibre (`vendor/maplibre`) con mosaicos vectoriales de OpenFreeMap (datos de OpenStreetMap, sin clave ni costo,
+sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo liso). Leaflet queda solo para la APP.
+
+- **Estilos**: `PALETAS` en `mapa-clientes-estilo.js` (SAT claro, SAT noche, Colores). Para sumar uno alcanza con otra paleta.
+- **3D**: al llegar a un cliente desde la lista o con «Ver en 3D», o al acercarse con la rueda (zoom 16), el mapa se inclina.
+  El botón 3D lo apaga; se recuerda en cada compu. La altura de los edificios es la cargada en OpenStreetMap.
+- Necesita aceleración gráfica (WebGL 2). Sin ella se avisa y la lista abre la ficha del cliente.
