@@ -61,6 +61,14 @@ test("Une cada service con su cliente sin confundir homónimos", () => {
   assert.strictEqual(lista[1].lat, null, "si cambió la dirección, la ubicación vieja no vale");
 });
 
+test("Sistema de alarma: ficha, partes y Mi SAT, sin mezclar homónimos", () => {
+  const r = U.sistemasDeClientes({ hoy: "2026-12-24",
+    clientes: [{ numero_cliente: "1", nombre: "A" }, { numero_cliente: "2", nombre: "Juan" }, { numero_cliente: "3", nombre: "Juan" }, { numero_cliente: "4", nombre: "D" }, { numero_cliente: "5", nombre: "E" }],
+    partes: [{ numero_cliente: "0001", fecha: "2026-10-01", materiales: "Hub 2 Ajax" }, { cliente: "Juan", fecha: "2026-10-01", materiales: "Central Paradox SP5500" }],
+    equipos: { "n:4": { sistema: "DSC" } }, fichas: { 4: { alarma_marca: "ajax" }, 5: { alarma_marca: "paradox" } } }, require("../equipo-utils.js"));
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.marca])), { 1: "Ajax", 4: "DSC", 5: "Paradox" });
+});
+
 test("Servidor: solo el panel, reintenta si otro guardó, no pisa lo marcado a mano", async () => {
   const M = require("../lib/mapa-clientes.js");
   const res = () => { const r = { code: 200, setHeader() {}, status(c) { r.code = c; return r; }, json(d) { r.data = d; return r; } }; return r; };
@@ -111,6 +119,8 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
         return json({ ok: true, ubicaciones: Object.fromEntries(b.items.map((x) => [x.numero_cliente, { d: U.claveDir(x.direccion, x.localidad), f: b.paso, ...(x.numero_cliente === "4" ? { lat: -32.98274, lon: -60.64321 } : {}) }])) });
       }
       if (u.includes("/api/servicios")) return json([{ numero_servicio: "900", numero_cliente: "1", cliente: "Panadería", tarea: "No anda la sirena", fecha_ingreso: "20/12/2026" }, { numero_servicio: "901", numero_cliente: "3", tarea: "Cambio de batería" }, { numero_servicio: "902", cliente: "Nadie", direccion: "X 1" }]);
+      if (u.includes("coleccion=equipos_clientes")) return json({ "n:1": { sistema: "Ajax" }, "n:12": { sistema: "Ajax" }, "n:13": { sistema: "Paradox" }, "n:14": { sistema: "DSC" }, "n:15": { sistema: "Caddx" }, "n:16": { sistema: "Otro" } });
+      if (u.includes("fichas=1")) return json({ 3: { alarma: true, alarma_marca: "paradox" } });
       if (u.includes("coleccion=clientes")) return json(clientes);
       if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan" }]);
       if (u.includes("coleccion=visitas_historicas")) return json(clientes.map((c) => ({ numero_cliente: c.numero_cliente, ultima_visita: "2026-09-01", estado: c.numero_cliente === "7" ? "Baja" : "Activo" })));
@@ -125,7 +135,7 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     assert.match(await page.textContent(".mcl-chips"), /Todos 66\s*Service pendiente 2\s*\$Presupuesto en curso 2\s*\$Los dos 1\s*Sin ubicar 1/);
     assert.deepStrictEqual(posts.map((p) => [p.paso, p.items.length]), [["georef", 2], ["osm", 1]]);
     assert.match(await page.textContent(".mcl-estado"), /1 service pendiente no coincide/);
-    assert.strictEqual(await page.locator(".mcl-marca .mcl-pin.s").count(), 2);
+    assert.strictEqual(await page.locator(".mcl-marca.s").count(), 2);
     if (process.env.CAPTURA) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.CAPTURA + "-1.png" }); }
     assert.strictEqual(await page.locator(".mcl-aviso").isVisible(), false);
     await page.click('.mcl-item[data-n="1"]');
@@ -138,6 +148,23 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     assert.match(await page.getAttribute(".mcl-frente iframe", "src"), /embed\/v1\/streetview\?key=CLAVE%26x&location=-32\.96395,-60\.65555/);
     if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-4.png" });
     await page.click(".mcl-frente button"); assert.strictEqual(await page.locator(".mcl-frente iframe").count(), 0);
+    // Sistema de alarma: en la info, en la lista y como filtro
+    assert.match(await page.textContent('.mcl-item[data-n="1"]'), /Ajax/);
+    await page.selectOption(".mcl-alarma", "Paradox"); await page.waitForTimeout(400);
+    assert.deepStrictEqual(await page.locator(".mcl-item b").allTextContents(), ["Estudio Lagos", "Cliente 13"]);
+    await page.selectOption(".mcl-alarma", ""); await page.waitForTimeout(300);
+    await page.click('.mcl-item[data-n="1"]'); await page.waitForTimeout(1900);
+    assert.match(await page.textContent(".mcl-pop"), /Alarma: Ajax cargado por la oficina/);
+    // Girar: 45° por toque y vuelta completa que se frena al tocar el mapa
+    const rumbo = () => page.evaluate(() => -Number(document.querySelector(".maplibregl-ctrl-compass .maplibregl-ctrl-icon").style.transform.match(/rotateZ\((-?[\d.e-]+)deg\);?$/)[1]));
+    const r0 = await rumbo(); await page.click('.mcl-giro [data-g="45"]'); await page.waitForTimeout(900);
+    const giro = Math.abs((((await rumbo()) - r0) % 360 + 540) % 360 - 180); assert.ok(Math.abs(giro - 45) < 1, `giró ${giro}`);
+    await page.click(".mcl-vuelta"); await page.waitForTimeout(1500);
+    const r1 = await rumbo(); await page.waitForTimeout(700); assert.notStrictEqual(await rumbo(), r1, "da vueltas");
+    if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-5.png" });
+    await page.mouse.click(420, 760); await page.waitForTimeout(200);
+    assert.strictEqual(await page.getAttribute(".mcl-vuelta", "aria-pressed"), "false");
+    const r2 = await rumbo(); await page.waitForTimeout(400); assert.strictEqual(await rumbo(), r2, "se frenó");
     // Mismo edificio: un punto con los dos
     await page.fill(".mcl-buscar", "cordoba 1101"); await page.waitForTimeout(400);
     await page.locator(".mcl-marca").click();
@@ -161,6 +188,7 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     await page.waitForTimeout(900); await page.click('.mcl-item[data-n="3"]'); await page.waitForTimeout(2200);
     const [caja, globo, corrido] = await page.evaluate(() => { const r = (x) => { const b = document.querySelector(x).getBoundingClientRect(); return [b.top, b.bottom]; }; return [r(".mcl-mapa-caja"), r(".maplibregl-popup"), document.querySelector(".mcl-mapa").scrollTop]; });
     assert.ok(globo[0] >= caja[0] && globo[1] <= caja[1], `globo ${globo} en ${caja}`); assert.strictEqual(corrido, 0);
+    assert.strictEqual(await page.locator(".mcl-3d").isVisible(), false, "los controles no tapan la info");
     if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-3.png" });
     assert.deepStrictEqual(errores, []);
   } finally { await browser.close(); server.close(); }

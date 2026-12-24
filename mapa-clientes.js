@@ -29,6 +29,7 @@ window.MapaClientes = (function () {
       <div class="mcl-barra">
         <input type="search" class="field-input mcl-buscar" placeholder="Buscar por nombre, N° o dirección" aria-label="Buscar cliente">
         <select class="field-input mcl-localidad" aria-label="Localidad"><option value="">Todas las localidades</option></select>
+        <select class="field-input mcl-alarma" aria-label="Sistema de alarma"><option value="">Todas las alarmas</option></select>
         <select class="field-input mcl-activos hidden" aria-label="Estado del cliente"><option value="activo">Solo clientes activos</option><option value="">Activos y no activos</option></select>
         <select class="field-input mcl-estilo" aria-label="Aspecto del mapa"><option value="auto">Mapa: como el panel</option>${Object.entries(E.PALETAS).map(([k, p]) => `<option value="${k}">Mapa: ${p.nombre}</option>`).join("")}</select>
         <button type="button" class="btn-secondary-admin mcl-actualizar" style="width:auto;">↻ Actualizar</button>
@@ -36,12 +37,14 @@ window.MapaClientes = (function () {
       <div class="mcl-chips" role="group" aria-label="Qué clientes mostrar"></div>
       <div class="mcl-estado" role="status"></div>
       <div class="mcl-cuerpo">
-        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
+        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button>
+          <div class="mcl-giro" role="group" aria-label="Girar el mapa"><button type="button" data-g="-45" title="Girar a la izquierda" aria-label="Girar a la izquierda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><button type="button" data-g="45" title="Girar a la derecha" aria-label="Girar a la derecha"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button><button type="button" class="mcl-vuelta" title="Dar la vuelta completa" aria-label="Dar la vuelta completa" aria-pressed="false">360°</button></div><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
         <div class="mcl-lista"></div>
       </div>
-      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; con el botón derecho (o dos dedos) se gira. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
+      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; se gira con las flechas, con el botón derecho o con dos dedos, y «360°» da la vuelta completa. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
     let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => pintar(true), 200); });
     $(".mcl-localidad").addEventListener("change", () => pintar(true));
+    $(".mcl-alarma").addEventListener("change", () => pintar(true));
     $(".mcl-activos").addEventListener("change", () => pintar());
     $(".mcl-actualizar").addEventListener("click", cargar);
     $(".mcl-aviso button").addEventListener("click", () => marcar(null));
@@ -51,20 +54,24 @@ window.MapaClientes = (function () {
       mapa = new ml.Map({ container: $(".mcl-mapa"), style: E.estilo(paleta()), center: [ROSARIO[1], ROSARIO[0]], zoom: 11.5, maxZoom: 19.5, maxPitch: 70, attributionControl: { compact: false } });
     } catch (e) {
       $(".mcl-mapa").innerHTML = '<p class="status err" style="padding:16px;">Este navegador no puede dibujar el mapa. Probá con Chrome o Edge actualizado y la aceleración por hardware activada. La lista de clientes funciona igual.</p>';
-      mapa = null; $(".mcl-3d").remove(); $(".mcl-estilo").remove(); return;
+      mapa = null; $(".mcl-3d").remove(); $(".mcl-giro").remove(); $(".mcl-estilo").remove(); return;
     }
     mapa.on("error", (e) => console.warn("[mapa]", e && e.error && e.error.message)); // sin fondo, los clientes se ven igual
     mapa.addControl(new ml.NavigationControl({ visualizePitch: true }), "top-left");
     mapa.addControl(new ml.ScaleControl({ maxWidth: 90 }), "bottom-left");
-    listo = new Promise((ok) => (mapa.isStyleLoaded() ? ok() : mapa.once("style.load", ok)));
+    listo = Promise.all([E.cargarLogos(), new Promise((ok) => (mapa.isStyleLoaded() ? ok() : mapa.once("style.load", ok)))]);
     mapa.on("click", (e) => {
       if (marcando) { guardarMano(marcando, e.lngLat); return; }
-      const t = mapa.getLayer("clientes") && mapa.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["clientes"] })[0];
+      const t = mapa.getLayer("clientes") && mapa.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["clientes", "clientes-pin"] })[0];
       const c = t && lista.find((x) => x.num === t.properties.n);
       if (c) abrir(c, globo(c));
     });
-    mapa.on("mouseenter", "clientes", () => { mapa.getCanvas().style.cursor = "pointer"; });
-    mapa.on("mouseleave", "clientes", () => { mapa.getCanvas().style.cursor = ""; });
+    ["clientes", "clientes-pin"].forEach((k) => {
+      mapa.on("mouseenter", k, () => { mapa.getCanvas().style.cursor = "pointer"; });
+      mapa.on("mouseleave", k, () => { mapa.getCanvas().style.cursor = ""; });
+    });
+    const lejos = () => $(".mcl-mapa").classList.toggle("lejos", mapa.getZoom() < E.ZOOM_PIN);
+    mapa.on("zoom", lejos); lejos();
     // Al acercarse con la rueda o los dedos el mapa se inclina solo; al alejarse vuelve a plano.
     mapa.on("zoomend", (e) => {
       if (!e.originalEvent || !tres || marcando) return;
@@ -78,8 +85,43 @@ window.MapaClientes = (function () {
       tres = !tres; guardado("mapaClientes3d", tres ? "si" : "no"); pintar3d();
       if (!tres) mapa.easeTo({ pitch: 0, bearing: 0 }); else if (mapa.getZoom() >= 14.5) mapa.easeTo({ pitch: 55, bearing: -20 });
     });
+    raiz.querySelectorAll(".mcl-giro [data-g]").forEach((b) => b.addEventListener("click", () => {
+      frenar();
+      rumbo = (mapa.isRotating() && rumbo != null ? rumbo : mapa.getBearing()) + Number(b.dataset.g);
+      mapa.easeTo({ bearing: rumbo, duration: 450, ...eje() });
+    }));
+    $(".mcl-vuelta").addEventListener("click", () => (vuelta ? frenar() : darVuelta()));
+    // Tocar el mapa, usar la rueda o cambiar de pestaña frena la vuelta.
+    ["mousedown", "touchstart", "wheel"].forEach((ev) => mapa.getCanvasContainer().addEventListener(ev, frenar, { passive: true }));
     listo.then(pintar3d);
-    document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (marcando) marcar(null); else cerrarFrente(); });
+    document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (marcando) marcar(null); else { frenar(); cerrarFrente(); } });
+  }
+
+  // ---------- Girar ----------
+  // Se gira alrededor del último cliente abierto, si está a la vista; si no, del centro.
+  let foco = null, vuelta = 0, rumbo = null;
+  const enfocado = () => (foco && mapa.getBounds().contains([foco.lon, foco.lat]) ? foco : null);
+  const eje = () => { const c = enfocado(); return c ? { around: [c.lon, c.lat] } : {}; };
+  function frenar() {
+    if (!vuelta) return;
+    vuelta = 0; mapa.stop();
+    const b = $(".mcl-vuelta"); b.setAttribute("aria-pressed", "false"); b.textContent = "360°";
+  }
+  function darVuelta() {
+    const turno = vuelta = Date.now(), c = enfocado(), b = $(".mcl-vuelta"), SEGUNDOS = 24;
+    b.setAttribute("aria-pressed", "true"); b.textContent = "❚❚";
+    cerrar(); // el globo taparía los edificios
+    mapa.once("moveend", () => {
+      let antes = performance.now();
+      const paso = (t) => {
+        if (vuelta !== turno) return;
+        if (!raiz.offsetParent) { frenar(); return; }
+        mapa.setBearing(mapa.getBearing() + Math.min(100, Math.max(0, t - antes)) * 360 / (SEGUNDOS * 1000)); antes = t;
+        requestAnimationFrame(paso);
+      };
+      requestAnimationFrame(paso);
+    });
+    mapa.easeTo({ ...(c ? { center: [c.lon, c.lat] } : {}), zoom: Math.max(mapa.getZoom(), tres ? 16.5 : 0), pitch: tres ? 58 : 0, duration: 700 });
   }
 
   function pintarEstilo() { listo.then(() => E.aplicar(mapa, paleta())); }
@@ -104,17 +146,23 @@ window.MapaClientes = (function () {
     const fallas = [];
     const pedir = (url, nombre) => fetch(url, { headers: cabeceras(), cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).catch(() => { fallas.push(nombre); return null; });
     try {
-      const [clientes, servicios, partes, instalaciones, presencias, historicas, sims, mapaDatos] = await Promise.all([
+      const [clientes, servicios, partes, instalaciones, presencias, historicas, sims, mapaDatos, equipos, fichas] = await Promise.all([
         pedir("/api/datos?coleccion=clientes", "clientes"), pedir("/api/servicios", "services pendientes"), pedir("/api/historial", "partes"),
         pedir("/api/historial?tipo=instalaciones", "instalaciones"), pedir("/api/recurso-uso?recurso=presencia&historial=1", "presencias en obra"),
         pedir("/api/datos?coleccion=visitas_historicas", "estado de los clientes"), pedir("/api/datos?coleccion=sims_instaladas", "SIMs"), pedir("/api/geocode?mapa=1", "ubicaciones y presupuestos"),
+        pedir("/api/datos?coleccion=equipos_clientes", "sistemas de alarma"), pedir("/api/datos?coleccion=mi_sat&fichas=1", "datos de Mi SAT"),
       ]);
       if (!Array.isArray(clientes) || !clientes.length || !mapaDatos || !mapaDatos.ubicaciones) { estado("No se pudieron cargar los clientes o sus ubicaciones. Tocá «Actualizar» para probar de nuevo.", true); return; }
       const sem = armarFilasSemaforo({ clientes, partes, instalaciones, presencias, historicas, sims });
       conEstado = sem.fuenteAbonado === "oficina"; // el estado real; por la SIM no alcanza (hay clientes sin SIM)
-      datos = { filas: sem.filas, clientes, servicios, partes, presupuestos: mapaDatos.presupuestos, claveFrente: mapaDatos.clave_frente || "", ubicaciones: mapaDatos.ubicaciones, fallas: fallas.concat(mapaDatos.incompletas || []) };
+      const sistemas = U.sistemasDeClientes({ clientes, partes, equipos, fichas }, window.EquipoCliente);
+      datos = { sistemas, filas: sem.filas, clientes, servicios, partes, presupuestos: mapaDatos.presupuestos, claveFrente: mapaDatos.clave_frente || "", ubicaciones: mapaDatos.ubicaciones, fallas: fallas.concat(mapaDatos.incompletas || []) };
       $(".mcl-activos").classList.toggle("hidden", !conEstado);
       armar();
+      const cuantos = {}; lista.forEach((c) => { const k = c.sistema ? c.sistema.marca : "-"; cuantos[k] = (cuantos[k] || 0) + 1; });
+      const selA = $(".mcl-alarma"), previaA = selA.value;
+      selA.innerHTML = '<option value="">Todas las alarmas</option>' + Object.keys(E.MARCAS).filter((k) => cuantos[k]).map((k) => `<option value="${k}">${k === "Otra" ? "Otra marca" : k} (${cuantos[k]})</option>`).join("") + (cuantos["-"] ? `<option value="-">Sin dato de alarma (${cuantos["-"]})</option>` : "");
+      selA.value = previaA; if (selA.selectedIndex < 0) selA.value = "";
       const sel = $(".mcl-localidad"), previa = sel.value, locs = new Map();
       lista.forEach((c) => { const k = U.norm(c.localidad); if (k && !locs.has(k)) locs.set(k, c.localidad); });
       sel.innerHTML = '<option value="">Todas las localidades</option>' + [...locs].sort((a, b) => a[1].localeCompare(b[1], "es")).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("");
@@ -124,7 +172,7 @@ window.MapaClientes = (function () {
       buscarFaltantes();
     } catch (e) { estado("No se pudo cargar: " + e.message, true); } finally { cargando = false; }
   }
-  function armar() { const r = U.armarClientes(datos); lista = r.lista; sinCliente = r.sinCliente; }
+  function armar() { const r = U.armarClientes(datos); lista = r.lista; lista.forEach((c) => { c.sistema = datos.sistemas[c.num] || null; }); sinCliente = r.sinCliente; }
 
   // ---------- Buscar las direcciones que faltan (solo la primera vez y cuando cambia una dirección) ----------
   async function buscarFaltantes() {
@@ -159,23 +207,23 @@ window.MapaClientes = (function () {
 
   // ---------- Dibujo ----------
   function base() {
-    const q = U.norm($(".mcl-buscar").value).split(" ").filter(Boolean), loc = $(".mcl-localidad").value, soloActivos = conEstado && $(".mcl-activos").value === "activo";
+    const al = $(".mcl-alarma").value, q = U.norm($(".mcl-buscar").value).split(" ").filter(Boolean), loc = $(".mcl-localidad").value, soloActivos = conEstado && $(".mcl-activos").value === "activo";
     return lista.filter((c) => {
       // Uno con service o presupuesto se ve siempre, aunque figure de baja.
       if (soloActivos && c.abonado === "inactivo" && !c.services.length && !c.presupuestos.length) return false;
       if (loc && U.norm(c.localidad) !== loc) return false;
+      if (al && (c.sistema ? c.sistema.marca : "-") !== al) return false;
       if (!q.length) return true;
       const t = U.norm([c.nombre, c.numero, c.numero_abonado, c.direccion, c.localidad].join(" "));
       return q.every((p) => t.includes(p));
     });
   }
-  function icono(grupo) {
-    const s = grupo.some((c) => c.services.length), p = grupo.some((c) => c.presupuestos.length);
-    if (!s && !p && grupo.length === 1) return null;
+  const aspecto = (g) => ({ servicio: g.some((c) => c.services.length), presupuesto: g.some((c) => c.presupuestos.length), cantidad: g.length, marca: g.length === 1 && g[0].sistema ? g[0].sistema.marca : "" });
+  function icono(grupo, p) {
     const el = document.createElement("button");
-    el.type = "button"; el.className = "mcl-marca"; el.title = grupo.length > 1 ? `${grupo.length} clientes` : grupo[0].nombre; el.setAttribute("aria-label", el.title);
-    el.innerHTML = `<span class="mcl-pin${s ? " s" : ""}">${grupo.length > 1 ? grupo.length : ""}${p ? "<i>$</i>" : ""}</span>`;
-    el.style.zIndex = s ? 3 : p ? 2 : 1;
+    el.type = "button"; el.className = `mcl-marca${p.servicio ? " s" : ""}${p.presupuesto ? " p" : ""}`; el.title = grupo.length > 1 ? `${grupo.length} clientes` : grupo[0].nombre; el.setAttribute("aria-label", el.title);
+    el.innerHTML = `<img src="${E.pin(p).url}" alt="" width="46" height="52">`;
+    el.style.zIndex = p.servicio ? 3 : p.presupuesto ? 2 : 1;
     return el;
   }
   function pintar(mover, conservar) {
@@ -189,14 +237,20 @@ window.MapaClientes = (function () {
       // Los que comparten dirección (un edificio) van en un solo punto con la cantidad.
       const grupos = new Map(), simples = [];
       visibles.filter(ubicado).forEach((c) => { const k = c.lat.toFixed(5) + "," + c.lon.toFixed(5); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(c); });
-      grupos.forEach((g) => {
-        const el = icono(g);
-        if (!el) { simples.push({ type: "Feature", properties: { n: g[0].num }, geometry: { type: "Point", coordinates: [g[0].lon, g[0].lat] } }); return; }
-        el.addEventListener("click", (e) => { e.stopPropagation(); if (marcando) guardarMano(marcando, { lat: g[0].lat, lng: g[0].lon }); else abrir(g[0], g.length > 1 ? globoGrupo(g) : globo(g[0])); });
-        marcas.push(new ml.Marker({ element: el }).setLngLat([g[0].lon, g[0].lat]).addTo(mapa));
-      });
       const turno = ++dibujo;
-      listo.then(() => { if (turno === dibujo) mapa.getSource("clientes").setData({ type: "FeatureCollection", features: simples }); });
+      // Los pines esperan a que estén los logos. Los que no tienen nada pendiente los dibuja el
+      // mapa (son cientos); los demás son botones, siempre por encima.
+      listo.then(() => {
+        if (turno !== dibujo) return;
+        grupos.forEach((g) => {
+          const p = aspecto(g);
+          if (g.length === 1 && !p.servicio && !p.presupuesto) { simples.push({ type: "Feature", properties: { n: g[0].num, i: E.sumarPin(mapa, p) }, geometry: { type: "Point", coordinates: [g[0].lon, g[0].lat] } }); return; }
+          const el = icono(g, p);
+          el.addEventListener("click", (e) => { e.stopPropagation(); if (marcando) guardarMano(marcando, { lat: g[0].lat, lng: g[0].lon }); else abrir(g[0], g.length > 1 ? globoGrupo(g) : globo(g[0])); });
+          marcas.push(new ml.Marker({ element: el, anchor: "bottom", offset: [0, 4] }).setLngLat([g[0].lon, g[0].lat]).addTo(mapa));
+        });
+        mapa.getSource("clientes").setData({ type: "FeatureCollection", features: simples });
+      });
     }
     pintarLista(visibles); pintarEstado();
     if (mover) encuadrar(visibles);
@@ -211,7 +265,7 @@ window.MapaClientes = (function () {
     mapa.fitBounds(limites, { padding: 45, maxZoom: 15.5, pitch: 0, bearing: 0, duration: 0 });
     encuadrado = true;
   }
-  const etiquetas = (c) => (c.services.length ? `<span class="mcl-tag s">${c.services.length > 1 ? c.services.length + " services" : "Service pendiente"}</span>` : "") + (c.presupuestos.length ? `<span class="mcl-tag p">$ ${esc(c.presupuestos[0].estado)}</span>` : "");
+  const etiquetas = (c) => (c.sistema ? E.insignia(c.sistema.marca) : "") + (c.services.length ? `<span class="mcl-tag s">${c.services.length > 1 ? c.services.length + " services" : "Service pendiente"}</span>` : "") + (c.presupuestos.length ? `<span class="mcl-tag p">$ ${esc(c.presupuestos[0].estado)}</span>` : "");
   const dir = (c) => esc([c.direccion, c.localidad].filter(Boolean).join(", "));
   function pintarLista(visibles) {
     const MAX = 200, orden = visibles.slice().sort((a, b) => (b.services.length > 0) - (a.services.length > 0) || (b.presupuestos.length > 0) - (a.presupuestos.length > 0) || String(a.nombre).localeCompare(String(b.nombre), "es"));
@@ -231,14 +285,17 @@ window.MapaClientes = (function () {
   }
   // Vuela hasta el cliente; con el 3D prendido llega inclinado, a la altura de los edificios.
   function acercar(c) {
+    frenar();
     abrir(c, globo(c));
-    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * .27], duration: 1600 });
+    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * .36], duration: 1600 });
   }
   function cerrar() { if (globoAbierto) { globoAbierto.remove(); globoAbierto = null; } }
   function abrir(c, el) {
-    cerrar();
-    el.style.maxHeight = Math.max(220, mapa.getContainer().clientHeight * .72) + "px";
-    globoAbierto = new ml.Popup({ maxWidth: "300px", offset: 14, focusAfterOpen: false }).setLngLat([c.lon, c.lat]).setDOMContent(el).addTo(mapa);
+    cerrar(); foco = c;
+    el.style.maxHeight = Math.max(200, mapa.getContainer().clientHeight * .86 - 95) + "px";
+    globoAbierto = new ml.Popup({ maxWidth: "300px", offset: { bottom: [0, -46], "bottom-left": [0, -46], "bottom-right": [0, -46], top: [0, 8], "top-left": [0, 8], "top-right": [0, 8], left: [20, -26], right: [-20, -26] }, focusAfterOpen: false }).setLngLat([c.lon, c.lat]).setDOMContent(el).addTo(mapa);
+    const caja = $(".mcl-mapa-caja"); caja.classList.add("con-globo");
+    globoAbierto.on("close", () => caja.classList.remove("con-globo"));
   }
   function estado(t, mal) { $(".mcl-estado").innerHTML = `<p class="status${mal ? " err" : ""}">${esc(t)}</p>`; }
   function pintarEstado() {
@@ -270,6 +327,7 @@ window.MapaClientes = (function () {
     el.innerHTML = `<h3>${esc(c.nombre)}</h3>
       <p class="sub">Cliente N° ${esc(c.numero)}${c.numero_abonado ? ` · Abonado ${esc(c.numero_abonado)}` : ""}${c.abonado === "inactivo" && conEstado ? " · <b>No activo</b>" : ""}</p>
       <p>${dir(c)}</p>${tel ? `<p>Tel. ${marcable ? `<a href="tel:${marcable}">${esc(tel)}</a>` : esc(tel)}</p>` : ""}
+      <p>${c.sistema ? `Alarma: ${E.insignia(c.sistema.marca)} <span class="sub">${c.sistema.probable ? "probable, " : ""}${esc(c.sistema.fuente)}</span>` : '<span class="sub">Alarma: sin dato (se carga en la ficha)</span>'}</p>
       <p class="sub">${c.ultima ? "Última visita: " + esc(dia(c.ultima)) : "Sin visitas registradas"}</p>
       ${c.services.length ? `<section class="s"><b>Service pendiente</b>${c.services.slice(0, 4).map(serv).join("")}</section>` : ""}
       ${c.hechos.length ? `<section><b>Service con parte hecho, sigue abierto en el sistema</b>${c.hechos.slice(0, 3).map((s) => `<p>N° ${esc(s.numero_servicio)} · parte del ${esc(dia(s.parte_fecha))}</p>`).join("")}</section>` : ""}
@@ -301,7 +359,7 @@ window.MapaClientes = (function () {
 
   // ---------- Marcar a mano ----------
   function marcar(c) {
-    marcando = c; cerrar(); cerrarFrente();
+    frenar(); marcando = c; cerrar(); cerrarFrente();
     $(".mcl-mapa").classList.toggle("marcando", !!c);
     const a = $(".mcl-aviso"); a.classList.toggle("hidden", !c);
     if (c) { a.querySelector("span").textContent = `Tocá en el mapa dónde queda ${c.nombre} (${[c.direccion, c.localidad].filter(Boolean).join(", ")})`; if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); }

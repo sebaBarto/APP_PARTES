@@ -11,6 +11,60 @@ window.MapaClientesEstilo = (function () {
   const ancho = (a, b, c) => ["interpolate", ["exponential", 1.5], ["zoom"], 11, a, 15, b, 19, c];
   const clase = (...k) => ["match", ["get", "class"], k, true, false];
 
+  // De lejos cada cliente es un punto; desde este zoom, un pin con la marca de su alarma.
+  const ZOOM_PIN = 13;
+
+  // ---------- Pines ----------
+  // Para usar el logo de otra marca: poner el archivo en assets/marcas/ y sumarlo en `logo`.
+  // Sin logo se dibuja la sigla con su color.
+  const MARCAS = {
+    Ajax: { sigla: "AJX", color: "#101820", logo: "assets/marcas/ajax.png" },
+    Paradox: { sigla: "PDX", color: "#6A3FA0" },
+    DSC: { sigla: "DSC", color: "#00796B" },
+    Caddx: { sigla: "CDX", color: "#A65A00" },
+    Otra: { sigla: "OTR", color: "#5B6B7B" },
+  };
+  const logos = {}, hechos = new Map(), ANCHO = 46, ALTO = 52, ESCALA = 3;
+  function cargarLogos() {
+    const imagenes = Object.entries(MARCAS).filter(([, m]) => m.logo).map(([k, m]) => new Promise((ok) => { const i = new Image(); i.onload = () => { logos[k] = i; ok(); }; i.onerror = ok; i.src = m.logo; }));
+    return Promise.all([...imagenes, document.fonts ? document.fonts.load("800 12px Barlow").catch(() => {}) : null]);
+  }
+  function marcaEn(x, marca, cx, cy, r) {
+    const m = MARCAS[marca] || MARCAS.Otra, i = logos[marca];
+    if (i) { const w = r * 1.62, h = w * i.height / i.width; x.drawImage(i, cx - w / 2, cy - h / 2 + r * .04, w, h); return; }
+    x.fillStyle = m.color; x.font = `800 ${r * .84}px Barlow, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(m.sigla, cx, cy + r * .06);
+  }
+  // p: { servicio, presupuesto, marca, cantidad }
+  function pin(p) {
+    const clave = [p.servicio ? "s" : "n", p.presupuesto ? "p" : "", p.marca || "", p.cantidad > 1 ? p.cantidad : ""].join("|");
+    if (hechos.has(clave)) return hechos.get(clave);
+    const c = document.createElement("canvas"); c.width = ANCHO * ESCALA; c.height = ALTO * ESCALA;
+    const x = c.getContext("2d"), cx = 23, cy = 21, r = 16, punta = 48; x.scale(ESCALA, ESCALA);
+    x.fillStyle = "rgba(10,16,22,.28)"; x.beginPath(); x.ellipse(cx, punta, 7, 2.6, 0, 0, 7); x.fill();
+    const a = .62; // dónde sale la punta del círculo
+    x.beginPath(); x.arc(cx, cy, r, Math.PI / 2 + a, Math.PI / 2 - a);
+    x.quadraticCurveTo(cx + 3.5, cy + r + 5, cx, punta); x.quadraticCurveTo(cx - 3.5, cy + r + 5, cx - r * Math.sin(a), cy + r * Math.cos(a)); x.closePath();
+    const g = x.createLinearGradient(0, cy - r, 0, punta);
+    if (p.servicio) { g.addColorStop(0, "#EF4A43"); g.addColorStop(1, "#A81616"); } else { g.addColorStop(0, "#3A7CA5"); g.addColorStop(1, "#173B54"); }
+    x.lineJoin = "round"; x.lineWidth = 4; x.strokeStyle = "#fff"; x.save(); x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 5; x.shadowOffsetY = 3; x.stroke(); x.restore();
+    x.fillStyle = g; x.fill();
+    const lleno = p.marca || p.cantidad > 1;
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(cx, cy, lleno ? 12.2 : 5.2, 0, 7); x.fill();
+    if (p.cantidad > 1) { x.fillStyle = p.servicio ? "#A81616" : "#173B54"; x.font = `800 ${p.cantidad > 99 ? 11 : 14}px Barlow, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(p.cantidad, cx, cy + .8); }
+    else if (p.marca) marcaEn(x, p.marca, cx, cy, 12.2);
+    if (p.presupuesto) {
+      x.fillStyle = "#fff"; x.beginPath(); x.arc(36.5, 9, 9, 0, 7); x.fill();
+      x.fillStyle = "#F5A623"; x.beginPath(); x.arc(36.5, 9, 7.2, 0, 7); x.fill();
+      x.fillStyle = "#101820"; x.font = "800 11.5px Barlow, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("$", 36.5, 9.6);
+    }
+    const hecho = { clave, url: c.toDataURL(), datos: x.getImageData(0, 0, c.width, c.height) };
+    hechos.set(clave, hecho);
+    return hecho;
+  }
+  function sumarPin(mapa, p) { const h = pin(p), id = "pin:" + h.clave; if (!mapa.hasImage(id)) mapa.addImage(id, h.datos, { pixelRatio: ESCALA }); return id; }
+  // La insignia sola, para la lista, el filtro y la info.
+  function insignia(marca) { const m = MARCAS[marca] || MARCAS.Otra; return `<span class="mcl-marca-ins" style="--marca:${m.color}">${m.logo ? `<img src="${m.logo}" alt="">` : ""}${marca === "Otra" ? "Otra marca" : marca}</span>`; }
+
   function estilo(clave) {
     const p = PALETAS[clave] || PALETAS.claro;
     const capa = (id, type, sl, extra) => ({ id, type, source: "osm", "source-layer": sl, ...extra });
@@ -57,7 +111,8 @@ window.MapaClientesEstilo = (function () {
         texto("nombre-agua", "water_name", 13, { }, p.textoAgua),
         texto("barrios", "place", 12, { minzoom: 12, maxzoom: 16, filter: clase("suburb", "neighbourhood", "quarter"), layout: { "text-transform": "uppercase", "text-letter-spacing": .08, "text-max-width": 8 } }),
         texto("localidades", "place", ["interpolate", ["linear"], ["zoom"], 7, 11, 13, 18], { maxzoom: 14, filter: clase("city", "town", "village") }, p.texto, "Noto Sans Bold"),
-        { id: "clientes", type: "circle", source: "clientes", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 13, 5.5, 17, 9], "circle-color": p.punto, "circle-stroke-color": p.aro, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 14, 2] } },
+        { id: "clientes", type: "circle", source: "clientes", maxzoom: ZOOM_PIN, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 13, 5.5, 17, 9], "circle-color": p.punto, "circle-stroke-color": p.aro, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 14, 2] } },
+        { id: "clientes-pin", type: "symbol", source: "clientes", minzoom: ZOOM_PIN, layout: { "icon-image": ["get", "i"], "icon-anchor": "bottom", "icon-offset": [0, 4], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], ZOOM_PIN, .62, 15.5, 1] } },
       ],
     };
   }
@@ -67,5 +122,5 @@ window.MapaClientesEstilo = (function () {
     e.layers.forEach((c) => Object.entries(c.paint || {}).forEach(([k, v]) => mapa.setPaintProperty(c.id, k, v)));
     mapa.setLight(e.light);
   }
-  return { PALETAS, estilo, aplicar };
+  return { PALETAS, MARCAS, ZOOM_PIN, estilo, aplicar, cargarLogos, pin, sumarPin, insignia };
 })();

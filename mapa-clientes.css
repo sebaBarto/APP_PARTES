@@ -1,7 +1,7 @@
 /* Panel → Clientes → Mapa de clientes (mapa-clientes.js) */
 .mcl-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .mcl-barra input[type="search"] { flex: 1 1 220px; width: auto; margin: 0; }
-.mcl-barra select { flex: 0 1 200px; width: auto; margin: 0; }
+.mcl-barra select { flex: 1 1 145px; min-width: 0; width: auto; margin: 0; }
 .mcl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .mcl-chip { display: inline-flex; align-items: center; gap: 7px; width: auto; margin: 0; padding: 8px 14px; border: 2px solid #D8DCD4; border-radius: 999px; background: #fff; color: #101820; font-weight: 600; font-size: 13px; cursor: pointer; }
 .mcl-chip[aria-pressed="true"] { background: #101820; border-color: #101820; color: #fff; }
@@ -31,10 +31,20 @@
 .mcl-mapa .maplibregl-popup-close-button { width: 32px; height: 32px; margin: 0; padding: 0; background: none; color: #5B6B7B; font-size: 20px; box-shadow: none; }
 .mcl-mapa .maplibregl-popup { z-index: 5; }
 .mcl-mapa .maplibregl-ctrl-group button { margin: 0; border-radius: 0; box-shadow: none; background: none; }
-.mcl-marca { width: 22px; height: 22px; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; box-shadow: none; cursor: pointer; }
-.mcl-marca .mcl-pin { display: grid; }
+.mcl-marca { width: 46px; height: 52px; margin: 0; padding: 0; border: 0; background: none; border-radius: 0; box-shadow: none; cursor: pointer; }
+.mcl-marca img { display: block; transform-origin: 50% 92%; transition: transform .15s; pointer-events: none; }
+.mcl-mapa.lejos .mcl-marca img { transform: scale(.72); }
+.mcl-marca:hover img, .mcl-marca:focus-visible img, .mcl-mapa.lejos .mcl-marca:hover img { transform: scale(1.12); }
+.mcl-marca-ins { display: inline-flex; align-items: center; gap: 4px; margin: 4px 4px 0 0; padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; background: #fff !important; color: var(--marca) !important; font-size: 11px; font-weight: 700; line-height: 1.3; }
+.mcl-marca-ins img { height: 9px; width: auto; }
+@media (prefers-reduced-motion: reduce) { .mcl-marca img { transition: none; } }
 .mcl-3d { position: absolute; z-index: 1; top: 10px; right: 10px; width: 42px; height: 42px; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 10px; background: #fff; color: #101820; font: 800 15px/1 'Barlow', sans-serif; cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,.35); }
 .mcl-3d[aria-pressed="true"] { background: #101820; color: #F5A623; border-color: #F5A623; }
+.mcl-giro { position: absolute; z-index: 1; top: 60px; right: 10px; width: 42px; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.35); }
+.mcl-giro button { display: grid; place-items: center; width: 42px; height: 42px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid #D8DCD4; border-radius: 0; background: #fff; color: #101820; font: 800 13px/1 'Barlow', sans-serif; cursor: pointer; box-shadow: none; }
+.mcl-giro button:last-child { border-bottom: 0; }
+.mcl-giro button:hover { background: #F4F5F0; }
+.mcl-giro button[aria-pressed="true"] { background: #101820; color: #F5A623; }
 .mcl-pop { overflow-y: auto; min-width: 210px; font-size: 13px; line-height: 1.4; color: #101820; }
 .mcl-pop h3 { margin: 0 0 2px; font-size: 16px; }
 .mcl-pop p { margin: 0 0 4px; }
@@ -75,5 +85,7 @@ html[data-tema="noche"] .mcl-mapa { background: #23221F; }
 @media (max-width: 899px) {
   .mcl-cuerpo { grid-template-columns: minmax(0, 1fr); height: auto; }
   .mcl-mapa-caja { height: 62vh; }
+  /* En pantallas chicas los controles taparían la info del cliente. */
+  .mcl-mapa-caja.con-globo .mcl-3d, .mcl-mapa-caja.con-globo .mcl-giro, .mcl-mapa-caja.con-globo .maplibregl-ctrl-top-left { display: none; }
   .mcl-lista { max-height: 50vh; }
 }

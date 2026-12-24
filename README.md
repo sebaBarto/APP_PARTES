@@ -3555,3 +3555,7 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 
 «Ver el frente» en la info del cliente. Con la variable `GOOGLE_MAPS_EMBED_KEY` en Vercel (Maps Embed API, gratis, restringida a
 `https://pedido.sat365.com.ar/*`) Street View se ve adentro del mapa; sin ella, el botón lo abre en Google Maps. No se guardan fotos de Google.
+
+**Girar (5.18.0)**: flechas (45°), botón derecho o dos dedos, y «360°» da vueltas alrededor del último cliente abierto hasta que se toca el mapa.
+
+**Pines (5.18.0)**: rojo = service pendiente, azul = sin pendientes, \$ = presupuesto. Adentro va la marca de la alarma (`MARCAS` en `mapa-clientes-estilo.js`): con logo si está el archivo en `assets/marcas/`, si no la sigla. La marca sale de la ficha del cliente o los partes (`equipo-utils.js`) y, si no hay, de los datos de Mi SAT.
