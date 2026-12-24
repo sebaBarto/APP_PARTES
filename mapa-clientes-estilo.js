@@ -80,6 +80,7 @@ window.MapaClientesEstilo = (function () {
       sources: {
         osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
         clientes: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+        agenda: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       },
       light: { anchor: "viewport", intensity: p.luz, position: [1.3, 210, 35] },
       layers: [
@@ -113,6 +114,8 @@ window.MapaClientesEstilo = (function () {
         texto("nombre-agua", "water_name", 13, { }, p.textoAgua),
         texto("barrios", "place", 12, { minzoom: 12, maxzoom: 16, filter: clase("suburb", "neighbourhood", "quarter"), layout: { "text-transform": "uppercase", "text-letter-spacing": .08, "text-max-width": 8 } }),
         texto("localidades", "place", ["interpolate", ["linear"], ["zoom"], 7, 11, 13, 18], { maxzoom: 14, filter: clase("city", "town", "village") }, p.texto, "Noto Sans Bold"),
+        { id: "agenda-borde", type: "line", source: "agenda", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 7, "line-opacity": .85 } },
+        { id: "agenda-linea", type: "line", source: "agenda", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 3.5 } },
         { id: "clientes", type: "circle", source: "clientes", maxzoom: ZOOM_PIN, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 13, 5.5, 17, 9], "circle-color": p.punto, "circle-stroke-color": p.aro, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 14, 2] } },
         { id: "clientes-pin", type: "symbol", source: "clientes", minzoom: ZOOM_PIN, layout: { "icon-image": ["get", "i"], "icon-anchor": "bottom", "icon-offset": [0, 4], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], ZOOM_PIN, .62, 15.5, 1] } },
       ],

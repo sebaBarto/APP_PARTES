@@ -3568,4 +3568,6 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 
 **Cada parte arranca en blanco (5.21.1)**: `empezarParteLimpio` en `app.js` corre al abrir cualquier service, tarea del cronograma o parte manual. Lo que estaba a medias queda como borrador de ese service; los manuales, en `borrador_parte_sin-numero`, y la APP ofrece seguirlos.
 
+**Agenda del día y pendientes cerca (5.22.0)**: «Agenda del día» lee `/api/cronograma` y dibuja las paradas de cada técnico, numeradas y con su color (varios técnicos en el mismo lugar van juntos). `clienteDeTarea` une cada tarea con su cliente por nombre y dirección; ante la duda no elige, y la tarea se ubica por su dirección (`mapa_direccion`, no se guarda). «Pendientes cerca» ordena por distancia en línea recta desde un cliente, una dirección o un recorrido, y separa los ya agendados. El mapa solo muestra: la agenda se cambia en el sistema SAT.
+
 **Ir a una dirección (5.20.0)**: calle y altura, esquina, lugar o localidad (`mapa_direccion` en `lib/mapa-clientes.js`: Georef y, si no aparece, OpenStreetMap). Deja una marca y el mapa sigue moviéndose desde ahí; no guarda nada. Sin localidad usa la del filtro o Rosario. Al marcar a mano un cliente, ofrece «queda acá».

@@ -26,6 +26,13 @@ window.MapaClientes = (function () {
   function montar() {
     raiz = document.getElementById("mapaClientesRaiz");
     raiz.innerHTML = `
+      <div class="mcl-modo" role="group" aria-label="Qué ver en el mapa"><button type="button" data-m="clientes" aria-pressed="true">Clientes</button><button type="button" data-m="agenda" aria-pressed="false">Agenda del día</button></div>
+      <div class="mcl-agenda hidden">
+        <button type="button" class="btn-secondary-admin" data-d="-1" aria-label="Día anterior con tareas">‹</button><select class="field-input mcl-dia" aria-label="Día"></select><button type="button" class="btn-secondary-admin" data-d="1" aria-label="Día siguiente con tareas">›</button>
+        <div class="mcl-tecnicos" role="group" aria-label="Técnicos"></div>
+        <label class="mcl-verpend"><input type="checkbox" checked> Ver services pendientes</label>
+        <button type="button" class="btn-secondary-admin mcl-actualizar">↻ Actualizar</button>
+      </div>
       <div class="mcl-barra">
         <input type="search" class="field-input mcl-buscar" placeholder="Buscar por nombre, N° o dirección" aria-label="Buscar cliente">
         <select class="field-input mcl-localidad" aria-label="Localidad"><option value="">Todas las localidades</option></select>
@@ -43,13 +50,15 @@ window.MapaClientes = (function () {
           <div class="mcl-giro" role="group" aria-label="Girar el mapa"><button type="button" data-g="-45" title="Girar a la izquierda" aria-label="Girar a la izquierda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><button type="button" data-g="45" title="Girar a la derecha" aria-label="Girar a la derecha"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button><button type="button" class="mcl-vuelta" title="Dar la vuelta completa" aria-label="Dar la vuelta completa" aria-pressed="false">360°</button></div><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
         <div class="mcl-lista"></div>
       </div>
-      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; se gira con las flechas, con el botón derecho o con dos dedos, y «360°» da la vuelta completa. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
-    let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => pintar(true), 200); });
-    $(".mcl-localidad").addEventListener("change", () => pintar(true));
-    $(".mcl-alarma").addEventListener("change", () => pintar(true));
-    $(".mcl-comunica").addEventListener("change", () => pintar(true));
-    $(".mcl-activos").addEventListener("change", () => pintar());
-    $(".mcl-actualizar").addEventListener("click", cargar);
+      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; se gira con las flechas, con el botón derecho o con dos dedos, y «360°» da la vuelta completa. En la agenda, las líneas unen las paradas en línea recta: no son el camino por calle. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
+    let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(filtrar, 200); });
+    [".mcl-localidad", ".mcl-alarma", ".mcl-comunica"].forEach((k) => $(k).addEventListener("change", filtrar));
+    $(".mcl-activos").addEventListener("change", () => { cerca = null; pintar(); });
+    raiz.querySelectorAll(".mcl-actualizar").forEach((b) => b.addEventListener("click", cargar));
+    raiz.querySelectorAll(".mcl-modo button").forEach((b) => b.addEventListener("click", () => ponerModo(b.dataset.m === "agenda")));
+    $(".mcl-dia").addEventListener("change", (e) => ponerDia(e.target.value));
+    raiz.querySelectorAll(".mcl-agenda [data-d]").forEach((b) => b.addEventListener("click", () => { const d = diasAgenda(), i = d.indexOf(agenda.dia) + Number(b.dataset.d); if (d[i]) ponerDia(d[i]); }));
+    $(".mcl-verpend input").addEventListener("change", () => pintar());
     $(".mcl-aviso button").addEventListener("click", () => marcar(null));
     const previo = guardado("mapaClientesEstilo"); $(".mcl-estilo").value = E.PALETAS[previo] ? previo : "auto";
     tres = guardado("mapaClientes3d") !== "no";
@@ -177,10 +186,11 @@ window.MapaClientes = (function () {
       sel.value = locs.has(previa) ? previa : "";
       pintar();
       if (!encuadrado) encuadrar();
+      pedirAgenda(); // va al Drive de la oficina: no demora el mapa
       buscarFaltantes();
     } catch (e) { estado("No se pudo cargar: " + e.message, true); } finally { cargando = false; }
   }
-  function armar() { const r = U.armarClientes(datos); lista = r.lista; lista.forEach((c) => { c.sistema = datos.sistemas[c.num] || null; c.comunica = datos.comunica[c.num] || null; }); sinCliente = r.sinCliente; }
+  function armar() { const r = U.armarClientes(datos); lista = r.lista; lista.forEach((c) => { c.sistema = datos.sistemas[c.num] || null; c.comunica = datos.comunica[c.num] || null; }); sinCliente = r.sinCliente; unirAgenda(); }
 
   // ---------- Buscar las direcciones que faltan (solo la primera vez y cuando cambia una dirección) ----------
   async function buscarFaltantes() {
@@ -239,10 +249,18 @@ window.MapaClientes = (function () {
     el.style.zIndex = p.servicio ? 3 : p.presupuesto ? 2 : 1;
     return el;
   }
+  const filtrar = () => { cerca = null; pintar(true); };
   function pintar(mover, conservar) {
-    const enBase = base(), regla = FILTROS.find((f) => f[0] === filtro)[3], visibles = enBase.filter(regla);
-    $(".mcl-chips").innerHTML = FILTROS.map(([k, t, ic, f]) => `<button type="button" class="mcl-chip" data-f="${k}" aria-pressed="${k === filtro}">${ic}${t} <b>${enBase.filter(f).length}</b></button>`).join("");
-    raiz.querySelectorAll(".mcl-chip").forEach((b) => b.addEventListener("click", () => { filtro = b.dataset.f; pintar(filtro !== "todos"); }));
+    if (agenda.on) { pintarAgenda(mover, conservar); return; }
+    const enBase = base(), regla = FILTROS.find((f) => f[0] === filtro)[3], junto = cerca && calcularCerca(), visibles = junto ? junto.libres.concat(junto.agendados).map((x) => x.c).concat(cerca.cliente ? lista.filter((c) => c.num === cerca.cliente) : []) : enBase.filter(regla);
+    $(".mcl-chips").innerHTML = FILTROS.map(([k, t, ic, f]) => `<button type="button" class="mcl-chip" data-f="${k}" aria-pressed="${!cerca && k === filtro}">${ic}${t} <b>${enBase.filter(f).length}</b></button>`).join("");
+    raiz.querySelectorAll(".mcl-chip").forEach((b) => b.addEventListener("click", () => { filtro = b.dataset.f; cerca = null; pintar(filtro !== "todos"); }));
+    dibujarClientes(visibles, conservar); dibujarRutas([]);
+    if (junto) pintarCerca(junto); else pintarLista(visibles);
+    pintarEstado();
+    if (mover) encuadrar(junto ? puntosCerca(junto) : visibles);
+  }
+  function dibujarClientes(visibles, conservar) {
     if (mapa) {
       // Mientras se ubican direcciones no se cierra el globo que se está leyendo.
       if (!conservar) cerrar();
@@ -265,9 +283,152 @@ window.MapaClientes = (function () {
         mapa.getSource("clientes").setData({ type: "FeatureCollection", features: simples });
       });
     }
-    pintarLista(visibles); pintarEstado();
-    if (mover) encuadrar(visibles);
   }
+
+  // ---------- Agenda del día ----------
+  // Sale del cronograma (/api/cronograma). Solo se mira: los cambios se hacen en el sistema SAT.
+  const COLORES = ["#1565C0", "#2E7D32", "#7B1FA2", "#00798C", "#6D4C41", "#37474F", "#AD1457", "#4E5D00"];
+  let agenda = { on: false, dia: "", tareas: null, tecnicos: [], paradas: [], ocultos: new Set(), aviso: "", error: "" }, marcasAgenda = [], cerca = null, buscandoLugares = false;
+  const lugares = {}; // direcciones de la agenda que no son las de un cliente: { clave: { lat, lon, aprox } | null }
+  const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const corto = (t) => { const p = String(t).trim().split(/\s+/); return p.length > 2 ? p[0] + " " + p[p.length - 1] : p.join(" "); };
+  const color = (t) => COLORES[Math.max(0, agenda.tecnicos.indexOf(t)) % COLORES.length];
+  const diasAgenda = () => [...new Set(agenda.paradas.map((x) => x.fecha))].sort();
+  const nombreDia = (f) => { const t = new Date(f + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit" }); return f === hoyISO() ? "Hoy, " + t : t.charAt(0).toUpperCase() + t.slice(1); };
+  const cuando = (x) => `${dia(x.fecha).slice(0, 5)} ${x.inicio} · ${corto(x.tecnico)}`;
+  const distancia = (m) => (m < 950 ? Math.round(m / 50) * 50 + " m" : (m / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + " km");
+  const hechoEse = (x) => !!x.c && (datos.partes || []).some((p) => p.fecha === x.fecha && (U.num(p.numero_cliente) ? U.num(p.numero_cliente) === x.c.num : U.norm(p.cliente) === U.norm(x.c.nombre)));
+
+  async function pedirAgenda() {
+    Object.keys(lugares).forEach((k) => { if (!lugares[k]) delete lugares[k]; }); // lo que no salió se vuelve a probar
+    try {
+      const r = await fetch("/api/cronograma", { headers: cabeceras(), cache: "no-store" }), d = await r.json();
+      if (!r.ok || !Array.isArray(d.tareas)) throw new Error(d.error || "Error " + r.status);
+      agenda.tareas = d.tareas; agenda.error = ""; agenda.paradas = [];
+      agenda.tecnicos = [...new Set([...(d.tecnicos || []), ...d.tareas.map((t) => t.tecnico || "Sin técnico")])];
+      agenda.aviso = d.fuente === "respaldo" ? "No se pudo leer el cronograma del Drive: se muestra la última copia guardada." : "";
+    } catch (e) { agenda.error = "No se pudo leer el cronograma: " + e.message; }
+    unirAgenda();
+    const d = diasAgenda();
+    if (!d.includes(agenda.dia)) agenda.dia = d.find((x) => x >= hoyISO()) || d[d.length - 1] || "";
+    if (agenda.on || cerca) pintar(agenda.on && !cerca, true);
+    if (agenda.on) buscarLugares();
+  }
+  function unirAgenda() {
+    if (!agenda.tareas) return;
+    // Reconocer a los clientes es lo que tarda: una vez por carga; después alcanza con el número.
+    if (!agenda.paradas.length) agenda.paradas = U.armarParadas(agenda.tareas, lista);
+    else { const por = new Map(lista.map((c) => [c.num, c])); agenda.paradas.forEach((x) => { if (x.c) x.c = por.get(x.c.num) || null; }); }
+    const hoy = hoyISO();
+    agenda.paradas.forEach((x) => { if (x.c && x.fecha >= hoy && !x.c.agenda) x.c.agenda = x; });
+  }
+  function ponerModo(si) {
+    if (si === agenda.on) return;
+    agenda.on = si; cerca = null;
+    raiz.querySelectorAll(".mcl-modo button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.m === "agenda") === si)));
+    $(".mcl-agenda").classList.toggle("hidden", !si); $(".mcl-barra").classList.toggle("hidden", si); $(".mcl-chips").classList.toggle("hidden", si);
+    if (!datos) return;
+    pintar(true); if (si) buscarLugares();
+  }
+  function ponerDia(d) { agenda.dia = d; cerca = null; pintar(true); buscarLugares(); }
+  const delDia = () => agenda.paradas.filter((x) => x.fecha === agenda.dia);
+  const punto = (x) => { const p = U.lugarDeParada(x, lugares); return p && p.lat != null ? p : null; };
+  // Direcciones que no son las de ningún cliente: se buscan de a una y quedan hasta cerrar el panel.
+  async function buscarLugares() {
+    if (buscandoLugares) return;
+    buscandoLugares = true;
+    try {
+      for (let x; agenda.on && (x = delDia().find((y) => (U.lugarDeParada(y, lugares) || {}).buscar));) {
+        const clave = U.lugarDeParada(x, lugares).buscar;
+        try {
+          const r = await fetch("/api/geocode", { method: "POST", headers: cabeceras(), body: JSON.stringify({ accion: "mapa_direccion", direccion: x.direccion, localidad: x.localidad || "Rosario" }) }), d = await r.json();
+          lugares[clave] = (r.ok && d.lugar) || null;
+        } catch (e) { lugares[clave] = null; }
+        if (agenda.on) pintar(!globoAbierto && !cerca, true);
+      }
+    } finally { buscandoLugares = false; }
+  }
+  function dibujarRutas(rutas) {
+    marcasAgenda.forEach((m) => m.remove()); marcasAgenda = [];
+    if (!mapa) return;
+    const grupos = new Map();
+    rutas.forEach((r) => r.paradas.forEach((x) => { const p = punto(x); if (!p) return; const k = p.lat.toFixed(5) + "," + p.lon.toFixed(5); if (!grupos.has(k)) grupos.set(k, { p, xs: [] }); grupos.get(k).xs.push(x); }));
+    grupos.forEach(({ p, xs }) => {
+      const el = document.createElement("button"); el.type = "button"; el.className = "mcl-parada";
+      el.title = xs.map((x) => `${x.inicio} ${x.cliente} (${corto(x.tecnico)})`).join("\n"); el.setAttribute("aria-label", el.title);
+      el.innerHTML = xs.map((x) => `<span style="background:${color(x.tecnico)}">${x.n}</span>`).join("");
+      el.addEventListener("click", (e) => { e.stopPropagation(); if (marcando) guardarMano(marcando, { lat: p.lat, lng: p.lon }); else abrir({ ...p }, globoParada(xs, p)); });
+      marcasAgenda.push(new ml.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(mapa));
+    });
+    const lineas = rutas.map((r) => ({ type: "Feature", properties: { color: color(r.tecnico) }, geometry: { type: "LineString", coordinates: r.paradas.map(punto).filter(Boolean).map((p) => [p.lon, p.lat]) } })).filter((f) => f.geometry.coordinates.length > 1);
+    listo.then(() => mapa.getSource("agenda").setData({ type: "FeatureCollection", features: lineas }));
+  }
+  function rutasDelDia() {
+    const xs = delDia();
+    return agenda.tecnicos.map((t) => ({ tecnico: t, paradas: xs.filter((x) => x.tecnico === t) })).filter((r) => r.paradas.length);
+  }
+  function pintarAgenda(mover, conservar) {
+    const dias = diasAgenda(), sel = $(".mcl-dia"), todas = rutasDelDia(), rutas = todas.filter((r) => !agenda.ocultos.has(r.tecnico));
+    sel.innerHTML = dias.map((d) => `<option value="${d}">${esc(nombreDia(d))} (${agenda.paradas.filter((x) => x.fecha === d).length})</option>`).join("") || '<option value="">Sin tareas</option>';
+    sel.value = agenda.dia;
+    raiz.querySelectorAll(".mcl-agenda [data-d]").forEach((b) => { b.disabled = !dias[dias.indexOf(agenda.dia) + Number(b.dataset.d)]; });
+    $(".mcl-tecnicos").innerHTML = todas.map((r) => `<button type="button" class="mcl-chip" data-t="${esc(r.tecnico)}" aria-pressed="${!agenda.ocultos.has(r.tecnico)}" style="--tec:${color(r.tecnico)}"><i></i>${esc(corto(r.tecnico))} <b>${r.paradas.length}</b></button>`).join("");
+    raiz.querySelectorAll(".mcl-tecnicos [data-t]").forEach((b) => b.addEventListener("click", () => { const t = b.dataset.t; if (!agenda.ocultos.delete(t)) agenda.ocultos.add(t); pintar(true); }));
+    const enRuta = new Set(rutas.flatMap((r) => r.paradas).map((x) => x.c && x.c.num)), junto = cerca && calcularCerca();
+    dibujarClientes(junto ? junto.libres.concat(junto.agendados).map((x) => x.c).filter((c) => !enRuta.has(c.num)) : $(".mcl-verpend input").checked ? lista.filter((c) => c.services.length && !enRuta.has(c.num)) : [], conservar);
+    dibujarRutas(rutas);
+    if (junto) pintarCerca(junto); else listaAgenda(rutas, todas.length);
+    pintarEstado();
+    if (mover) encuadrar(junto ? puntosCerca(junto) : rutas.flatMap((r) => r.paradas.map(punto)).filter(Boolean));
+  }
+  function listaAgenda(rutas, hay) {
+    const caja = $(".mcl-lista");
+    if (!rutas.length) { caja.innerHTML = `<p class="status${agenda.error ? " err" : ""}">${esc(agenda.error || (!agenda.tareas ? "Cargando el cronograma…" : hay ? "Elegí al menos un técnico." : "No hay tareas en el cronograma."))}</p>`; return; }
+    caja.innerHTML = rutas.map((r, i) => {
+      const pts = r.paradas.map(punto).filter(Boolean), m = pts.reduce((s, p, j) => s + (j ? U.metros(pts[j - 1], p) : 0), 0), txt = (p) => `${p.lat},${p.lon}`;
+      const url = "https://www.google.com/maps/dir/?api=1&travelmode=driving" + (pts.length > 1 ? `&origin=${txt(pts[0])}` : "") + (pts.length ? `&destination=${txt(pts[pts.length - 1])}` : "") + (pts.length > 2 ? `&waypoints=${encodeURIComponent(pts.slice(1, -1).slice(0, 9).map(txt).join("|"))}` : "");
+      return `<section class="mcl-ruta" style="--tec:${color(r.tecnico)}"><header><b>${esc(corto(r.tecnico))}</b>${pts.length > 1 ? `<small>${distancia(m)} en línea recta</small>` : ""}</header>
+        ${r.paradas.map((x, j) => { const p = U.lugarDeParada(x, lugares), ok = p && p.lat != null; return `<button type="button" class="mcl-item" data-r="${i}" data-j="${j}"><span class="n">${x.n}</span><b>${esc(x.inicio)}${x.fin ? "–" + esc(x.fin) : ""} · ${esc(x.cliente)}</b><small>${esc([x.direccion, x.localidad].filter(Boolean).join(", ") || (x.c ? [x.c.direccion, x.c.localidad].filter(Boolean).join(", ") : ""))}</small>${hechoEse(x) ? '<span class="mcl-tag ok">Parte hecho</span>' : ""}${ok ? (p.aprox ? "<small>Ubicación aproximada</small>" : "") : p && p.buscar ? "<small>Buscando la dirección…</small>" : `<small class="falta">Sin ubicar: ${x.c ? "tocá para marcar al cliente en el mapa" : x.direccion ? "no se encontró la dirección" : "la agenda no dice la dirección"}</small>`}</button>`; }).join("")}
+        ${pts.length ? `<div class="mcl-botones"><button type="button" class="principal" data-cerca="${i}">Pendientes cerca del recorrido</button><a href="${url}" target="_blank" rel="noopener">Recorrido en Google Maps</a></div>` : ""}</section>`;
+    }).join("");
+    caja.querySelectorAll("[data-j]").forEach((b) => b.addEventListener("click", () => {
+      const x = rutas[b.dataset.r].paradas[b.dataset.j], p = punto(x);
+      if (!mapa) { if (x.c) verFicha(x.c); return; }
+      if (p) { if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); acercar({ ...p }, globoParada([x], p)); } else if (x.c && !ubicado(x.c)) marcar(x.c);
+    }));
+    caja.querySelectorAll("[data-cerca]").forEach((b) => b.addEventListener("click", () => { const r = rutas[b.dataset.cerca]; verCerca(r.paradas.map(punto).filter(Boolean), `del recorrido de ${corto(r.tecnico)}`, r.paradas.map((x) => x.c && x.c.num)); }));
+  }
+  function globoParada(xs, p) {
+    const el = document.createElement("div"); el.className = "mcl-pop";
+    const c = xs[0].c;
+    el.innerHTML = `<h3>${esc(xs[0].cliente)}</h3><p>${esc([xs[0].direccion, xs[0].localidad].filter(Boolean).join(", ") || (c ? [c.direccion, c.localidad].filter(Boolean).join(", ") : ""))}</p>
+      ${xs.map((x) => `<section class="t" style="--tec:${color(x.tecnico)}"><b>${x.n}. ${esc(x.inicio)}${x.fin ? "–" + esc(x.fin) : ""} · ${esc(corto(x.tecnico))}</b>${x.cliente !== xs[0].cliente ? `<p>${esc(x.cliente)}</p>` : ""}${x.detalle ? `<p>${esc(x.detalle.slice(0, 220))}</p>` : ""}${hechoEse(x) ? "<p>Parte hecho</p>" : ""}</section>`).join("")}
+      ${p.aprox ? '<p class="sub">Ubicación aproximada.</p>' : ""}
+      <div class="mcl-botones"><button type="button" class="principal" data-a="cerca">Pendientes cerca</button>${c ? '<button type="button" data-a="cliente">Info del cliente</button>' : ""}<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Cómo llegar</a></div>`;
+    el.querySelector('[data-a="cerca"]').addEventListener("click", () => verCerca([p], "de " + xs[0].cliente, [c && c.num]));
+    const b = el.querySelector('[data-a="cliente"]'); if (b) b.addEventListener("click", (e) => { e.stopPropagation(); abrir({ ...c, lat: p.lat, lon: p.lon }, globo(c)); });
+    return el;
+  }
+
+  // ---------- Pendientes cerca de un punto o de un recorrido ----------
+  function verCerca(puntos, titulo, menos, cliente) { cerca = { puntos, titulo, menos: (menos || []).filter(Boolean), cliente }; pintar(true); $(".mcl-lista").scrollTop = 0; }
+  function calcularCerca() {
+    const todos = U.pendientesCerca(cerca.puntos, lista, cerca.menos);
+    return { libres: todos.filter((x) => !x.c.agenda).slice(0, 12), agendados: todos.filter((x) => x.c.agenda).slice(0, 5) };
+  }
+  const puntosCerca = (j) => cerca.puntos.concat(j.libres.slice(0, 6).map((x) => x.c));
+  function pintarCerca(j) {
+    const caja = $(".mcl-lista"), sin = lista.filter((c) => c.services.length && !ubicado(c)).length, hoy = hoyISO();
+    const item = ({ c, m }) => { const s = c.services[0], d = U.diasEspera(s.fecha_ingreso, hoy); return `<button type="button" class="mcl-item" data-n="${esc(c.num)}"><b><span class="km">${distancia(m)}</span> ${esc(c.nombre)}</b><small>${dir(c)}</small><small>${esc(String(s.tarea || "Sin detalle").slice(0, 110))}${c.services.length > 1 ? ` (+${c.services.length - 1})` : ""}</small>${d != null ? `<span class="mcl-tag s">${d === 0 ? "Cargado hoy" : `Hace ${d} día${d > 1 ? "s" : ""}`}</span>` : ""}${c.agenda ? `<span class="mcl-tag a">Agendado ${esc(cuando(c.agenda))}</span>` : ""}</button>`; };
+    caja.innerHTML = `<header class="mcl-cerca"><b>Pendientes cerca ${esc(cerca.titulo)}</b><small>Distancia en línea recta</small><button type="button">Cerrar</button></header>
+      ${agenda.error ? '<p class="status err">No se pudo leer el cronograma: no se sabe cuáles ya están agendados.</p>' : !agenda.tareas ? '<p class="status">Leyendo el cronograma para saber cuáles ya están agendados…</p>' : ""}
+      ${j.libres.map(item).join("") || '<p class="status">No hay services pendientes sin agendar.</p>'}
+      ${j.agendados.length ? `<p class="mcl-sub">Ya agendados</p>${j.agendados.map(item).join("")}` : ""}
+      ${sin ? `<p class="subtitle">${sin} pendiente${sin > 1 ? "s" : ""} sin ubicar en el mapa no ${sin > 1 ? "entran" : "entra"} en esta lista.</p>` : ""}`;
+    caja.querySelector("header button").addEventListener("click", () => { cerca = null; pintar(agenda.on); });
+    caja.querySelectorAll(".mcl-item").forEach((b) => b.addEventListener("click", () => ir(b.dataset.n)));
+  }
+
   function encuadrar(cuales) {
     const pts = (cuales || lista).filter(ubicado);
     if (!pts.length || !mapa) return;
@@ -331,9 +492,10 @@ window.MapaClientes = (function () {
   function globoLugar(p, aprox) {
     const el = document.createElement("div"), para = marcando; el.className = "mcl-pop";
     el.innerHTML = `<h3>${esc(p.nombre)}</h3>${aprox ? '<p class="sub">Ubicación aproximada: no se encontró el punto exacto.</p>' : ""}
-      <div class="mcl-botones">${para ? `<button type="button" class="principal" data-a="aca">${esc(para.nombre)} queda acá</button>` : ""}<a href="${urlPano(p)}" target="_blank" rel="noopener" data-a="frente">📷 Ver el frente</a><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Cómo llegar</a><button type="button" data-a="quitar">Quitar marca</button></div>`;
+      <div class="mcl-botones">${para ? `<button type="button" class="principal" data-a="aca">${esc(para.nombre)} queda acá</button>` : ""}<a href="${urlPano(p)}" target="_blank" rel="noopener" data-a="frente">📷 Ver el frente</a><button type="button" data-a="cerca">Pendientes cerca</button><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Cómo llegar</a><button type="button" data-a="quitar">Quitar marca</button></div>`;
     if (para) el.querySelector('[data-a="aca"]').addEventListener("click", () => { quitarIr(); guardarMano(para, { lat: p.lat, lng: p.lon }); });
     el.querySelector('[data-a="frente"]').addEventListener("click", (e) => { if (datos && datos.claveFrente) { e.preventDefault(); verFrente(p); } });
+    el.querySelector('[data-a="cerca"]').addEventListener("click", () => verCerca([p], "de " + p.nombre));
     el.querySelector('[data-a="quitar"]').addEventListener("click", () => { cerrar(); quitarIr(); });
     return el;
   }
@@ -351,6 +513,7 @@ window.MapaClientes = (function () {
     const avisos = [];
     if (datos.fallas.length) avisos.push(`<p class="status err">No se pudo leer: ${esc([...new Set(datos.fallas)].join(", "))}. El mapa puede estar incompleto; tocá «Actualizar».</p>`);
     if (sinCliente.length) avisos.push(`<details class="subtitle" style="margin:0 0 8px;"><summary>${sinCliente.length} service${sinCliente.length > 1 ? "s pendientes no coinciden" : " pendiente no coincide"} con ningún cliente de la base</summary>${sinCliente.slice(0, 60).map((s) => `<div>N° ${esc(s.numero_servicio)} · ${esc(s.cliente)} · ${esc(s.direccion)}</div>`).join("")}</details>`);
+    if (agenda.on && agenda.aviso) avisos.push(`<p class="status err">${esc(agenda.aviso)}</p>`);
     $(".mcl-estado").innerHTML = avisoBusqueda + avisos.join("");
   }
 
@@ -370,7 +533,8 @@ window.MapaClientes = (function () {
   // ---------- Globo con la info ----------
   function globo(c) {
     const el = document.createElement("div"); el.className = "mcl-pop";
-    const serv = (s) => `<p><b>${esc(String(s.tarea || "Sin detalle").slice(0, 160))}</b>N° ${esc(s.numero_servicio || "s/n")}${s.fecha_ingreso ? ` · cargado el ${esc(dia(s.fecha_ingreso))}` : ""}${s.tecnico_asignado ? ` · ${esc(s.tecnico_asignado)}` : ""}</p>`;
+    const espera = (s) => { const d = U.diasEspera(s.fecha_ingreso, hoyISO()); return d ? ` (hace ${d} día${d > 1 ? "s" : ""})` : ""; };
+    const serv = (s) => `<p><b>${esc(String(s.tarea || "Sin detalle").slice(0, 160))}</b>N° ${esc(s.numero_servicio || "s/n")}${s.fecha_ingreso ? ` · cargado el ${esc(dia(s.fecha_ingreso))}${espera(s)}` : ""}${s.tecnico_asignado ? ` · ${esc(s.tecnico_asignado)}` : ""}</p>`;
     const tel = String(c.telefono || "").trim(), marcable = (tel.match(/\d[\d\s-]{5,}/) || [""])[0].replace(/\D/g, "");
     el.innerHTML = `<h3>${esc(c.nombre)}</h3>
       <p class="sub">Cliente N° ${esc(c.numero)}${c.numero_abonado ? ` · Abonado ${esc(c.numero_abonado)}` : ""}${c.abonado === "inactivo" && conEstado ? " · <b>No activo</b>" : ""}</p>
@@ -379,11 +543,13 @@ window.MapaClientes = (function () {
       ${c.comunica ? `<p>Comunica: ${textoComunica(c.comunica)}</p>` : ""}
       <p class="sub">${c.ultima ? "Última visita: " + esc(dia(c.ultima)) : "Sin visitas registradas"}</p>
       ${c.services.length ? `<section class="s"><b>Service pendiente</b>${c.services.slice(0, 4).map(serv).join("")}</section>` : ""}
+      ${c.agenda ? `<p><b>Agendado:</b> ${esc(cuando(c.agenda))}</p>` : ""}
       ${c.hechos.length ? `<section><b>Service con parte hecho, sigue abierto en el sistema</b>${c.hechos.slice(0, 3).map((s) => `<p>N° ${esc(s.numero_servicio)} · parte del ${esc(dia(s.parte_fecha))}</p>`).join("")}</section>` : ""}
       ${c.presupuestos.length ? `<section class="p"><b>Presupuesto en curso</b>${c.presupuestos.slice(0, 4).map((p) => `<p><b>${esc(p.estado)}</b>${esc(p.titulo)}${p.fecha ? " · " + esc(diaTs(p.fecha)) : ""}${p.monto ? " · $ " + Math.round(p.monto).toLocaleString("es-AR") : ""}</p>`).join("")}</section>` : ""}
       ${c.aprox ? '<p class="sub">Ubicación aproximada: solo se encontró la calle.</p>' : ""}
-      <div class="mcl-botones"><button type="button" class="principal" data-a="ficha">Ver ficha</button><a href="${urlPano(c)}" target="_blank" rel="noopener" data-a="frente">📷 Ver el frente</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Cómo llegar</a>${mapa && tres ? '<button type="button" data-a="tres">Ver en 3D</button>' : ""}<button type="button" data-a="mover">Corregir ubicación</button></div>`;
+      <div class="mcl-botones"><button type="button" class="principal" data-a="ficha">Ver ficha</button>${ubicado(c) ? '<button type="button" data-a="cerca">Pendientes cerca</button>' : ""}<a href="${urlPano(c)}" target="_blank" rel="noopener" data-a="frente">📷 Ver el frente</a><a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener">Cómo llegar</a>${mapa && tres ? '<button type="button" data-a="tres">Ver en 3D</button>' : ""}<button type="button" data-a="mover">Corregir ubicación</button></div>`;
     el.querySelector('[data-a="ficha"]').addEventListener("click", () => verFicha(c));
+    const bc = el.querySelector('[data-a="cerca"]'); if (bc) bc.addEventListener("click", () => verCerca([c], "de " + c.nombre, [c.num], c.num));
     // Con la clave de Google cargada se ve acá mismo; sin clave, el enlace abre Street View en otra pestaña.
     el.querySelector('[data-a="frente"]').addEventListener("click", (e) => { if (datos.claveFrente && mapa) { e.preventDefault(); verFrente(c); } });
     const b3 = el.querySelector('[data-a="tres"]'); if (b3) b3.addEventListener("click", () => acercar(c));
