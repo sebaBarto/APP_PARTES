@@ -50,7 +50,7 @@ window.MapaClientes = (function () {
           <div class="mcl-giro" role="group" aria-label="Girar el mapa"><button type="button" data-g="-45" title="Girar a la izquierda" aria-label="Girar a la izquierda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><button type="button" data-g="45" title="Girar a la derecha" aria-label="Girar a la derecha"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button><button type="button" class="mcl-vuelta" title="Dar la vuelta completa" aria-label="Dar la vuelta completa" aria-pressed="false">360°</button></div><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
         <div class="mcl-lista"></div>
       </div>
-      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; se gira con las flechas, con el botón derecho o con dos dedos, y «360°» da la vuelta completa. En la agenda, las líneas unen las paradas en línea recta: no son el camino por calle. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
+      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; se gira con las flechas, con el botón derecho o con dos dedos, y «360°» da la vuelta completa. El recorrido de la agenda es un camino posible en auto entre las paradas, en el orden del cronograma y sin contar el tránsito (OSRM, routing.openstreetmap.de, con datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>; <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">avisar un error del mapa</a>). La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
     let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(filtrar, 200); });
     [".mcl-localidad", ".mcl-alarma", ".mcl-comunica"].forEach((k) => $(k).addEventListener("change", filtrar));
     $(".mcl-activos").addEventListener("change", () => { cerca = null; pintar(); });
@@ -288,7 +288,8 @@ window.MapaClientes = (function () {
   // ---------- Agenda del día ----------
   // Sale del cronograma (/api/cronograma). Solo se mira: los cambios se hacen en el sistema SAT.
   const COLORES = ["#1565C0", "#2E7D32", "#7B1FA2", "#00798C", "#6D4C41", "#37474F", "#AD1457", "#4E5D00"];
-  let agenda = { on: false, dia: "", tareas: null, tecnicos: [], paradas: [], ocultos: new Set(), aviso: "", error: "" }, marcasAgenda = [], cerca = null, buscandoLugares = false;
+  let agenda = { on: false, dia: "", tareas: null, tecnicos: [], paradas: [], ocultos: new Set(), aviso: "", error: "" }, marcasAgenda = [], cerca = null, buscandoLugares = false, buscandoCaminos = false;
+  const caminos = {}; // camino por calle ya calculado: { clave: { linea, metros, segundos } | null }
   const lugares = {}; // direcciones de la agenda que no son las de un cliente: { clave: { lat, lon, aprox } | null }
   const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const corto = (t) => { const p = String(t).trim().split(/\s+/); return p.length > 2 ? p[0] + " " + p[p.length - 1] : p.join(" "); };
@@ -297,10 +298,11 @@ window.MapaClientes = (function () {
   const nombreDia = (f) => { const t = new Date(f + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "2-digit", month: "2-digit" }); return f === hoyISO() ? "Hoy, " + t : t.charAt(0).toUpperCase() + t.slice(1); };
   const cuando = (x) => `${dia(x.fecha).slice(0, 5)} ${x.inicio} · ${corto(x.tecnico)}`;
   const distancia = (m) => (m < 950 ? Math.round(m / 50) * 50 + " m" : (m / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + " km");
+  const duracion = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " min" : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
   const hechoEse = (x) => !!x.c && (datos.partes || []).some((p) => p.fecha === x.fecha && (U.num(p.numero_cliente) ? U.num(p.numero_cliente) === x.c.num : U.norm(p.cliente) === U.norm(x.c.nombre)));
 
   async function pedirAgenda() {
-    Object.keys(lugares).forEach((k) => { if (!lugares[k]) delete lugares[k]; }); // lo que no salió se vuelve a probar
+    Object.keys(lugares).forEach((k) => { if (!lugares[k]) delete lugares[k]; }); Object.keys(caminos).forEach((k) => { if (!caminos[k]) delete caminos[k]; }); // lo que no salió se vuelve a probar
     try {
       const r = await fetch("/api/cronograma", { headers: cabeceras(), cache: "no-store" }), d = await r.json();
       if (!r.ok || !Array.isArray(d.tareas)) throw new Error(d.error || "Error " + r.status);
@@ -314,6 +316,9 @@ window.MapaClientes = (function () {
     if (agenda.on || cerca) pintar(agenda.on && !cerca, true);
     if (agenda.on) buscarLugares();
   }
+  // Puntos por los que pasa, sin repetir el mismo lugar dos veces seguidas.
+  const pasos = (r) => r.paradas.map(punto).filter(Boolean).filter((p, i, l) => !i || U.metros(l[i - 1], p) > 15);
+  const claveCamino = (pts) => pts.map((p) => p.lat.toFixed(5) + "," + p.lon.toFixed(5)).join(";");
   function unirAgenda() {
     if (!agenda.tareas) return;
     // Reconocer a los clientes es lo que tarda: una vez por carga; después alcanza con el número.
@@ -347,6 +352,23 @@ window.MapaClientes = (function () {
         if (agenda.on) pintar(!globoAbierto && !cerca, true);
       }
     } finally { buscandoLugares = false; }
+    buscarCaminos();
+  }
+  // Un pedido por técnico, de a uno y espaciados (es lo que pide el servicio). Lo calculado no se repite.
+  async function buscarCaminos() {
+    if (buscandoCaminos) return;
+    buscandoCaminos = true;
+    try {
+      for (let pts; agenda.on && !buscandoLugares && (pts = rutasDelDia().filter((r) => !agenda.ocultos.has(r.tecnico)).map(pasos).find((p) => p.length > 1 && !(claveCamino(p) in caminos)));) {
+        const clave = claveCamino(pts), desde = Date.now();
+        try {
+          const r = await fetch("/api/geocode", { method: "POST", headers: cabeceras(), body: JSON.stringify({ accion: "mapa_ruta", puntos: pts.map((p) => [p.lat, p.lon]) }) }), d = await r.json();
+          caminos[clave] = (r.ok && d.camino) || null;
+        } catch (e) { caminos[clave] = null; }
+        if (agenda.on) pintar(false, true);
+        await new Promise((ok) => setTimeout(ok, Math.max(0, 1100 - (Date.now() - desde))));
+      }
+    } finally { buscandoCaminos = false; }
   }
   function dibujarRutas(rutas) {
     marcasAgenda.forEach((m) => m.remove()); marcasAgenda = [];
@@ -360,8 +382,11 @@ window.MapaClientes = (function () {
       el.addEventListener("click", (e) => { e.stopPropagation(); if (marcando) guardarMano(marcando, { lat: p.lat, lng: p.lon }); else abrir({ ...p }, globoParada(xs, p)); });
       marcasAgenda.push(new ml.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(mapa));
     });
-    const lineas = rutas.map((r) => ({ type: "Feature", properties: { color: color(r.tecnico) }, geometry: { type: "LineString", coordinates: r.paradas.map(punto).filter(Boolean).map((p) => [p.lon, p.lat]) } })).filter((f) => f.geometry.coordinates.length > 1);
-    listo.then(() => mapa.getSource("agenda").setData({ type: "FeatureCollection", features: lineas }));
+    // Solo el camino por calle: mientras se calcula, o si no se pudo, no se dibuja una recta.
+    // Dos técnicos por la misma calle van corridos, uno al lado del otro.
+    const conCamino = rutas.map((r) => ({ r, k: caminos[claveCamino(pasos(r))] })).filter((x) => x.k);
+    const lineas = conCamino.map(({ r, k }, i) => ({ type: "Feature", properties: { color: color(r.tecnico), corre: (i - (conCamino.length - 1) / 2) * 5 }, geometry: { type: "LineString", coordinates: k.linea } }));
+    listo.then(() => { E.sumarFlecha(mapa); return mapa.getSource("agenda").setData({ type: "FeatureCollection", features: lineas }); });
   }
   function rutasDelDia() {
     const xs = delDia();
@@ -373,7 +398,7 @@ window.MapaClientes = (function () {
     sel.value = agenda.dia;
     raiz.querySelectorAll(".mcl-agenda [data-d]").forEach((b) => { b.disabled = !dias[dias.indexOf(agenda.dia) + Number(b.dataset.d)]; });
     $(".mcl-tecnicos").innerHTML = todas.map((r) => `<button type="button" class="mcl-chip" data-t="${esc(r.tecnico)}" aria-pressed="${!agenda.ocultos.has(r.tecnico)}" style="--tec:${color(r.tecnico)}"><i></i>${esc(corto(r.tecnico))} <b>${r.paradas.length}</b></button>`).join("");
-    raiz.querySelectorAll(".mcl-tecnicos [data-t]").forEach((b) => b.addEventListener("click", () => { const t = b.dataset.t; if (!agenda.ocultos.delete(t)) agenda.ocultos.add(t); pintar(true); }));
+    raiz.querySelectorAll(".mcl-tecnicos [data-t]").forEach((b) => b.addEventListener("click", () => { const t = b.dataset.t; if (!agenda.ocultos.delete(t)) agenda.ocultos.add(t); pintar(true); buscarCaminos(); }));
     const enRuta = new Set(rutas.flatMap((r) => r.paradas).map((x) => x.c && x.c.num)), junto = cerca && calcularCerca();
     dibujarClientes(junto ? junto.libres.concat(junto.agendados).map((x) => x.c).filter((c) => !enRuta.has(c.num)) : $(".mcl-verpend input").checked ? lista.filter((c) => c.services.length && !enRuta.has(c.num)) : [], conservar);
     dibujarRutas(rutas);
@@ -385,9 +410,10 @@ window.MapaClientes = (function () {
     const caja = $(".mcl-lista");
     if (!rutas.length) { caja.innerHTML = `<p class="status${agenda.error ? " err" : ""}">${esc(agenda.error || (!agenda.tareas ? "Cargando el cronograma…" : hay ? "Elegí al menos un técnico." : "No hay tareas en el cronograma."))}</p>`; return; }
     caja.innerHTML = rutas.map((r, i) => {
-      const pts = r.paradas.map(punto).filter(Boolean), m = pts.reduce((s, p, j) => s + (j ? U.metros(pts[j - 1], p) : 0), 0), txt = (p) => `${p.lat},${p.lon}`;
+      const pts = pasos(r), clave = claveCamino(pts), k = caminos[clave], txt = (p) => `${p.lat},${p.lon}`;
       const url = "https://www.google.com/maps/dir/?api=1&travelmode=driving" + (pts.length > 1 ? `&origin=${txt(pts[0])}` : "") + (pts.length ? `&destination=${txt(pts[pts.length - 1])}` : "") + (pts.length > 2 ? `&waypoints=${encodeURIComponent(pts.slice(1, -1).slice(0, 9).map(txt).join("|"))}` : "");
-      return `<section class="mcl-ruta" style="--tec:${color(r.tecnico)}"><header><b>${esc(corto(r.tecnico))}</b>${pts.length > 1 ? `<small>${distancia(m)} en línea recta</small>` : ""}</header>
+      return `<section class="mcl-ruta" style="--tec:${color(r.tecnico)}"><header><b>${esc(corto(r.tecnico))}</b>${pts.length > 1 ? `<small>${k ? `${distancia(k.metros)} · ${duracion(k.segundos)}` : clave in caminos ? "Sin recorrido" : "Calculando recorrido…"}</small>` : ""}</header>
+        ${pts.length > 1 && clave in caminos && !k ? '<p class="status err">No se pudo calcular el camino por calle. Tocá «Actualizar» para probar de nuevo.</p>' : ""}
         ${r.paradas.map((x, j) => { const p = U.lugarDeParada(x, lugares), ok = p && p.lat != null; return `<button type="button" class="mcl-item" data-r="${i}" data-j="${j}"><span class="n">${x.n}</span><b>${esc(x.inicio)}${x.fin ? "–" + esc(x.fin) : ""} · ${esc(x.cliente)}</b><small>${esc([x.direccion, x.localidad].filter(Boolean).join(", ") || (x.c ? [x.c.direccion, x.c.localidad].filter(Boolean).join(", ") : ""))}</small>${hechoEse(x) ? '<span class="mcl-tag ok">Parte hecho</span>' : ""}${ok ? (p.aprox ? "<small>Ubicación aproximada</small>" : "") : p && p.buscar ? "<small>Buscando la dirección…</small>" : `<small class="falta">Sin ubicar: ${x.c ? "tocá para marcar al cliente en el mapa" : x.direccion ? "no se encontró la dirección" : "la agenda no dice la dirección"}</small>`}</button>`; }).join("")}
         ${pts.length ? `<div class="mcl-botones"><button type="button" class="principal" data-cerca="${i}">Pendientes cerca del recorrido</button><a href="${url}" target="_blank" rel="noopener">Recorrido en Google Maps</a></div>` : ""}</section>`;
     }).join("");
@@ -396,7 +422,9 @@ window.MapaClientes = (function () {
       if (!mapa) { if (x.c) verFicha(x.c); return; }
       if (p) { if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); acercar({ ...p }, globoParada([x], p)); } else if (x.c && !ubicado(x.c)) marcar(x.c);
     }));
-    caja.querySelectorAll("[data-cerca]").forEach((b) => b.addEventListener("click", () => { const r = rutas[b.dataset.cerca]; verCerca(r.paradas.map(punto).filter(Boolean), `del recorrido de ${corto(r.tecnico)}`, r.paradas.map((x) => x.c && x.c.num)); }));
+    caja.querySelectorAll("[data-cerca]").forEach((b) => b.addEventListener("click", () => { const r = rutas[b.dataset.cerca], pts = pasos(r), k = caminos[claveCamino(pts)];
+      // Con el camino calculado cuenta también lo que queda de paso, no solo lo cercano a las paradas.
+      verCerca(pts.concat(k ? k.linea.map(([lon, lat]) => ({ lat, lon })) : []), `del recorrido de ${corto(r.tecnico)}`, r.paradas.map((x) => x.c && x.c.num)); }));
   }
   function globoParada(xs, p) {
     const el = document.createElement("div"); el.className = "mcl-pop";

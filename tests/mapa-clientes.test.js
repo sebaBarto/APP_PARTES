@@ -72,6 +72,23 @@ test("Agenda: une cada tarea con su cliente sin adivinar, numera por técnico y 
   assert.deepStrictEqual([U.diasEspera("20/12/2026", "2026-12-24"), U.diasEspera("2026-12-24", "2026-12-24"), U.diasEspera("", "2026-12-24"), U.diasEspera("30/12/2026", "2026-12-24")], [4, 0, null, null]);
 });
 
+test("Recorrido por calle: valida, no repite pedidos y avisa si el servicio falla", async () => {
+  const M = require("../lib/mapa-clientes.js"), original = global.fetch, pedidos = [];
+  const pedir = async (puntos, rol = "admin") => { const r = { code: 200, setHeader() {}, status(c) { r.code = c; return r; }, json(d) { r.data = d; } }; await M.manejar({ method: "POST" }, r, { rol }, { accion: "mapa_ruta", puntos }, {}); return r; };
+  let resp = { ok: true, status: 200, json: async () => ({ code: "Ok", routes: [{ distance: 4012.7, duration: 446.8, geometry: { coordinates: [[-60.63, -32.94], [-60.64, -32.94], [-60.64, -32.95]] } }] }) };
+  global.fetch = async (u, o) => { pedidos.push([String(u), o.headers["User-Agent"]]); return resp; };
+  try {
+    const p = [[-32.94, -60.63], [-32.95, -60.64]], a = await pedir(p);
+    assert.deepStrictEqual([a.data.camino.metros, a.data.camino.segundos, a.data.camino.linea.length], [4013, 447, 3]);
+    assert.match(pedidos[0][0], /driving\/-60\.63000,-32\.94000;-60\.64000,-32\.95000\?overview=full/); assert.match(pedidos[0][1], /SAT/);
+    await pedir(p); assert.strictEqual(pedidos.length, 1);
+    for (const malo of [[], [p[0]], [p[0], [10, 10]], [p[0], ["x", 1]], "x", Array(26).fill(p[0])]) assert.strictEqual((await pedir(malo)).code, 400);
+    assert.strictEqual((await pedir(p, "tecnico")).code, 403); assert.strictEqual(pedidos.length, 1);
+    resp = { ok: false, status: 429, json: async () => ({}) }; assert.strictEqual((await pedir([p[1], p[0]])).code, 502);
+    resp = { ok: false, status: 400, json: async () => ({ code: "NoRoute" }) }; assert.strictEqual((await pedir([p[1], p[0]])).data.camino, null);
+  } finally { global.fetch = original; }
+});
+
 test("Presupuestos: en curso, cerrados, última revisión y express viejos", () => {
   const ahora = Date.parse("2026-12-24T12:00:00Z"), hace = (d) => ahora - d * 864e5;
   const r = U.resumirPresupuestos({ ahora, tareas: [
@@ -147,7 +164,7 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     const clientes = [cli("1", "Panadería <b>Sur</b>", "Moreno 2475"), cli("2", "Farmacia Centro", "Cordoba 1101"), cli("3", "Estudio Lagos", "Ov. Lagos 2174"), cli("4", "Kiosco Laprida", "Laprida 3858"), cli("5", "Casa Lote", "Lote 53", "Funes"), cli("6", "Consultorio 2A", "Cordoba 1101 2A"), cli("7", "Bar Cerrado", "Mitre 1")];
     for (let i = 10; i < 70; i++) clientes.push(cli(String(i), "Cliente " + i, "Calle " + i));
     const h = new Date(), HOY = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
-    let claveFrente = "";
+    let claveFrente = "", rutaCae = true; const rutas = [];
     const ubicaciones = {}, poner = (n, lat, lon) => { const c = clientes.find((x) => x.numero_cliente === n); ubicaciones[n] = { d: U.claveDir(c.direccion, c.localidad), lat, lon, f: "georef" }; };
     poner("1", -32.96395, -60.65555); poner("2", -32.94643, -60.63823); poner("3", -32.95857, -60.6655); poner("6", -32.94643, -60.63823); poner("7", -32.95, -60.65);
     for (let i = 10; i < 70; i++) poner(String(i), -32.93 - ((i * 37) % 60) / 1000, -60.63 - ((i * 53) % 70) / 1000);
@@ -158,6 +175,7 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
       if (u.includes("/api/geocode")) {
         const b = JSON.parse(body);
         if (b.accion === "mapa_direccion") return json({ ok: true, lugar: /nada/i.test(b.direccion) ? null : { lat: -32.9437, lon: -60.6533, nombre: b.direccion + ", " + b.localidad, aprox: false } });
+        if (b.accion === "mapa_ruta") { rutas.push(b.puntos); return rutaCae ? route.fulfill({ status: 502, contentType: "application/json", body: '{"error":"x"}' }) : json({ ok: true, camino: { metros: 6200, segundos: 900, linea: [[-60.63823, -32.94643], [-60.6385, -32.9448], [-60.6455, -32.9456], [-60.6458, -32.9435], [-60.6533, -32.9437]] } }); }
         posts.push(b);
         if (b.accion === "mapa_mano") return json({ ok: true, ubicaciones: { [b.numero_cliente]: { d: U.claveDir(b.direccion, b.localidad), lat: b.lat, lon: b.lon, f: "mano" } } });
         return json({ ok: true, ubicaciones: Object.fromEntries(b.items.map((x) => [x.numero_cliente, { d: U.claveDir(x.direccion, x.localidad), f: b.paso, ...(x.numero_cliente === "4" ? { lat: -32.98274, lon: -60.64321 } : {}) }])) });
@@ -258,6 +276,10 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     await page.click(".mcl-cerca button"); assert.ok(await page.locator(".mcl-item").count() > 50);
     // Agenda del día
     await page.click('.mcl-modo [data-m="agenda"]'); await page.waitForTimeout(900);
+    assert.match(await page.textContent(".mcl-ruta"), /Sin recorrido[\s\S]*No se pudo calcular el camino por calle/);
+    rutaCae = false; await page.click(".mcl-agenda .mcl-actualizar"); await page.waitForFunction(() => /6,2 km · 15 min/.test((document.querySelector(".mcl-ruta header") || {}).textContent || ""));
+    assert.deepStrictEqual(rutas, [[[-32.94643, -60.63823], [-32.9437, -60.6533]], [[-32.94643, -60.63823], [-32.9437, -60.6533]]], "un pedido por recorrido con más de una parada");
+    await page.waitForTimeout(500);
     assert.match(await page.textContent(".mcl-dia option:checked"), /^Hoy, .*\(4\)$/);
     assert.strictEqual(await page.locator(".mcl-barra").isVisible(), false);
     assert.deepStrictEqual((await page.locator(".mcl-parada").allTextContents()).sort(), ["11", "2"], "dos técnicos en el mismo lugar van juntos");
