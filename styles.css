@@ -3796,6 +3796,12 @@ html .app .equipo-acciones .btn.eq-util.activo, .equipo-acciones .eq-util.activo
 .dlg-no { background: transparent; color: inherit; border: 1.5px solid currentColor; opacity: .85; }
 .dlg-si { background: #F5A623; color: #101820; border: none; }
 
+.dlg-equipo .modal-caja { max-height: calc(100vh - 32px); overflow-y: auto; }
+.eq-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 16px; }
+.eq-ops button { min-height: 46px; padding: 8px 10px; border: 1.5px solid #B9BFB4; border-radius: 10px; background: #fff; color: #101820; font: 600 15px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.eq-ops button[aria-pressed="true"] { background: #101820; border-color: #101820; color: #F5A623; }
+.dlg-si:disabled { opacity: .45; cursor: default; }
+
 /* ---------- Stock: Mi stock y Depósito ---------- */
 .tile-mistock .panel-tile-icon-badge { background: var(--acc-gold); }
 .tile-deposito .panel-tile-icon-badge { background: var(--acc-navy); }

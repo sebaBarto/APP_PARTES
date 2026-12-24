@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.20.0";
+const APP_VERSION = "5.21.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -2300,6 +2300,7 @@ function seleccionarServicio(item) {
   if (item.localidad) document.getElementById("f_localidad").value = item.localidad;
   setTareaAsignada(item.tarea);
   document.getElementById("f_tarea").value = "";
+  sacarRenglonEquipo();
   actualizarBotonLlamar(item.telefono);
   actualizarBotonWhatsapp(item.telefono);
   actualizarBotonVerPlano(item.numero_cliente);
@@ -2319,6 +2320,7 @@ function seleccionarServicio(item) {
 
 refreshServiciosBtn.addEventListener("click", fetchServicios);
 manualReportBtn.addEventListener("click", () => {
+  sacarRenglonEquipo();
   tareaCronogramaEnCurso = "";
   currentNumeroServicio = "";
   currentNumeroCliente = "";
@@ -3262,6 +3264,60 @@ async function avisoEquipoParte(llamar) {
     try { visto = !!sessionStorage.getItem(clave); sessionStorage.setItem(clave, "1"); } catch (e) { /* sin almacenamiento */ }
     if (!visto) await dialogoApp(`⚠ ${nombre}\n\n${textoBateria(eq)}\n${textoSistema(eq)}\n\nAunque vayas por otra cosa, revisá la batería.`, { aceptar: "Entendido", soloAceptar: true });
   }
+}
+
+// Antes de la firma: si es un service de alarma y no se sabe qué sistema tiene el cliente, se le
+// pregunta al técnico. Queda como un renglón en Observaciones (sale con el parte aunque no haya
+// señal) y equipo-utils.js lo lee. «Ahora no» deja seguir y no insiste en este parte.
+let equipoYaPreguntado = "", preguntandoEquipo = false;
+async function completarEquipoDelParte(data) {
+  if (preguntandoEquipo) return false; // doble toque
+  if (typeof EquipoCliente === "undefined" || !EquipoCliente.esDeAlarma) return true;
+  const clave = `${data.numero_servicio || ""}|${data.cliente}`;
+  if (equipoYaPreguntado === clave || !Array.isArray(historialCache) || !historialCache.length) return true; // sin historial no se sabe si falta
+  if (!EquipoCliente.esDeAlarma(data.tarea_pedida, data.tarea, data.materiales, data.observaciones)) return true;
+  const manual = equipoManualDe(data.numero_cliente, data.cliente);
+  const actual = EquipoCliente.equipoDeCliente([data], manual, fechaLocalISO()), previo = equipoDelCliente(data.numero_cliente, data.cliente);
+  if (actual.sistema.marca || previo.sistema.marca) return true;
+  preguntandoEquipo = true;
+  let r;
+  try { r = await dialogoEquipo(data.cliente, !(actual.comunicador.equipo || previo.comunicador.equipo)); } finally { preguntandoEquipo = false; }
+  equipoYaPreguntado = clave;
+  const renglon = r && EquipoCliente.textoEquipo(r);
+  if (renglon) {
+    const obs = document.getElementById("f_observaciones");
+    obs.value = [obs.value.trim(), renglon].filter(Boolean).join("\n");
+    guardarBorradorActual();
+  }
+  return true;
+}
+// Al abrir otro service no puede quedar escrita la alarma del cliente anterior.
+function sacarRenglonEquipo() {
+  const obs = document.getElementById("f_observaciones");
+  obs.value = obs.value.replace(/\n?Equipo del cliente: [^\n]*/g, "").trim();
+}
+function dialogoEquipo(cliente, conComunicador) {
+  return new Promise((resolver) => {
+    const capa = document.createElement("div"), OTRA = "Otra marca";
+    const opciones = (grupo, lista) => `<div class="eq-ops" role="group" data-g="${grupo}">${lista.map((x) => `<button type="button" aria-pressed="false" data-v="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join("")}</div>`;
+    capa.className = "modal-overlay dlg-app dlg-equipo";
+    capa.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true" aria-label="Sistema de alarma del cliente"><p class="dlg-texto"><b>¿Qué alarma tiene ${escapeHtml(cliente)}?</b>\nNo la tenemos registrada.</p>
+      ${opciones("sistema", [...EquipoCliente.EQUIPO_MARCAS, OTRA])}
+      <input class="field-input dlg-input eq-otra hidden" type="text" maxlength="30" placeholder="¿Qué marca?" aria-label="Qué marca">
+      ${conComunicador ? `<p class="dlg-texto"><b>¿Qué comunicador tiene?</b> (si lo sabés)</p>${opciones("comunicador", EquipoCliente.EQUIPO_COMUNICADORES)}` : ""}
+      <div class="dlg-botones"><button type="button" class="dlg-no">Ahora no</button><button type="button" class="dlg-si" disabled>Guardar y seguir</button></div></div>`;
+    const elegido = {}, otra = capa.querySelector(".eq-otra"), si = capa.querySelector(".dlg-si");
+    capa.querySelectorAll(".eq-ops button").forEach((b) => b.addEventListener("click", () => {
+      const g = b.parentElement.dataset.g; elegido[g] = elegido[g] === b.dataset.v ? "" : b.dataset.v; // tocar de nuevo lo saca
+      b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === elegido[g])));
+      if (g === "sistema") { otra.classList.toggle("hidden", elegido.sistema !== OTRA); if (elegido.sistema === OTRA) otra.focus(); }
+      si.disabled = !elegido.sistema && !elegido.comunicador;
+    }));
+    const cerrar = (r) => { capa.remove(); resolver(r); };
+    si.addEventListener("click", () => cerrar({ sistema: elegido.sistema === OTRA ? otra.value.replace(/[,.\n]+/g, " ").trim() || OTRA : elegido.sistema, comunicador: elegido.comunicador }));
+    capa.querySelector(".dlg-no").addEventListener("click", () => cerrar(null));
+    document.body.appendChild(capa);
+  });
 }
 
 function mostrarVisitaAnterior() {
@@ -4531,6 +4587,7 @@ function getFormData() {
 }
 
 function resetForm() {
+  equipoYaPreguntado = "";
   instalacionCheck.checked = false;
   signAclaracion.value = "";
   signCargo.value = "";
@@ -4730,6 +4787,7 @@ toSignBtn.addEventListener("click", async () => {
     showToast('Tenés una clave escrita sin agregar — andá a "Claves" y tocá "+ Agregar" antes de continuar.');
     return;
   }
+  if (!(await completarEquipoDelParte(data))) return;
   if (signSinFirma) { signSinFirma.checked = false; aplicarModoSinFirma(); }
   showScreen("sign");
   setupCanvas();
