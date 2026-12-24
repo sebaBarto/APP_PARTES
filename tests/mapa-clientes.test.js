@@ -97,13 +97,14 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     const cli = (n, nombre, direccion, localidad = "Rosario") => ({ numero_cliente: n, nombre, direccion, localidad, telefono: "341 555-0000", numero_abonado: "7" + n });
     const clientes = [cli("1", "Panadería <b>Sur</b>", "Moreno 2475"), cli("2", "Farmacia Centro", "Cordoba 1101"), cli("3", "Estudio Lagos", "Ov. Lagos 2174"), cli("4", "Kiosco Laprida", "Laprida 3858"), cli("5", "Casa Lote", "Lote 53", "Funes"), cli("6", "Consultorio 2A", "Cordoba 1101 2A"), cli("7", "Bar Cerrado", "Mitre 1")];
     for (let i = 10; i < 70; i++) clientes.push(cli(String(i), "Cliente " + i, "Calle " + i));
+    let claveFrente = "";
     const ubicaciones = {}, poner = (n, lat, lon) => { const c = clientes.find((x) => x.numero_cliente === n); ubicaciones[n] = { d: U.claveDir(c.direccion, c.localidad), lat, lon, f: "georef" }; };
     poner("1", -32.96395, -60.65555); poner("2", -32.94643, -60.63823); poner("3", -32.95857, -60.6655); poner("6", -32.94643, -60.63823); poner("7", -32.95, -60.65);
     for (let i = 10; i < 70; i++) poner(String(i), -32.93 - ((i * 37) % 60) / 1000, -60.63 - ((i * 53) % 70) / 1000);
     await page.route("**/api/**", (route) => {
       const q = route.request(), u = q.url(), json = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) }), body = q.postData() || "";
       if (body.includes("verificar_admin")) return json({ ok: true, sesion: "s1.A.F", nombre: "Juan" });
-      if (u.includes("/api/geocode") && q.method() === "GET") return json({ ubicaciones, presupuestos: [{ numero_cliente: "2", titulo: "Cámaras", estado: "Enviado, sin respuesta", fecha: Date.now(), monto: 450000 }, { numero_cliente: "1", titulo: "Comunicador", estado: "Para hacer" }], incompletas: [] });
+      if (u.includes("/api/geocode") && q.method() === "GET") return json({ ubicaciones, clave_frente: claveFrente, presupuestos: [{ numero_cliente: "2", titulo: "Cámaras", estado: "Enviado, sin respuesta", fecha: Date.now(), monto: 450000 }, { numero_cliente: "1", titulo: "Comunicador", estado: "Para hacer" }], incompletas: [] });
       if (u.includes("/api/geocode")) {
         const b = JSON.parse(body); posts.push(b);
         if (b.accion === "mapa_mano") return json({ ok: true, ubicaciones: { [b.numero_cliente]: { d: U.claveDir(b.direccion, b.localidad), lat: b.lat, lon: b.lon, f: "mano" } } });
@@ -130,6 +131,13 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     await page.click('.mcl-item[data-n="1"]');
     assert.match(await page.textContent(".mcl-pop"), /Panadería <b>Sur<\/b>[\s\S]*N° 1 · Abonado 71[\s\S]*Moreno 2475[\s\S]*Última visita: 01\/09\/2026[\s\S]*No anda la sirena[\s\S]*N° 900[\s\S]*Para hacer/);
     if (process.env.CAPTURA) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.CAPTURA + "-2.png" }); }
+    // Frente: sin clave es un enlace a Street View; con clave se ve adentro del mapa
+    assert.strictEqual(await page.getAttribute('.mcl-pop [data-a="frente"]', "href"), "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-32.96395,-60.65555");
+    claveFrente = "CLAVE&x"; await page.click(".mcl-actualizar"); await page.waitForTimeout(900);
+    await page.click('.mcl-item[data-n="1"]'); await page.waitForTimeout(2000); await page.click('.mcl-pop [data-a="frente"]');
+    assert.match(await page.getAttribute(".mcl-frente iframe", "src"), /embed\/v1\/streetview\?key=CLAVE%26x&location=-32\.96395,-60\.65555/);
+    if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-4.png" });
+    await page.click(".mcl-frente button"); assert.strictEqual(await page.locator(".mcl-frente iframe").count(), 0);
     // Mismo edificio: un punto con los dos
     await page.fill(".mcl-buscar", "cordoba 1101"); await page.waitForTimeout(400);
     await page.locator(".mcl-marca").click();

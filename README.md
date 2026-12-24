@@ -3550,3 +3550,8 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 - **3D**: al llegar a un cliente desde la lista o con «Ver en 3D», o al acercarse con la rueda (zoom 16), el mapa se inclina.
   El botón 3D lo apaga; se recuerda en cada compu. La altura de los edificios es la cargada en OpenStreetMap.
 - Necesita aceleración gráfica (WebGL 2). Sin ella se avisa y la lista abre la ficha del cliente.
+
+### Frente del cliente (5.17.0)
+
+«Ver el frente» en la info del cliente. Con la variable `GOOGLE_MAPS_EMBED_KEY` en Vercel (Maps Embed API, gratis, restringida a
+`https://pedido.sat365.com.ar/*`) Street View se ve adentro del mapa; sin ella, el botón lo abre en Google Maps. No se guardan fotos de Google.
