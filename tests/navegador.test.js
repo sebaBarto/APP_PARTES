@@ -1821,7 +1821,7 @@ test("Admin, ficha del cliente: muestra la alarma (sistema y batería) y la ofic
   await page.fill(".fa-eq-bateria", "2026-10-01");
   await page.click(".fa-eq-guardar");
   await page.waitForFunction(() => /Sistema: Ajax cargado por Paula/.test(document.querySelector(".fa-sec-alarma").textContent.replace(/\s+/g, " ")));
-  assert.deepStrictEqual(posts[0], { accion: "poner", numero_cliente: "900", nombre: "Kiosco Pérez", sistema: "Ajax", bateria_fecha: "2026-10-01" });
+  assert.deepStrictEqual(posts[0], { accion: "poner", numero_cliente: "900", nombre: "Kiosco Pérez", sistema: "Ajax", comunicador: "", bateria_fecha: "2026-10-01" });
   alarma = (await page.textContent(".fa-sec-alarma")).replace(/\s+/g, " ");
   assert.match(alarma, /antes: DSC/);
   assert.match(alarma, /cargado por la oficina/);

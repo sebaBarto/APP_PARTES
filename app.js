@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.18.0";
+const APP_VERSION = "5.19.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -2471,6 +2471,7 @@ async function abrirFichaCliente(c) {
     bloques.push(`<div class="ficha-bloque ficha-equipo ficha-equipo-${b.nivel}"><p class="dash-subtitulo">Alarma</p>
       <div class="ficha-equipo-fila"><span>Sistema</span><b>${s.marca ? escapeHtml(s.marca) : "Sin datos"}${s.estado === "probable" ? ' <small class="ficha-equipo-prob">probable</small>' : ""}</b></div>
       ${s.marca ? `<p class="ficha-equipo-fuente">${s.fuente === "oficina" ? "Cargado por la oficina" : `Según los partes${s.desde ? ` (desde ${fechaCortaEquipo(s.desde)})` : ""}`}${anteriores.length ? ` · Antes: ${escapeHtml(anteriores.map((x) => x.marca).join(", "))}` : ""}</p>` : ""}
+      ${eq.comunicador.equipo ? `<div class="ficha-equipo-fila"><span>Comunicador</span><b>${escapeHtml(eq.comunicador.equipo)}</b></div>` : ""}
       <div class="ficha-equipo-fila"><span>Batería</span><b class="ficha-equipo-bat">${b.fecha ? `${escapeHtml(b.antiguedad)}` : "Sin datos"}</b></div>
       <p class="ficha-equipo-fuente">${b.fecha ? `${b.segura ? "Último cambio" : "Pedido de cambio"}: ${fechaCortaEquipo(b.fecha)} · ${escapeHtml(b.fuenteTexto)}` : "No hay registro de cambio de batería."}${b.nivel === "cambiar" ? ' · <span class="ficha-equipo-alerta">Más de 2 años: cambiala.</span>' : b.nivel === "atencion" ? ' · <span class="ficha-equipo-alerta">Más de 1 año y medio: prestale atención.</span>' : ""}</p>
       ${eq.nota ? `<p class="ficha-equipo-fuente">${escapeHtml(eq.nota)}</p>` : ""}

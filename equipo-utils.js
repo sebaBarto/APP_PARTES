@@ -9,14 +9,24 @@
 (function (raiz) {
   const EQUIPO_BATERIA_ATENCION = 18; // meses: «prestá atención»
   const EQUIPO_BATERIA_CAMBIAR = 24; // meses: «cambiala»
-  const EQUIPO_MARCAS = ["Paradox", "Ajax", "DSC", "Caddx"];
+  const EQUIPO_MARCAS = ["Paradox", "Ajax", "DSC", "Caddx", "Hikvision", "X-28"];
   // Marca y modelos típicos de cada una (centrales, teclados, comunicadores).
   const PATRONES_MARCA = {
-    Paradox: [/paradox/, /\bsp-?(4000|5500|6000|7000|65)\b/, /\bmg-?(5000|5050|5075)\b/, /\bevo-?(48|96|192|hd)\b/, /\bk-?(32|35|10|636|641|656)(lcd|h|plus|\+)?\b/, /\btm-?(50|70)\b/, /\bipw?-?150\b/, /\bpcs-?2[56]\d\b/],
+    Paradox: [/parad[oi]x/, /\bsp[- ]?(4000|5500|6000|7000|65)\b/, /\bmg[- ]?(5000|5050|5075)\b/, /\bevo[- ]?(48|96|192|hd)\b|\bplaca evo\b/, /\bip ?180\b/, /\brx1 receptor\b|\brtx3\b|\bdctxp2\b|\bnv[- ]?(37|780)\w*\b/, /\bk-?(32|35|10|636|641|656)(lcd|h|plus|\+)?\b/, /\btm-?(50|70)\b/, /\bipw?[- ]?150\b/, /\bpcs-?2[56]\d\b/],
     Ajax: [/\bajax\b/, /\bhub ?(2|plus|hybrid)\b/],
     DSC: [/\bdsc\b/, /\bpc-?(1616|1832|1864|585|1555|1565|5010)\w*\b/, /\bpk-?55\d\d\b/, /\bpowerseries\b/],
     Caddx: [/\bcadd?x\b/, /\bnx-?(4|6|8|8e|148e?|1192)\b/, /\bnetworx\b/],
+    Hikvision: [/\bax ?-?pro\b/],
+    "X-28": [/\bx-? ?28\b/],
   };
+  // Comunicadores: cómo los nombran los partes -> cómo se muestran.
+  const COMUNICADORES = {
+    CityMesh: /\bcit[yi] ?mesh\b/, "NT-Link": /\bnt[- ]?link\b/, "Nanocomm 5800": /\bnano ?comm?\b(?! ?ip)|\bgprs ?5800\b|\b5800 ?wgr?\b|\b(al|el|del) 5800\b/,
+    "Paradox IP150": /\bipw?[- ]?150\b/, "Paradox IP180": /\bip ?180\b/, "Paradox PCS265": /\bpcs ?-?2[56]\d\w*\b/, "Lantrix TH200": /\blantrix\b|\bth[- ]?200\b/,
+  };
+  // Un presupuesto o un «a futuro» no es algo que el cliente tenga.
+  const NO_HECHO = /presupuest|cotiz|opcional|a futuro/;
+  const sinPropuestas = (t) => String(t || "").split(/(?<=[.;\n~])\s*/).filter((f) => { const x = sinAcentos(f); return !NO_HECHO.test(x) || /aprobad/.test(x); }).join(" ");
   const EQUIPOS = /\b(central|panel|teclado|hub|sistema|comunicador|placa|alarma)\b/;
   const CAMBIO = /\b(cambio|cambi[oó]|reemplaz\w*|recambio|migraci[oó]n|migr[oó]|actualiz\w*|nueva central|central nueva|se instal\w*|instalaci[oó]n)\b[^.;\n]{0,40}\b(sistema|central|panel|alarma|equipo|hub)\b|\b(sistema|central|panel|alarma|hub)\b[^.;\n]{0,15}\b(nuev[oa]|cambiad[oa]|reemplazad[oa])\b/;
 
@@ -72,7 +82,7 @@
   function sistemaDeParte(p) {
     if (!p) return null;
     const enMat = marcasEn(p.materiales);
-    const texto = [p.tarea, p.observaciones].filter(Boolean).join(". ");
+    const texto = [p.tarea, p.observaciones].filter(Boolean).map(sinPropuestas).join(". ");
     const enTexto = marcasEn(texto);
     if (!enMat.length && !enTexto.length) return null;
     const t = sinAcentos(texto);
@@ -98,6 +108,45 @@
     if (aMarca) return { marca, fuerza: 3, cambio: true };
     return { marca, fuerza: cambio && cerca ? 3 : cerca ? 2 : 1, cambio: cambio && cerca };
   }
+
+  // ---------- Comunicador ----------
+  // De un parte: { equipo, firme }, { retirado: [equipos] } si solo se lo sacaron, o null. El campo «tarea» trae junto lo pedido y lo hecho
+  // («Instalar CityMesh… Se instala…»): el verbo los distingue. Lo pedido o lo retirado no
+  // cuenta, y en «se cambia X por Y» vale Y.
+  const PUESTO = /\b(instal|coloc|program|reconect|reemplaz|cambi|pus|agreg)(a|o|an|aron|ado|e|imos)?\b[^.;\n]{0,45}$/;
+  const PEDIDO = /\b(instalar|colocar|agregar|sumar\w*|poner|cambiar|llevar|retirar|sacar|entregar|programar)\b[^.;\n]{0,45}$/;
+  const SACADO = /\b(se retir\w*|retir(a|o|an|aron)|sac(a|o|an|aron)|desinstal\w*|quit(a|o|an|aron))\b[^.;\n]*$/;
+  function comunicadorDeParte(p) {
+    if (!p) return null;
+    const retirado = [];
+    const buscar = (texto) => {
+      const t = sinAcentos(texto), vistos = [];
+      Object.entries(COMUNICADORES).forEach(([equipo, re]) => {
+        const g = new RegExp(re.source, "g"); let m;
+        while ((m = g.exec(t))) {
+          const antes = t.slice(Math.max(0, m.index - 200), m.index).split(/[.;\n]/).pop(), despues = t.slice(m.index + m[0].length).split(/[.;\n]/)[0];
+          const reemplazante = /\b(por|x|a)\s+(un\w*\s+|el\s+|la\s+|gprs\s+|comunicador\s+|nuevo\s+)*$/.test(antes);
+          // «se cambia el IP150 por…»: el que se va. («se cambió chip al NT-Link…» no.)
+          const seVa = !reemplazante && /\b(cambi\w*|reemplaz\w*)\s+(el\s+|un\s+|gprs\s+|comunicador\s+)*(\S+\s+y\s+)?$/.test(antes) && /\b(por|x)\b/.test(despues);
+          if (seVa || (!reemplazante && SACADO.test(antes))) { retirado.push(equipo); continue; }
+          if (PEDIDO.test(antes)) continue;
+          vistos.push({ equipo, pos: m.index, firme: reemplazante || PUESTO.test(antes) });
+        }
+      });
+      return vistos.sort((a, b) => a.pos - b.pos);
+    };
+    const mat = buscar(p.materiales);
+    if (mat.length) return { equipo: mat[mat.length - 1].equipo, firme: true };
+    // «Otros materiales» trae lo que el técnico se llevó. Si desarmaron la alarma, no queda ninguno.
+    const llevado = buscar(p.materiales_otros).map((x) => x.equipo), todo = sinAcentos([p.tarea, p.observaciones].join(". "));
+    if (/\b(desinstal|desmont|desconect)\w*\s+(todo\s+)?(el\s+)?sistema\b/.test(todo)) return { retirado: Object.keys(COMUNICADORES) };
+    const texto = buscar([p.tarea, p.observaciones].filter(Boolean).map(sinPropuestas).join(". ")).filter((x) => x.firme || !llevado.includes(x.equipo)), puestos = texto.filter((x) => x.firme);
+    const x = (puestos.length ? puestos : texto).pop();
+    if (x) return { equipo: x.equipo, firme: x.firme };
+    return retirado.length || llevado.length ? { retirado: [...retirado, ...llevado] } : null;
+  }
+
+  const chipsDe = (sims) => [...new Set((Array.isArray(sims) ? sims : []).filter((s) => s && s.empresa && s.estado_linea !== "Inactivo").map((s) => s.empresa))];
 
   // ---------- Junta todo ----------
   function mesesEntre(desde, hasta) {
@@ -155,10 +204,15 @@
       const despues = actual && actual.fuerza >= 3 && actual.desde > (manual.sistema_fecha || "") && actual.marca !== manual.sistema;
       if (!despues) sistema = { marca: manual.sistema, estado: "confirmado", fecha: manual.sistema_fecha || "", fuente: "oficina", por: manual.sistema_por || "", anteriores: actual && actual.marca !== manual.sistema ? [...anteriores, { marca: actual.marca, hasta: manual.sistema_fecha || "" }] : anteriores };
     }
-    return { sistema, bateria, nota: (manual && manual.nota) || "" };
+    // Comunicador: el último que nombran los partes.
+    let comunicador = { equipo: "", firme: false, fecha: "" };
+    lista.forEach((p) => { const c = comunicadorDeParte(p); if (!c) return; if (c.equipo) comunicador = { ...c, fecha: p.fecha }; else if (c.retirado.includes(comunicador.equipo)) comunicador = { equipo: "", firme: false, fecha: "" }; });
+    // La oficina lo corrige; un cambio posterior anotado en un parte manda.
+    if (manual && manual.comunicador && !(comunicador.firme && comunicador.fecha > (manual.comunicador_fecha || ""))) comunicador = { equipo: manual.comunicador, firme: true, fecha: manual.comunicador_fecha || "", fuente: "oficina" };
+    return { sistema, bateria, comunicador, nota: (manual && manual.nota) || "" };
   }
 
-  const api = { EQUIPO_BATERIA_ATENCION, EQUIPO_BATERIA_CAMBIAR, EQUIPO_MARCAS, claveCliente, cambioDeBateriaEn, bateriaDeParte, marcasEn, sistemaDeParte, equipoDeCliente, mesesEntre, textoAntiguedad, nivelBateria };
+  const api = { EQUIPO_BATERIA_ATENCION, EQUIPO_BATERIA_CAMBIAR, EQUIPO_MARCAS, claveCliente, cambioDeBateriaEn, bateriaDeParte, comunicadorDeParte, chipsDe, EQUIPO_COMUNICADORES: Object.keys(COMUNICADORES), marcasEn, sistemaDeParte, equipoDeCliente, mesesEntre, textoAntiguedad, nivelBateria };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.EquipoCliente = api;
 })(typeof window !== "undefined" ? window : globalThis);

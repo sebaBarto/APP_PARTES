@@ -62,11 +62,12 @@ test("Une cada service con su cliente sin confundir homónimos", () => {
 });
 
 test("Sistema de alarma: ficha, partes y Mi SAT, sin mezclar homónimos", () => {
-  const r = U.sistemasDeClientes({ hoy: "2026-12-24",
+  const comunica = {}, r = U.sistemasDeClientes({ hoy: "2026-12-24", comunica, sims: [{ numero_cliente: "1", empresa: "Claro", estado_linea: "Activo" }, { numero_cliente: "4", empresa: "Personal", estado_linea: "Inactivo" }, { cliente: "Juan", empresa: "Movistar" }],
     clientes: [{ numero_cliente: "1", nombre: "A" }, { numero_cliente: "2", nombre: "Juan" }, { numero_cliente: "3", nombre: "Juan" }, { numero_cliente: "4", nombre: "D" }, { numero_cliente: "5", nombre: "E" }],
-    partes: [{ numero_cliente: "0001", fecha: "2026-10-01", materiales: "Hub 2 Ajax" }, { cliente: "Juan", fecha: "2026-10-01", materiales: "Central Paradox SP5500" }],
+    partes: [{ numero_cliente: "0001", fecha: "2026-10-01", materiales: "Hub 2 Ajax, GPRS CityMesh x1" }, { cliente: "Juan", fecha: "2026-10-01", materiales: "Central Paradox SP5500" }],
     equipos: { "n:4": { sistema: "DSC" } }, fichas: { 4: { alarma_marca: "ajax" }, 5: { alarma_marca: "paradox" } } }, require("../equipo-utils.js"));
   assert.deepStrictEqual(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.marca])), { 1: "Ajax", 4: "DSC", 5: "Paradox" });
+  assert.deepStrictEqual(comunica, { 1: { equipo: "CityMesh", fuente: "según los partes", chips: ["Claro"] } });
 });
 
 test("Servidor: solo el panel, reintenta si otro guardó, no pisa lo marcado a mano", async () => {
@@ -120,6 +121,8 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
       }
       if (u.includes("/api/servicios")) return json([{ numero_servicio: "900", numero_cliente: "1", cliente: "Panadería", tarea: "No anda la sirena", fecha_ingreso: "20/12/2026" }, { numero_servicio: "901", numero_cliente: "3", tarea: "Cambio de batería" }, { numero_servicio: "902", cliente: "Nadie", direccion: "X 1" }]);
       if (u.includes("coleccion=equipos_clientes")) return json({ "n:1": { sistema: "Ajax" }, "n:12": { sistema: "Ajax" }, "n:13": { sistema: "Paradox" }, "n:14": { sistema: "DSC" }, "n:15": { sistema: "Caddx" }, "n:16": { sistema: "Otro" } });
+      if (u.includes("coleccion=sims_instaladas")) return json([{ numero: "1", numero_cliente: "1", empresa: "Claro", estado_linea: "Activo" }, { numero: "2", numero_cliente: "12", empresa: "Movistar", estado_linea: "Activo" }]);
+      if (u.includes("/api/historial") && !u.includes("tipo=")) return json([{ numero_cliente: "1", fecha: "2026-08-01", tarea: "Se instala City mesh" }]);
       if (u.includes("fichas=1")) return json({ 3: { alarma: true, alarma_marca: "paradox" } });
       if (u.includes("coleccion=clientes")) return json(clientes);
       if (u.includes("coleccion=tecnicos")) return json([{ nombre: "Juan" }]);
@@ -155,6 +158,11 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     await page.selectOption(".mcl-alarma", ""); await page.waitForTimeout(300);
     await page.click('.mcl-item[data-n="1"]'); await page.waitForTimeout(1900);
     assert.match(await page.textContent(".mcl-pop"), /Alarma: Ajax cargado por la oficina/);
+    assert.match(await page.textContent(".mcl-pop"), /Comunica: CityMesh · chip Claro según los partes/);
+    await page.selectOption(".mcl-comunica", "c:Movistar"); await page.waitForTimeout(400);
+    assert.deepStrictEqual(await page.locator(".mcl-item b").allTextContents(), ["Cliente 12"]);
+    await page.selectOption(".mcl-comunica", ""); await page.waitForTimeout(300);
+    await page.click('.mcl-item[data-n="1"]'); await page.waitForTimeout(1900);
     // Girar: 45° por toque y vuelta completa que se frena al tocar el mapa
     const rumbo = () => page.evaluate(() => -Number(document.querySelector(".maplibregl-ctrl-compass .maplibregl-ctrl-icon").style.transform.match(/rotateZ\((-?[\d.e-]+)deg\);?$/)[1]));
     const r0 = await rumbo(); await page.click('.mcl-giro [data-g="45"]'); await page.waitForTimeout(900);

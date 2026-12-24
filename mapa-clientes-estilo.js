@@ -22,6 +22,8 @@ window.MapaClientesEstilo = (function () {
     Paradox: { sigla: "PDX", color: "#6A3FA0" },
     DSC: { sigla: "DSC", color: "#00796B" },
     Caddx: { sigla: "CDX", color: "#A65A00" },
+    Hikvision: { sigla: "HIK", color: "#8E2448" },
+    "X-28": { sigla: "X28", color: "#2F6B2F" },
     Otra: { sigla: "OTR", color: "#5B6B7B" },
   };
   const logos = {}, hechos = new Map(), ANCHO = 46, ALTO = 52, ESCALA = 3;

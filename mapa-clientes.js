@@ -30,6 +30,7 @@ window.MapaClientes = (function () {
         <input type="search" class="field-input mcl-buscar" placeholder="Buscar por nombre, N° o dirección" aria-label="Buscar cliente">
         <select class="field-input mcl-localidad" aria-label="Localidad"><option value="">Todas las localidades</option></select>
         <select class="field-input mcl-alarma" aria-label="Sistema de alarma"><option value="">Todas las alarmas</option></select>
+        <select class="field-input mcl-comunica" aria-label="Comunicador o chip"><option value="">Comunicador</option></select>
         <select class="field-input mcl-activos hidden" aria-label="Estado del cliente"><option value="activo">Solo clientes activos</option><option value="">Activos y no activos</option></select>
         <select class="field-input mcl-estilo" aria-label="Aspecto del mapa"><option value="auto">Mapa: como el panel</option>${Object.entries(E.PALETAS).map(([k, p]) => `<option value="${k}">Mapa: ${p.nombre}</option>`).join("")}</select>
         <button type="button" class="btn-secondary-admin mcl-actualizar" style="width:auto;">↻ Actualizar</button>
@@ -45,6 +46,7 @@ window.MapaClientes = (function () {
     let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => pintar(true), 200); });
     $(".mcl-localidad").addEventListener("change", () => pintar(true));
     $(".mcl-alarma").addEventListener("change", () => pintar(true));
+    $(".mcl-comunica").addEventListener("change", () => pintar(true));
     $(".mcl-activos").addEventListener("change", () => pintar());
     $(".mcl-actualizar").addEventListener("click", cargar);
     $(".mcl-aviso button").addEventListener("click", () => marcar(null));
@@ -155,14 +157,18 @@ window.MapaClientes = (function () {
       if (!Array.isArray(clientes) || !clientes.length || !mapaDatos || !mapaDatos.ubicaciones) { estado("No se pudieron cargar los clientes o sus ubicaciones. Tocá «Actualizar» para probar de nuevo.", true); return; }
       const sem = armarFilasSemaforo({ clientes, partes, instalaciones, presencias, historicas, sims });
       conEstado = sem.fuenteAbonado === "oficina"; // el estado real; por la SIM no alcanza (hay clientes sin SIM)
-      const sistemas = U.sistemasDeClientes({ clientes, partes, equipos, fichas }, window.EquipoCliente);
-      datos = { sistemas, filas: sem.filas, clientes, servicios, partes, presupuestos: mapaDatos.presupuestos, claveFrente: mapaDatos.clave_frente || "", ubicaciones: mapaDatos.ubicaciones, fallas: fallas.concat(mapaDatos.incompletas || []) };
+      const comunica = {}, sistemas = U.sistemasDeClientes({ clientes, partes, equipos, fichas, sims, comunica }, window.EquipoCliente);
+      datos = { sistemas, comunica, filas: sem.filas, clientes, servicios, partes, presupuestos: mapaDatos.presupuestos, claveFrente: mapaDatos.clave_frente || "", ubicaciones: mapaDatos.ubicaciones, fallas: fallas.concat(mapaDatos.incompletas || []) };
       $(".mcl-activos").classList.toggle("hidden", !conEstado);
       armar();
       const cuantos = {}; lista.forEach((c) => { const k = c.sistema ? c.sistema.marca : "-"; cuantos[k] = (cuantos[k] || 0) + 1; });
       const selA = $(".mcl-alarma"), previaA = selA.value;
       selA.innerHTML = '<option value="">Todas las alarmas</option>' + Object.keys(E.MARCAS).filter((k) => cuantos[k]).map((k) => `<option value="${k}">${k === "Otra" ? "Otra marca" : k} (${cuantos[k]})</option>`).join("") + (cuantos["-"] ? `<option value="-">Sin dato de alarma (${cuantos["-"]})</option>` : "");
       selA.value = previaA; if (selA.selectedIndex < 0) selA.value = "";
+      const selC = $(".mcl-comunica"), previaC = selC.value, grupoC = (titulo, k, valores) => { const o = valores.map((v) => [v, lista.filter((c) => usa(c, k + v)).length]).filter((x) => x[1]); return o.length ? `<optgroup label="${titulo}">${o.map(([v, n]) => `<option value="${k + esc(v)}">${esc(v)} (${n})</option>`).join("")}</optgroup>` : ""; };
+      const sinDato = lista.filter((c) => usa(c, "-")).length;
+      selC.innerHTML = '<option value="">Comunicador</option>' + grupoC("Equipo", "e:", window.EquipoCliente.EQUIPO_COMUNICADORES) + grupoC("Chip", "c:", ["Claro", "Movistar", "Personal"]) + (sinDato ? `<option value="-">Sin dato (${sinDato})</option>` : "");
+      selC.value = previaC; if (selC.selectedIndex < 0) selC.value = "";
       const sel = $(".mcl-localidad"), previa = sel.value, locs = new Map();
       lista.forEach((c) => { const k = U.norm(c.localidad); if (k && !locs.has(k)) locs.set(k, c.localidad); });
       sel.innerHTML = '<option value="">Todas las localidades</option>' + [...locs].sort((a, b) => a[1].localeCompare(b[1], "es")).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("");
@@ -172,7 +178,7 @@ window.MapaClientes = (function () {
       buscarFaltantes();
     } catch (e) { estado("No se pudo cargar: " + e.message, true); } finally { cargando = false; }
   }
-  function armar() { const r = U.armarClientes(datos); lista = r.lista; lista.forEach((c) => { c.sistema = datos.sistemas[c.num] || null; }); sinCliente = r.sinCliente; }
+  function armar() { const r = U.armarClientes(datos); lista = r.lista; lista.forEach((c) => { c.sistema = datos.sistemas[c.num] || null; c.comunica = datos.comunica[c.num] || null; }); sinCliente = r.sinCliente; }
 
   // ---------- Buscar las direcciones que faltan (solo la primera vez y cuando cambia una dirección) ----------
   async function buscarFaltantes() {
@@ -205,14 +211,19 @@ window.MapaClientes = (function () {
     pintarEstado();
   }
 
+  // Filtro de comunicador: "e:equipo", "c:empresa del chip" o "-" (sin dato).
+  const usa = (c, v) => (v === "-" ? !c.comunica : !!c.comunica && (v[0] === "e" ? c.comunica.equipo === v.slice(2) : c.comunica.chips.includes(v.slice(2))));
+  const textoComunica = (k) => [k.equipo ? `<b>${esc(k.equipo)}</b>` : "", k.chips.length ? `chip ${esc(k.chips.join(" y "))}` : ""].filter(Boolean).join(" · ") + (k.fuente ? ` <span class="sub">${esc(k.fuente)}</span>` : "");
+
   // ---------- Dibujo ----------
   function base() {
-    const al = $(".mcl-alarma").value, q = U.norm($(".mcl-buscar").value).split(" ").filter(Boolean), loc = $(".mcl-localidad").value, soloActivos = conEstado && $(".mcl-activos").value === "activo";
+    const co = $(".mcl-comunica").value, al = $(".mcl-alarma").value, q = U.norm($(".mcl-buscar").value).split(" ").filter(Boolean), loc = $(".mcl-localidad").value, soloActivos = conEstado && $(".mcl-activos").value === "activo";
     return lista.filter((c) => {
       // Uno con service o presupuesto se ve siempre, aunque figure de baja.
       if (soloActivos && c.abonado === "inactivo" && !c.services.length && !c.presupuestos.length) return false;
       if (loc && U.norm(c.localidad) !== loc) return false;
       if (al && (c.sistema ? c.sistema.marca : "-") !== al) return false;
+      if (co && !usa(c, co)) return false;
       if (!q.length) return true;
       const t = U.norm([c.nombre, c.numero, c.numero_abonado, c.direccion, c.localidad].join(" "));
       return q.every((p) => t.includes(p));
@@ -328,6 +339,7 @@ window.MapaClientes = (function () {
       <p class="sub">Cliente N° ${esc(c.numero)}${c.numero_abonado ? ` · Abonado ${esc(c.numero_abonado)}` : ""}${c.abonado === "inactivo" && conEstado ? " · <b>No activo</b>" : ""}</p>
       <p>${dir(c)}</p>${tel ? `<p>Tel. ${marcable ? `<a href="tel:${marcable}">${esc(tel)}</a>` : esc(tel)}</p>` : ""}
       <p>${c.sistema ? `Alarma: ${E.insignia(c.sistema.marca)} <span class="sub">${c.sistema.probable ? "probable, " : ""}${esc(c.sistema.fuente)}</span>` : '<span class="sub">Alarma: sin dato (se carga en la ficha)</span>'}</p>
+      ${c.comunica ? `<p>Comunica: ${textoComunica(c.comunica)}</p>` : ""}
       <p class="sub">${c.ultima ? "Última visita: " + esc(dia(c.ultima)) : "Sin visitas registradas"}</p>
       ${c.services.length ? `<section class="s"><b>Service pendiente</b>${c.services.slice(0, 4).map(serv).join("")}</section>` : ""}
       ${c.hechos.length ? `<section><b>Service con parte hecho, sigue abierto en el sistema</b>${c.hechos.slice(0, 3).map((s) => `<p>N° ${esc(s.numero_servicio)} · parte del ${esc(dia(s.parte_fecha))}</p>`).join("")}</section>` : ""}

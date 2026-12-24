@@ -3559,3 +3559,5 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 **Girar (5.18.0)**: flechas (45°), botón derecho o dos dedos, y «360°» da vueltas alrededor del último cliente abierto hasta que se toca el mapa.
 
 **Pines (5.18.0)**: rojo = service pendiente, azul = sin pendientes, \$ = presupuesto. Adentro va la marca de la alarma (`MARCAS` en `mapa-clientes-estilo.js`): con logo si está el archivo en `assets/marcas/`, si no la sigla. La marca sale de la ficha del cliente o los partes (`equipo-utils.js`) y, si no hay, de los datos de Mi SAT.
+
+**Robot de partes (5.19.0)**: `equipo-utils.js` lee todos los partes cada vez que se abre el mapa o una ficha y saca la marca de la alarma y el comunicador (CityMesh, NT-Link, Nanocomm 5800, IP150/IP180, PCS265, Lantrix). No guarda nada: un parte nuevo ya cuenta. En «se cambia X por Y» vale Y; lo pedido, presupuestado o retirado no cuenta. El chip sale de las SIMs instaladas activas. El mapa filtra por equipo o por empresa del chip. Lo que el robot lea mal se corrige en la ficha del cliente (`equipos-clientes.json`), hasta que un parte posterior anote otro cambio.

@@ -88,17 +88,22 @@
   // Qué alarma tiene cada cliente: lo que cargó la oficina en la ficha o dicen los partes
   // (equipo-utils.js) y, si no hay nada, la marca cargada en Mi SAT. { "<N°>": { marca, probable, fuente } }
   const MARCA_MISAT = { paradox: "Paradox", dsc: "DSC", ajax: "Ajax", otra: "Otra" };
-  function sistemasDeClientes({ clientes, partes, equipos, fichas, hoy }, EC) {
+  // -> { num: { marca, probable, fuente } }; en `comunica` deja { num: { equipo, fuente, chips } }.
+  function sistemasDeClientes({ clientes, partes, equipos, fichas, sims, hoy, comunica = {} }, EC) {
     const arr = (x) => (Array.isArray(x) ? x : []), porNum = new Map(), porNombre = new Map(), veces = new Map(), salida = {};
     const sumar = (m, k, p) => { if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(p); } };
     arr(partes).forEach((p) => { if (p && num(p.numero_cliente)) sumar(porNum, num(p.numero_cliente), p); else if (p) sumar(porNombre, norm(p.cliente), p); });
+    const simNum = new Map(), simNombre = new Map();
+    arr(sims).forEach((s) => { if (s && num(s.numero_cliente)) sumar(simNum, num(s.numero_cliente), s); else if (s) sumar(simNombre, norm(s.cliente), s); });
     arr(clientes).forEach((c) => { const k = norm(c.nombre); veces.set(k, (veces.get(k) || 0) + 1); });
     const fichaDe = new Map(Object.entries(fichas && typeof fichas === "object" ? fichas : {}).map(([k, f]) => [num(k), f]));
     arr(clientes).forEach((c) => {
       const n = num(c.numero_cliente), k = norm(c.nombre); if (!n) return;
       const unico = veces.get(k) === 1; // con homónimos, por nombre no se sabe de quién es
       const manual = (equipos || {})[EC.claveCliente(n, "")] || (unico && (equipos || {})[EC.claveCliente("", c.nombre)]) || null;
-      const s = EC.equipoDeCliente([...(porNum.get(n) || []), ...((unico && porNombre.get(k)) || [])], manual, hoy).sistema, f = fichaDe.get(n);
+      const eq = EC.equipoDeCliente([...(porNum.get(n) || []), ...((unico && porNombre.get(k)) || [])], manual, hoy), s = eq.sistema, f = fichaDe.get(n);
+      const chips = EC.chipsDe([...(simNum.get(n) || []), ...((unico && simNombre.get(k)) || [])]), co = eq.comunicador;
+      if (co.equipo || chips.length) comunica[n] = { equipo: co.equipo, fuente: !co.equipo ? "" : co.fuente === "oficina" ? "cargado por la oficina" : "según los partes", chips };
       if (s.marca) salida[n] = { marca: s.marca === "Otro" ? "Otra" : s.marca, probable: s.estado === "probable", fuente: s.fuente === "oficina" ? "cargado por la oficina" : "según los partes" };
       else if (f && MARCA_MISAT[f.alarma_marca]) salida[n] = { marca: MARCA_MISAT[f.alarma_marca], probable: false, fuente: "cargado en Mi SAT" };
     });

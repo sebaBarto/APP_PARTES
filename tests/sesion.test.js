@@ -2447,6 +2447,20 @@ test("Equipo del cliente: batería (cambio hecho vs. pedido, 18/24 meses) y sist
   assert.deepStrictEqual([conOficina.sistema.marca, conOficina.sistema.fuente, conOficina.bateria.fecha, conOficina.bateria.nivel], ["DSC", "oficina", "2026-10-01", "ok"]);
   const despues = E.equipoDeCliente([{ fecha: "2026-02-01", tarea: "Migración a Ajax" }], { sistema: "DSC", sistema_fecha: "2025-01-01" }, "2026-11-16");
   assert.strictEqual(despues.sistema.marca, "Ajax");
+  // Comunicador: vale lo instalado; no lo pedido, presupuestado ni retirado
+  const com = (tarea, x) => { const r = E.comunicadorDeParte({ tarea, ...x }); return r && (r.equipo || "sacado"); };
+  assert.strictEqual(com("Se cambia IP150 por un IP180. Se programa wifi"), "Paradox IP180");
+  assert.strictEqual(com("Se cambió nanocom y nx 180 x Citi mesh.. funciona ok"), "CityMesh");
+  assert.strictEqual(com("Se reemplaza PCS265 por un NT-LINK 3G con el mismo chip"), "NT-Link");
+  assert.strictEqual(com("Se cambió chip al nt link"), "NT-Link");
+  assert.strictEqual(com("Pasar presupuesto para sumarle un comunicador citymesh (opcional)"), null);
+  assert.strictEqual(com("Instalar Citymesh. Coordinar con Martin"), null);
+  assert.strictEqual(com("Se retira GPRS NT-LINK 3G"), "sacado");
+  assert.strictEqual(com("Se limpia equipo", { materiales: "GPRS CityMesh x1", materiales_otros: "GPRS 5800 WGR x1" }), "CityMesh");
+  const cq = (partes, manual) => E.equipoDeCliente(partes, manual, "2026-11-16").comunicador.equipo;
+  const puesto = { fecha: "2026-01-01", tarea: "Se instala City mesh" };
+  assert.deepStrictEqual([cq([puesto]), cq([puesto, { fecha: "2026-02-01", tarea: "Se retira citymesh" }]), cq([puesto], { comunicador: "NT-Link", comunicador_fecha: "2026-03-01" }), cq([{ ...puesto, fecha: "2026-04-01" }], { comunicador: "NT-Link", comunicador_fecha: "2026-03-01" })], ["CityMesh", "", "NT-Link", "CityMesh"]);
+  assert.strictEqual(s("Se instala sistema ax pro").marca, "Hikvision");
   assert.strictEqual(E.claveCliente("00123", "Ana"), "n:123");
   assert.strictEqual(E.claveCliente("", "José  Pérez"), "c:jose perez");
 });
