@@ -3785,12 +3785,15 @@ function mostrarFichaClienteAdmin(c) {
   // Alarma: sistema y batería (deducido de los partes; la oficina lo corrige acá).
   const manualEq = (d.equipos || {})[EquipoCliente.claveCliente(num, "")] || (d.equipos || {})[EquipoCliente.claveCliente("", c.nombre)] || null;
   const eq = EquipoCliente.equipoDeCliente(partes, manualEq, new Date().toISOString().slice(0, 10));
+  const chipsEq = EquipoCliente.chipsDe(sims);
   const colorBat = { ok: "#1E7B34", atencion: "#B26A00", cambiar: "#B3261E", sin_datos: "#5B6B7B" }[eq.bateria.nivel];
   const secAlarma = `<div class="fa-sec fa-sec-alarma"><h4>Alarma</h4>
     <p style="margin:2px 0;"><b>Sistema:</b> ${eq.sistema.marca ? `${escapeHtmlAdmin(eq.sistema.marca)}${eq.sistema.estado === "probable" ? " <i>(probable: lo nombran los partes, sin un cambio de central registrado)</i>" : ""} <span class="stk-det">${eq.sistema.fuente === "oficina" ? `cargado por ${escapeHtmlAdmin(eq.sistema.por || "la oficina")}` : `según los partes, desde ${fechaAR(eq.sistema.desde)}`}${(eq.sistema.anteriores || []).length ? ` · antes: ${escapeHtmlAdmin(eq.sistema.anteriores.map((x) => x.marca).join(", "))}` : ""}</span>` : "sin datos"}</p>
+    <p style="margin:2px 0;"><b>Comunicador:</b> ${eq.comunicador.equipo || chipsEq.length ? `${escapeHtmlAdmin([eq.comunicador.equipo, chipsEq.length ? "chip " + chipsEq.join(" y ") : ""].filter(Boolean).join(" · "))}${eq.comunicador.equipo ? ` <span class="stk-det">${eq.comunicador.fuente === "oficina" ? "cargado por la oficina" : `según el parte del ${fechaAR(eq.comunicador.fecha)}`}</span>` : ""}` : "sin datos"}</p>
     <p style="margin:2px 0;color:${colorBat};"><b>Batería:</b> ${eq.bateria.fecha ? `${escapeHtmlAdmin(eq.bateria.antiguedad)} — ${eq.bateria.segura ? "cambio" : "pedido de cambio"} del ${fechaAR(eq.bateria.fecha)} <span class="stk-det">(${escapeHtmlAdmin(eq.bateria.fuenteTexto)})</span>${eq.bateria.nivel === "cambiar" ? " · <b>más de 2 años: cambiarla</b>" : eq.bateria.nivel === "atencion" ? " · <b>más de 1 año y medio</b>" : ""}` : "sin datos"}</p>
     <div class="field-row fa-eq-editar" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px;">
       <label class="stk-det">Sistema<br><select class="field-input fa-eq-sistema" style="width:auto;"><option value="">Automático (según los partes)</option>${[...EquipoCliente.EQUIPO_MARCAS, "Otro"].map((m) => `<option ${manualEq && manualEq.sistema === m ? "selected" : ""}>${m}</option>`).join("")}</select></label>
+      <label class="stk-det">Comunicador<br><select class="field-input fa-eq-comunicador" style="width:auto;"><option value="">Automático (según los partes)</option>${EquipoCliente.EQUIPO_COMUNICADORES.map((m) => `<option ${manualEq && manualEq.comunicador === m ? "selected" : ""}>${m}</option>`).join("")}</select></label>
       <label class="stk-det">Último cambio de batería<br><input type="date" class="field-input fa-eq-bateria" style="width:auto;" max="${new Date().toISOString().slice(0, 10)}" value="${escapeHtmlAdmin((manualEq && manualEq.bateria_fecha) || "")}"></label>
       <button type="button" class="btn-secondary-admin fa-eq-guardar" style="width:auto;">Guardar</button>
     </div>
@@ -3822,7 +3825,7 @@ function mostrarFichaClienteAdmin(c) {
   if (bEq) bEq.addEventListener("click", async () => {
     bEq.disabled = true;
     try {
-      const r = await fetch("/api/datos?coleccion=equipos_clientes", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICIOS_API_TOKEN }, body: JSON.stringify({ accion: "poner", numero_cliente: num, nombre: c.nombre || "", sistema: cont.querySelector(".fa-eq-sistema").value, bateria_fecha: cont.querySelector(".fa-eq-bateria").value }) });
+      const r = await fetch("/api/datos?coleccion=equipos_clientes", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICIOS_API_TOKEN }, body: JSON.stringify({ accion: "poner", numero_cliente: num, nombre: c.nombre || "", sistema: cont.querySelector(".fa-eq-sistema").value, comunicador: cont.querySelector(".fa-eq-comunicador").value, bateria_fecha: cont.querySelector(".fa-eq-bateria").value }) });
       const dd = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(dd.error || "HTTP " + r.status);
       d.equipos = { ...(d.equipos || {}) };
