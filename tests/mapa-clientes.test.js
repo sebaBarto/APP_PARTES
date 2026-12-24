@@ -278,7 +278,11 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     await page.click('.mcl-modo [data-m="agenda"]'); await page.waitForTimeout(900);
     assert.match(await page.textContent(".mcl-ruta"), /Sin recorrido[\s\S]*No se pudo calcular el camino por calle/);
     rutaCae = false; await page.click(".mcl-agenda .mcl-actualizar"); await page.waitForFunction(() => /6,2 km · 15 min/.test((document.querySelector(".mcl-ruta header") || {}).textContent || ""));
-    assert.deepStrictEqual(rutas, [[[-32.94643, -60.63823], [-32.9437, -60.6533]], [[-32.94643, -60.63823], [-32.9437, -60.6533]]], "un pedido por recorrido con más de una parada");
+    const SAT = [-32.934482, -60.677873], dos = [SAT, [-32.94643, -60.63823], [-32.9437, -60.6533]], una = dos.slice(0, 2);
+    await page.waitForFunction(() => document.querySelectorAll(".mcl-sale").length === 2 && !/Calculando/.test(document.querySelector(".mcl-lista").textContent));
+    assert.deepStrictEqual(rutas.slice(-2), [dos, una], "todos salen de la oficina, también con una sola parada");
+    assert.strictEqual(await page.locator(".mcl-oficina").count(), 1);
+    assert.match(await page.getAttribute('.mcl-ruta a[href*="maps/dir"]', "href"), /origin=-32\.934482,-60\.677873&destination=-32\.9437,-60\.6533&waypoints=-32\.94643/);
     await page.waitForTimeout(500);
     assert.match(await page.textContent(".mcl-dia option:checked"), /^Hoy, .*\(4\)$/);
     assert.strictEqual(await page.locator(".mcl-barra").isVisible(), false);

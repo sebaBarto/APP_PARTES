@@ -26,6 +26,9 @@ html[data-tema="noche"] .mcl-ir-aviso.err { color: #FF9C92; }
 .mcl-agenda.hidden, .mcl-barra.hidden, .mcl-chips.hidden { display: none; }
 .mcl-parada { display: flex; gap: 2px; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; z-index: 4; }
 .mcl-parada span { display: grid; place-items: center; min-width: 30px; height: 30px; border: 3px solid #fff; border-radius: 50%; box-sizing: border-box; color: #fff; font: 800 14px/1 'Barlow', sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.mcl-oficina { padding: 6px 9px; border: 3px solid #fff; border-radius: 8px; background: #101820; color: #F5A623; font: 800 13px/1 'Barlow', sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.45); z-index: 4; }
+.mcl-lista .mcl-sale { margin: 0; padding: 8px 14px; font-size: 12px; font-weight: 600; border-bottom: 1px solid #ECEEE9; }
+html[data-tema="noche"] .mcl-lista .mcl-sale { border-color: #3A3833; }
 .mcl-ruta { padding: 0 0 12px; border-bottom: 1px solid #D8DCD4; }
 .mcl-ruta header { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px 14px; background: var(--tec); color: #fff; }
 .mcl-ruta .mcl-item { position: relative; padding-left: 46px; }
