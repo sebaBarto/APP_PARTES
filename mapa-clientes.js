@@ -36,10 +36,11 @@ window.MapaClientes = (function () {
       <div class="mcl-chips" role="group" aria-label="Qué clientes mostrar"></div>
       <div class="mcl-estado" role="status"></div>
       <div class="mcl-cuerpo">
-        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
+        <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button>
+          <div class="mcl-giro" role="group" aria-label="Girar el mapa"><button type="button" data-g="-45" title="Girar a la izquierda" aria-label="Girar a la izquierda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button><button type="button" data-g="45" title="Girar a la derecha" aria-label="Girar a la derecha"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button><button type="button" class="mcl-vuelta" title="Dar la vuelta completa" aria-label="Dar la vuelta completa" aria-pressed="false">360°</button></div><div class="mcl-frente hidden" role="dialog" aria-label="Frente del cliente"></div><div class="mcl-aviso hidden"><span></span><button type="button">Cancelar</button></div></div>
         <div class="mcl-lista"></div>
       </div>
-      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; con el botón derecho (o dos dedos) se gira. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
+      <p class="subtitle" style="margin:8px 0 0;font-size:12px;">El mapa se inclina en 3D al acercarse; se gira con las flechas, con el botón derecho o con dos dedos, y «360°» da la vuelta completa. La altura de los edificios es la cargada en OpenStreetMap: donde falta, se dibujan bajos. Ubicaciones: Servicio Georef (argentina.gob.ar/georef) y OpenStreetMap. Presupuesto en curso: los del tablero Presupuesto sin terminar y los express de los últimos ${U.DIAS_EXPRESS} días sin respuesta cargada.</p>`;
     let t; $(".mcl-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => pintar(true), 200); });
     $(".mcl-localidad").addEventListener("change", () => pintar(true));
     $(".mcl-activos").addEventListener("change", () => pintar());
@@ -51,7 +52,7 @@ window.MapaClientes = (function () {
       mapa = new ml.Map({ container: $(".mcl-mapa"), style: E.estilo(paleta()), center: [ROSARIO[1], ROSARIO[0]], zoom: 11.5, maxZoom: 19.5, maxPitch: 70, attributionControl: { compact: false } });
     } catch (e) {
       $(".mcl-mapa").innerHTML = '<p class="status err" style="padding:16px;">Este navegador no puede dibujar el mapa. Probá con Chrome o Edge actualizado y la aceleración por hardware activada. La lista de clientes funciona igual.</p>';
-      mapa = null; $(".mcl-3d").remove(); $(".mcl-estilo").remove(); return;
+      mapa = null; $(".mcl-3d").remove(); $(".mcl-giro").remove(); $(".mcl-estilo").remove(); return;
     }
     mapa.on("error", (e) => console.warn("[mapa]", e && e.error && e.error.message)); // sin fondo, los clientes se ven igual
     mapa.addControl(new ml.NavigationControl({ visualizePitch: true }), "top-left");
@@ -78,8 +79,43 @@ window.MapaClientes = (function () {
       tres = !tres; guardado("mapaClientes3d", tres ? "si" : "no"); pintar3d();
       if (!tres) mapa.easeTo({ pitch: 0, bearing: 0 }); else if (mapa.getZoom() >= 14.5) mapa.easeTo({ pitch: 55, bearing: -20 });
     });
+    raiz.querySelectorAll(".mcl-giro [data-g]").forEach((b) => b.addEventListener("click", () => {
+      frenar();
+      rumbo = (mapa.isRotating() && rumbo != null ? rumbo : mapa.getBearing()) + Number(b.dataset.g);
+      mapa.easeTo({ bearing: rumbo, duration: 450, ...eje() });
+    }));
+    $(".mcl-vuelta").addEventListener("click", () => (vuelta ? frenar() : darVuelta()));
+    // Tocar el mapa, usar la rueda o cambiar de pestaña frena la vuelta.
+    ["mousedown", "touchstart", "wheel"].forEach((ev) => mapa.getCanvasContainer().addEventListener(ev, frenar, { passive: true }));
     listo.then(pintar3d);
-    document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (marcando) marcar(null); else cerrarFrente(); });
+    document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (marcando) marcar(null); else { frenar(); cerrarFrente(); } });
+  }
+
+  // ---------- Girar ----------
+  // Se gira alrededor del último cliente abierto, si está a la vista; si no, del centro.
+  let foco = null, vuelta = 0, rumbo = null;
+  const enfocado = () => (foco && mapa.getBounds().contains([foco.lon, foco.lat]) ? foco : null);
+  const eje = () => { const c = enfocado(); return c ? { around: [c.lon, c.lat] } : {}; };
+  function frenar() {
+    if (!vuelta) return;
+    vuelta = 0; mapa.stop();
+    const b = $(".mcl-vuelta"); b.setAttribute("aria-pressed", "false"); b.textContent = "360°";
+  }
+  function darVuelta() {
+    const turno = vuelta = Date.now(), c = enfocado(), b = $(".mcl-vuelta"), SEGUNDOS = 24;
+    b.setAttribute("aria-pressed", "true"); b.textContent = "❚❚";
+    cerrar(); // el globo taparía los edificios
+    mapa.once("moveend", () => {
+      let antes = performance.now();
+      const paso = (t) => {
+        if (vuelta !== turno) return;
+        if (!raiz.offsetParent) { frenar(); return; }
+        mapa.setBearing(mapa.getBearing() + Math.min(100, Math.max(0, t - antes)) * 360 / (SEGUNDOS * 1000)); antes = t;
+        requestAnimationFrame(paso);
+      };
+      requestAnimationFrame(paso);
+    });
+    mapa.easeTo({ ...(c ? { center: [c.lon, c.lat] } : {}), zoom: Math.max(mapa.getZoom(), tres ? 16.5 : 0), pitch: tres ? 58 : 0, duration: 700 });
   }
 
   function pintarEstilo() { listo.then(() => E.aplicar(mapa, paleta())); }
@@ -231,12 +267,13 @@ window.MapaClientes = (function () {
   }
   // Vuela hasta el cliente; con el 3D prendido llega inclinado, a la altura de los edificios.
   function acercar(c) {
+    frenar();
     abrir(c, globo(c));
     mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * .27], duration: 1600 });
   }
   function cerrar() { if (globoAbierto) { globoAbierto.remove(); globoAbierto = null; } }
   function abrir(c, el) {
-    cerrar();
+    cerrar(); foco = c;
     el.style.maxHeight = Math.max(220, mapa.getContainer().clientHeight * .72) + "px";
     globoAbierto = new ml.Popup({ maxWidth: "300px", offset: 14, focusAfterOpen: false }).setLngLat([c.lon, c.lat]).setDOMContent(el).addTo(mapa);
   }
@@ -301,7 +338,7 @@ window.MapaClientes = (function () {
 
   // ---------- Marcar a mano ----------
   function marcar(c) {
-    marcando = c; cerrar(); cerrarFrente();
+    frenar(); marcando = c; cerrar(); cerrarFrente();
     $(".mcl-mapa").classList.toggle("marcando", !!c);
     const a = $(".mcl-aviso"); a.classList.toggle("hidden", !c);
     if (c) { a.querySelector("span").textContent = `Tocá en el mapa dónde queda ${c.nombre} (${[c.direccion, c.localidad].filter(Boolean).join(", ")})`; if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); }

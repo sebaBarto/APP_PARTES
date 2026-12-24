@@ -3555,3 +3555,5 @@ sin garantía de servicio: si se cae, los clientes se siguen viendo sobre fondo 
 
 «Ver el frente» en la info del cliente. Con la variable `GOOGLE_MAPS_EMBED_KEY` en Vercel (Maps Embed API, gratis, restringida a
 `https://pedido.sat365.com.ar/*`) Street View se ve adentro del mapa; sin ella, el botón lo abre en Google Maps. No se guardan fotos de Google.
+
+**Girar (5.18.0)**: flechas (45°), botón derecho o dos dedos, y «360°» da vueltas alrededor del último cliente abierto hasta que se toca el mapa.

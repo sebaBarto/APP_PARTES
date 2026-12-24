@@ -138,6 +138,16 @@ test("Panel: puntos por estado, globo con la info, filtros y marcar a mano", asy
     assert.match(await page.getAttribute(".mcl-frente iframe", "src"), /embed\/v1\/streetview\?key=CLAVE%26x&location=-32\.96395,-60\.65555/);
     if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-4.png" });
     await page.click(".mcl-frente button"); assert.strictEqual(await page.locator(".mcl-frente iframe").count(), 0);
+    // Girar: 45° por toque y vuelta completa que se frena al tocar el mapa
+    const rumbo = () => page.evaluate(() => -Number(document.querySelector(".maplibregl-ctrl-compass .maplibregl-ctrl-icon").style.transform.match(/rotateZ\((-?[\d.e-]+)deg\);?$/)[1]));
+    const r0 = await rumbo(); await page.click('.mcl-giro [data-g="45"]'); await page.waitForTimeout(900);
+    const giro = Math.abs((((await rumbo()) - r0) % 360 + 540) % 360 - 180); assert.ok(Math.abs(giro - 45) < 1, `giró ${giro}`);
+    await page.click(".mcl-vuelta"); await page.waitForTimeout(1500);
+    const r1 = await rumbo(); await page.waitForTimeout(700); assert.notStrictEqual(await rumbo(), r1, "da vueltas");
+    if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-5.png" });
+    await page.mouse.click(420, 760); await page.waitForTimeout(200);
+    assert.strictEqual(await page.getAttribute(".mcl-vuelta", "aria-pressed"), "false");
+    const r2 = await rumbo(); await page.waitForTimeout(400); assert.strictEqual(await rumbo(), r2, "se frenó");
     // Mismo edificio: un punto con los dos
     await page.fill(".mcl-buscar", "cordoba 1101"); await page.waitForTimeout(400);
     await page.locator(".mcl-marca").click();
