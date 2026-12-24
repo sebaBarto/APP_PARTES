@@ -36,6 +36,7 @@ window.MapaClientes = (function () {
         <button type="button" class="btn-secondary-admin mcl-actualizar" style="width:auto;">↻ Actualizar</button>
       </div>
       <div class="mcl-chips" role="group" aria-label="Qué clientes mostrar"></div>
+      <form class="mcl-ir" role="search"><label for="mclIrTexto">Ir a una dirección</label><input type="search" id="mclIrTexto" class="field-input" placeholder="Mitre 800, Córdoba y Oroño, o Mitre 800, Funes" maxlength="160" autocomplete="off"><button type="submit" class="btn-secondary-admin">Ir</button><span class="mcl-ir-aviso" role="status"></span></form>
       <div class="mcl-estado" role="status"></div>
       <div class="mcl-cuerpo">
         <div class="mcl-mapa-caja"><div class="mcl-mapa"></div><button type="button" class="mcl-3d" title="Edificios en 3D al acercarse">3D</button>
@@ -56,12 +57,13 @@ window.MapaClientes = (function () {
       mapa = new ml.Map({ container: $(".mcl-mapa"), style: E.estilo(paleta()), center: [ROSARIO[1], ROSARIO[0]], zoom: 11.5, maxZoom: 19.5, maxPitch: 70, attributionControl: { compact: false } });
     } catch (e) {
       $(".mcl-mapa").innerHTML = '<p class="status err" style="padding:16px;">Este navegador no puede dibujar el mapa. Probá con Chrome o Edge actualizado y la aceleración por hardware activada. La lista de clientes funciona igual.</p>';
-      mapa = null; $(".mcl-3d").remove(); $(".mcl-giro").remove(); $(".mcl-estilo").remove(); return;
+      mapa = null; $(".mcl-3d").remove(); $(".mcl-giro").remove(); $(".mcl-estilo").remove(); $(".mcl-ir").remove(); return;
     }
     mapa.on("error", (e) => console.warn("[mapa]", e && e.error && e.error.message)); // sin fondo, los clientes se ven igual
     mapa.addControl(new ml.NavigationControl({ visualizePitch: true }), "top-left");
     mapa.addControl(new ml.ScaleControl({ maxWidth: 90 }), "bottom-left");
     listo = Promise.all([E.cargarLogos(), new Promise((ok) => (mapa.isStyleLoaded() ? ok() : mapa.once("style.load", ok)))]);
+    $(".mcl-ir").addEventListener("submit", (e) => { e.preventDefault(); irADireccion(); });
     mapa.on("click", (e) => {
       if (marcando) { guardarMano(marcando, e.lngLat); return; }
       const t = mapa.getLayer("clientes") && mapa.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["clientes", "clientes-pin"] })[0];
@@ -295,10 +297,45 @@ window.MapaClientes = (function () {
     acercar(c);
   }
   // Vuela hasta el cliente; con el 3D prendido llega inclinado, a la altura de los edificios.
-  function acercar(c) {
+  function acercar(c, el) {
     frenar();
-    abrir(c, globo(c));
-    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * .36], duration: 1600 });
+    abrir(c, el || globo(c));
+    mapa.flyTo({ center: [c.lon, c.lat], zoom: Math.max(mapa.getZoom(), 17.2), pitch: tres ? 58 : 0, bearing: tres ? -20 : 0, offset: [0, mapa.getContainer().clientHeight * (el ? .08 : .36)], duration: 1600 });
+  }
+  // ---------- Ir a una dirección ----------
+  // Lleva el mapa a cualquier dirección y deja una marca; desde ahí se sigue moviendo normal.
+  let marcaIr = null, turnoIr = 0;
+  function quitarIr() { if (marcaIr) { marcaIr.remove(); marcaIr = null; } }
+  async function irADireccion() {
+    const texto = $("#mclIrTexto").value.trim(), aviso = $(".mcl-ir-aviso"), decir = (t, mal) => { aviso.textContent = t; aviso.classList.toggle("err", !!mal); };
+    if (!texto) { decir("Escribí una dirección.", true); return; }
+    const sel = $(".mcl-localidad"), pedido = U.leerDireccion(texto, sel.value ? sel.selectedOptions[0].textContent : "", [...new Set(lista.map((c) => c.localidad))]);
+    const turno = ++turnoIr, boton = $(".mcl-ir button"); boton.disabled = true; decir("Buscando…");
+    try {
+      const r = await fetch("/api/geocode", { method: "POST", headers: cabeceras(), body: JSON.stringify({ accion: "mapa_direccion", ...pedido }) }), d = await r.json().catch(() => ({}));
+      if (turno !== turnoIr) return;
+      if (!r.ok) throw new Error(d.error || "Error " + r.status);
+      if (!d.lugar) { decir(`No se encontró «${[pedido.direccion, pedido.localidad].filter(Boolean).join(", ")}». Revisá la calle o agregá la localidad después de una coma.`, true); return; }
+      decir(""); mostrarLugar(d.lugar);
+    } catch (e) { decir("No se pudo buscar: " + e.message, true); } finally { boton.disabled = false; }
+  }
+  function mostrarLugar(l) {
+    quitarIr();
+    const punto = { lat: l.lat, lon: l.lon, nombre: l.nombre, direccion: "", localidad: "" };
+    const el = document.createElement("button"); el.type = "button"; el.className = "mcl-meta"; el.title = l.nombre; el.setAttribute("aria-label", l.nombre);
+    el.addEventListener("click", (e) => { e.stopPropagation(); abrir(punto, globoLugar(punto, l.aprox)); });
+    marcaIr = new ml.Marker({ element: el }).setLngLat([l.lon, l.lat]).addTo(mapa);
+    if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" });
+    acercar(punto, globoLugar(punto, l.aprox));
+  }
+  function globoLugar(p, aprox) {
+    const el = document.createElement("div"), para = marcando; el.className = "mcl-pop";
+    el.innerHTML = `<h3>${esc(p.nombre)}</h3>${aprox ? '<p class="sub">Ubicación aproximada: no se encontró el punto exacto.</p>' : ""}
+      <div class="mcl-botones">${para ? `<button type="button" class="principal" data-a="aca">${esc(para.nombre)} queda acá</button>` : ""}<a href="${urlPano(p)}" target="_blank" rel="noopener" data-a="frente">📷 Ver el frente</a><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Cómo llegar</a><button type="button" data-a="quitar">Quitar marca</button></div>`;
+    if (para) el.querySelector('[data-a="aca"]').addEventListener("click", () => { quitarIr(); guardarMano(para, { lat: p.lat, lng: p.lon }); });
+    el.querySelector('[data-a="frente"]').addEventListener("click", (e) => { if (datos && datos.claveFrente) { e.preventDefault(); verFrente(p); } });
+    el.querySelector('[data-a="quitar"]').addEventListener("click", () => { cerrar(); quitarIr(); });
+    return el;
   }
   function cerrar() { if (globoAbierto) { globoAbierto.remove(); globoAbierto = null; } }
   function abrir(c, el) {
@@ -374,7 +411,7 @@ window.MapaClientes = (function () {
     frenar(); marcando = c; cerrar(); cerrarFrente();
     $(".mcl-mapa").classList.toggle("marcando", !!c);
     const a = $(".mcl-aviso"); a.classList.toggle("hidden", !c);
-    if (c) { a.querySelector("span").textContent = `Tocá en el mapa dónde queda ${c.nombre} (${[c.direccion, c.localidad].filter(Boolean).join(", ")})`; if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); }
+    if (c) { a.querySelector("span").textContent = `Tocá en el mapa dónde queda ${c.nombre} (${[c.direccion, c.localidad].filter(Boolean).join(", ")}), o escribí arriba otra dirección`; if (window.innerWidth < 900) $(".mcl-mapa-caja").scrollIntoView({ block: "center" }); }
   }
   async function guardarMano(c, p) {
     marcar(null);

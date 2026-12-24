@@ -2,6 +2,14 @@
 .mcl-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .mcl-barra input[type="search"] { flex: 1 1 220px; width: auto; margin: 0; }
 .mcl-barra select { flex: 1 1 145px; min-width: 0; width: auto; margin: 0; }
+.mcl-ir { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.mcl-ir label { margin: 0; font-size: 13px; font-weight: 600; }
+.mcl-ir input { flex: 0 1 380px; min-width: 200px; width: auto; margin: 0; }
+.mcl-ir button { width: auto; margin: 0; }
+.mcl-ir-aviso { font-size: 13px; }
+.mcl-ir-aviso.err { color: #B3261E; }
+html[data-tema="noche"] .mcl-ir-aviso.err { color: #FF9C92; }
+.mcl-meta { width: 26px; height: 26px; margin: 0; padding: 0; border: 4px solid #101820; border-radius: 50%; background: #F5A623; box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); cursor: pointer; z-index: 4; }
 .mcl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .mcl-chip { display: inline-flex; align-items: center; gap: 7px; width: auto; margin: 0; padding: 8px 14px; border: 2px solid #D8DCD4; border-radius: 999px; background: #fff; color: #101820; font-weight: 600; font-size: 13px; cursor: pointer; }
 .mcl-chip[aria-pressed="true"] { background: #101820; border-color: #101820; color: #fff; }
@@ -88,4 +96,6 @@ html[data-tema="noche"] .mcl-mapa { background: #23221F; }
   /* En pantallas chicas los controles taparían la info del cliente. */
   .mcl-mapa-caja.con-globo .mcl-3d, .mcl-mapa-caja.con-globo .mcl-giro, .mcl-mapa-caja.con-globo .maplibregl-ctrl-top-left { display: none; }
   .mcl-lista { max-height: 50vh; }
+  .mcl-ir input { flex: 1 1 200px; }
+  .mcl-ir label { flex-basis: 100%; }
 }
