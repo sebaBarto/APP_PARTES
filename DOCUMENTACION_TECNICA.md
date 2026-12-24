@@ -152,7 +152,7 @@ archivo por función.
 | `cron-diario.js` | Avisos push diarios (vehículos con mantenimiento vencido) — el aviso de guardia se movió al Cron Trigger de Cloudflare | — |
 | `cronograma.js` | Sincroniza el cronograma semanal desde Google Drive | — |
 | `consultas.js` | Responde preguntas con IA (Gemini) en base a manuales en Drive | — |
-| `geocode.js` | Geocodifica direcciones (Nominatim/OpenStreetMap), con caché | — |
+| `geocode.js` | Geocodifica direcciones (Nominatim/OpenStreetMap), con caché. También atiende el Mapa de clientes (`lib/mapa-clientes.js`) | — |
 | `planos.js` | Ya reenvía todo al backend nuevo (R2) — antes leía de Drive | — |
 | `servicios.js` | Servicios pendientes (siguen en GitHub, no migrados) | — |
 

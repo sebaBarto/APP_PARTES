@@ -334,6 +334,7 @@
   #tabRendicionesBtn:not(.active) .tab-icon { color: var(--acc-teal); }
   #tabCoordinacionBtn:not(.active) .tab-icon { color: var(--acc-amberdark); }
   #tabTareasBtn:not(.active) .tab-icon { color: var(--acc-goldenrod); }
+  #tabMapaClientesBtn:not(.active) .tab-icon { color: var(--acc-alert); }
   #tabSemaforoBtn:not(.active) .tab-icon { color: var(--acc-sky); }
   #tabBateriasBtn:not(.active) .tab-icon { color: #E8961A; }
   #tabClavesClienteBtn:not(.active) .tab-icon { color: var(--acc-goldenrod); }
@@ -1388,6 +1389,8 @@ html[data-tema="noche"] :is([style*="color:#F5A623"], [style*="color: #F5A623"])
 html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: #101820"]) { background: var(--amber) !important; color: #141311 !important; border-color: var(--amber) !important; }
 </style>
 <link rel="stylesheet" href="tareas.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="mapa-clientes.css">
 <style>
 /* Con la pestaña Tareas abierta, el panel usa todo el ancho de la pantalla (las 5 columnas respiran). */
 @media (min-width: 900px) { body:has(#panelTareas:not(.hidden)) .wrap { max-width: 1760px; } }
@@ -1445,6 +1448,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       <button type="button" class="tab-btn" id="tabTecnicosBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span>Técnicos</button>
       <button type="button" class="tab-btn" id="tabMaterialesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>Materiales</button>
       <button type="button" class="tab-btn" id="tabClientesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 6.5a3 3 0 0 1 0 5.8"/><path d="M19.5 20c0-2.5-1.7-4.6-4-5.4"/></svg></span>Clientes</button>
+      <button type="button" class="tab-btn" id="tabMapaClientesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>Mapa de clientes</button>
       <button type="button" class="tab-btn" id="tabConsultasBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5c0-1.1.9-2 2-2h5c1.1 0 2 .9 2 2v14.5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2z"/><path d="M20 5.5c0-1.1-.9-2-2-2h-5c-1.1 0-2 .9-2 2v14.5c0-1.1.9-2 2-2h5c1.1 0 2 .9 2 2z"/></svg></span>Manuales (IA)</button>
       <button type="button" class="tab-btn" id="tabGuardiasBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-5 5c0 6-3 8-3 8h16s-3-2-3-8a5 5 0 0 0-5-5z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg></span>Guardias</button>
       <button type="button" class="tab-btn" id="tabCredencialesBtn"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10.5" r="2"/><path d="M6 16c0-1.7 1.3-3 3-3s3 1.3 3 3"/><path d="M14 9h4"/><path d="M14 13h4"/></svg></span>Credenciales</button>
@@ -2913,6 +2917,12 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
       </div>
     </div>
 
+    <div id="panelMapaClientes" class="hidden">
+      <h1>Mapa de clientes</h1>
+      <p class="subtitle">Cada punto es un cliente. Tocalo para ver sus datos, el service que espera y el presupuesto que tiene en curso.</p>
+      <div id="mapaClientesRaiz"></div>
+    </div>
+
     <div id="panelSemaforo" class="hidden">
       <h1>Semáforo de visitas</h1>
       <p class="subtitle">
@@ -3407,6 +3417,7 @@ const TABS = [
   { btn: tabTecnicosBtn, panel: panelTecnicos, onShow: () => recargarSiNoHayCambios(panelTecnicos, cargarTecnicosAdmin) },
   { btn: tabMaterialesBtn, panel: panelMateriales, onShow: () => { recargarSiNoHayCambios(panelMateriales, cargarMaterialesAdmin); cargarListaPreciosAdmin(); } },
   { btn: tabClientesBtn, panel: panelClientes, onShow: () => recargarSiNoHayCambios(panelClientes, cargarClientesAdmin) },
+  { btn: document.getElementById("tabMapaClientesBtn"), panel: document.getElementById("panelMapaClientes"), onShow: () => window.MapaClientes.mostrar() },
   { btn: tabConsultasBtn, panel: panelConsultas, onShow: () => { recargarSiNoHayCambios(panelConsultas, cargarConsultasCatAdmin); cargarCategoriasManualesAdmin(); cargarDatosEquipoAdmin(); } },
   { btn: tabGuardiasBtn, panel: panelGuardias, onShow: () => { recargarSiNoHayCambios(panelGuardias, cargarGuardiasAdmin); cargarEstadoAvisoGuardia(); cargarGuardiaHistorialAdmin(); } },
   { btn: tabCredencialesBtn, panel: panelCredenciales, onShow: () => recargarSiNoHayCambios(panelCredenciales, cargarCredencialesAdmin) },
@@ -3456,7 +3467,7 @@ const GRUPOS_MENU = [
   ["Administración", ["tabOrdenesBtn", "tabRendicionesBtn", "tabVencimientosBtn", "tabComodatosBtn", "tabInstalacionesBtn", "tabEncuestasBtn"]],
   ["SIMs", ["tabSimsBtn", "tabSimsInstaladasBtn", "tabSimsControlBtn"]],
   ["Flota y herramientas", ["tabStockBtn", "tabVehiculosBtn", "tabHerramientasBtn"]],
-  ["Clientes", ["tabClientesBtn", "tabMiSatBtn", "tabClavesClienteBtn", "tabRegistroLlavesBtn", "tabPlanosBtn"]],
+  ["Clientes", ["tabClientesBtn", "tabMapaClientesBtn", "tabMiSatBtn", "tabClavesClienteBtn", "tabRegistroLlavesBtn", "tabPlanosBtn"]],
   ["Equipo y configuración", ["tabTecnicosBtn", "tabExamenBtn", "tabCredencialesBtn", "tabGuardiasBtn", "tabMaterialesBtn", "tabConsultasBtn", "tabErroresBtn", "tabAuditoriaBtn", "tabBackupBtn"]],
 ];
 (function armarMenuAgrupado() {
@@ -18290,6 +18301,8 @@ document.getElementById("volverAppBtn").addEventListener("click", () => {
   setInterval(() => { const n = nombre() + "|" + (SERVICIOS_API_TOKEN ? 1 : 0); if (n !== ultimo) { ultimo = n; estado().catch(() => {}); } }, 1000);
 })();
 </script>
+<script src="mapa-clientes-utils.js"></script>
+<script src="mapa-clientes.js"></script>
 <script src="facturas-utils.js"></script>
 <script src="facturas-panel.js"></script>
 </body>

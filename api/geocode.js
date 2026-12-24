@@ -53,6 +53,15 @@ async function geocodificarNominatim(direccion, localidad) {
 }
 
 module.exports = async (req, res) => {
+  // Mapa de clientes del panel (acá y no en otra función: Vercel admite 12).
+  let cuerpo = req.body;
+  if (typeof cuerpo === "string") { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = null; } }
+  if ((req.method === "GET" && req.query && req.query.mapa) || (req.method === "POST" && cuerpo && /^mapa_/.test(cuerpo.accion || ""))) {
+    const quien = require("../lib/sesion").autorizar(req);
+    if (!quien) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    await require("../lib/mapa-clientes").manejar(req, res, quien, cuerpo || {});
+    return;
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     res.status(405).json({ error: "Método no permitido" });
