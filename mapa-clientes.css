@@ -10,9 +10,7 @@
 .mcl-mapa-caja { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid #D8DCD4; }
 .mcl-mapa { position: absolute; inset: 0; z-index: 0; background: #E4E7E1; font-family: inherit; }
 /* Sin esto, al enfocar un globo el navegador corre el contenedor y los puntos quedan desfasados. */
-.mcl-mapa.leaflet-container { overflow: clip; }
-/* El mapa va más apagado para que se destaquen los clientes. */
-.mcl-mapa .leaflet-tile-pane { filter: grayscale(.75) contrast(.95) brightness(1.04); }
+.mcl-mapa.maplibregl-map { overflow: clip; }
 .mcl-lista { overflow-y: auto; border: 1px solid #D8DCD4; border-radius: 14px; background: #fff; }
 .mcl-lista > p { padding: 12px 14px; margin: 0; }
 .mcl-item { display: block; width: 100%; margin: 0; padding: 10px 14px; text-align: left; background: none; border: 0; border-bottom: 1px solid #ECEEE9; border-radius: 0; color: #101820; font-size: 13px; font-weight: 400; cursor: pointer; box-shadow: none; }
@@ -29,7 +27,15 @@
 .mcl-chip .mcl-pin { width: 14px; height: 14px; border-width: 0; box-shadow: none; }
 .mcl-chip .mcl-pin i { position: static; border: 0; width: 16px; height: 16px; line-height: 16px; }
 .mcl-chip .mcl-pin.solo { background: none; }
-.mcl-pop { min-width: 210px; font-size: 13px; line-height: 1.4; color: #101820; }
+.mcl-mapa .maplibregl-popup-content { padding: 14px 14px 12px; border-radius: 12px; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+.mcl-mapa .maplibregl-popup-close-button { width: 32px; height: 32px; margin: 0; padding: 0; background: none; color: #5B6B7B; font-size: 20px; box-shadow: none; }
+.mcl-mapa .maplibregl-popup { z-index: 5; }
+.mcl-mapa .maplibregl-ctrl-group button { margin: 0; border-radius: 0; box-shadow: none; background: none; }
+.mcl-marca { width: 22px; height: 22px; margin: 0; padding: 0; border: 0; background: none; border-radius: 50%; box-shadow: none; cursor: pointer; }
+.mcl-marca .mcl-pin { display: grid; }
+.mcl-3d { position: absolute; z-index: 1; top: 10px; right: 10px; width: 42px; height: 42px; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 10px; background: #fff; color: #101820; font: 800 15px/1 'Barlow', sans-serif; cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,.35); }
+.mcl-3d[aria-pressed="true"] { background: #101820; color: #F5A623; border-color: #F5A623; }
+.mcl-pop { overflow-y: auto; min-width: 210px; font-size: 13px; line-height: 1.4; color: #101820; }
 .mcl-pop h3 { margin: 0 0 2px; font-size: 16px; }
 .mcl-pop p { margin: 0 0 4px; }
 .mcl-pop .sub { color: #5B6B7B; }
@@ -41,13 +47,13 @@
 .mcl-botones a, .mcl-botones button { display: inline-block; width: auto; margin: 0; padding: 7px 11px; border-radius: 999px; border: 1px solid #101820; background: #fff; color: #101820; font: 600 12px/1.2 'Barlow', sans-serif; text-decoration: none; cursor: pointer; box-shadow: none; }
 .mcl-botones .principal { background: #101820; color: #F5A623; }
 .mcl-pop .mcl-item { padding: 8px 2px; }
-.mcl-aviso { position: absolute; z-index: 2; top: 10px; left: 56px; right: 10px; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: #101820; color: #fff; font-size: 13px; }
+.mcl-aviso { position: absolute; z-index: 2; top: 10px; left: 52px; right: 62px; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: #101820; color: #fff; font-size: 13px; }
 .mcl-aviso button { width: auto; margin: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #fff; background: none; color: #fff; font-size: 12px; box-shadow: none; }
-.mcl-mapa.marcando, .mcl-mapa.marcando .leaflet-interactive { cursor: crosshair; }
+.mcl-mapa.marcando, .mcl-mapa.marcando .maplibregl-canvas, .mcl-mapa.marcando .mcl-marca { cursor: crosshair; }
 .mcl-aviso.hidden, .mcl-barra .hidden { display: none; }
 .mcl-progreso { height: 6px; border-radius: 3px; background: #D8DCD4; overflow: hidden; margin: 6px 0; }
 .mcl-progreso span { display: block; height: 100%; background: #F5A623; transition: width .3s; }
-html[data-tema="noche"] .mcl-pop a, html[data-tema="noche"] .mcl-mapa .leaflet-control-attribution a { color: #0B5FA5 !important; }
+html[data-tema="noche"] .mcl-pop a, html[data-tema="noche"] .mcl-mapa .maplibregl-ctrl-attrib a { color: #0B5FA5 !important; }
 html[data-tema="noche"] .mcl-pop .mcl-botones a { color: #101820 !important; }
 html[data-tema="noche"] .mcl-chip { background: #2A2925; border-color: #3A3833; color: #EDEAE2; }
 html[data-tema="noche"] .mcl-chip[aria-pressed="true"] { background: #F5A623; border-color: #F5A623; color: #101820; }
@@ -57,7 +63,6 @@ html[data-tema="noche"] .mcl-lista .mcl-item:hover { background: #2E2D29; }
 html[data-tema="noche"] .mcl-lista .mcl-item small { color: #B5B0A4; }
 html[data-tema="noche"] .mcl-mapa-caja { border-color: #3A3833; }
 html[data-tema="noche"] .mcl-mapa { background: #23221F; }
-html[data-tema="noche"] .mcl-mapa .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(.7) brightness(.9); }
 @media (max-width: 899px) {
   .mcl-cuerpo { grid-template-columns: minmax(0, 1fr); height: auto; }
   .mcl-mapa-caja { height: 62vh; }
