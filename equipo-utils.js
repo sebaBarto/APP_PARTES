@@ -12,10 +12,12 @@
   const EQUIPO_MARCAS = ["Paradox", "Ajax", "DSC", "Caddx", "Hikvision", "X-28"];
   // Marca y modelos típicos de cada una (centrales, teclados, comunicadores).
   const PATRONES_MARCA = {
-    Paradox: [/parad[oi]x/, /\bsp[- ]?(4000|5500|6000|7000|65)\b/, /\bmg[- ]?(5000|5050|5075)\b/, /\bevo[- ]?(48|96|192|hd)\b|\bplaca evo\b/, /\bip ?180\b/, /\brx1 receptor\b|\brtx3\b|\bdctxp2\b|\bnv[- ]?(37|780)\w*\b/, /\bk-?(32|35|10|636|641|656)(lcd|h|plus|\+)?\b/, /\btm-?(50|70)\b/, /\bipw?[- ]?150\b/, /\bpcs-?2[56]\d\b/],
-    Ajax: [/\bajax\b/, /\bhub ?(2|plus|hybrid)\b/],
-    DSC: [/\bdsc\b/, /\bpc-?(1616|1832|1864|585|1555|1565|5010)\w*\b/, /\bpk-?55\d\d\b/, /\bpowerseries\b/],
-    Caddx: [/\bcadd?x\b/, /\bnx-?(4|6|8|8e|148e?|1192)\b/, /\bnetworx\b/],
+    Paradox: [/parad[oi]x/, /\bsp[- ]?(4000|5500|6000|7000|65)\b/, /\bmg[- ]?(5000|5050|5075)\b/, /\bevo[- ]?(48|96|192|hd)?\b|\bdigiplex\b|\bzx[- ]?8\b|\bacm[- ]?12\b/, /\bip ?180\b/, /\brx1 receptor\b|\brtx3\b|\bdctxp2\b|\bnv[- ]?(37|780)\w*\b/, /\bk[- ]?(10|32|35|64|636|641|656)(lcd|h|plus|\+)?\b/, /\btm-?(50|70)\b/, /\bipw?[- ]?150\b/, /\bpcs-?2[56]\d\b/],
+    Ajax: [/\bajax\b/, /(?<!\b(?:usb|hdmi|red|ax ?-?pro|hikvision) )\bhub(?! ?-?(?:usb|hdmi|de red|ax|hik))(?: ?(?:2|plus|hybrid))?\b/, /\brex ?2?\b/],
+    DSC: [/\bdsc\b/, /\bpc-?(1616|1832|1864|585|1555|1565|5010)\w*\b/, /\bpk-?55\d\d\b/,
+      // 585 y 1832 solos también son alturas de calle, teléfonos o precios: tienen que venir pegados a un equipo o ser un material.
+      /\b(central|placa|panel|sistema|alarma|teclado|modelo|pc)\s+((dsc|pc|modelo|de|la|el|una?|por|es)\s+)*(585|1832)\b|\b(585|1832)\s+(dsc|x ?\d)\b/, /\bpowerseries\b/],
+    Caddx: [/\bcadd?i?xx?\b/, /\bnx[- ]?(4|6|8|8e|148e?|1192)\b/, /\bnetworx\b/],
     Hikvision: [/\bax ?-?pro\b/],
     "X-28": [/\bx-? ?28\b/],
   };
@@ -76,7 +78,8 @@
       pats.forEach((p, k) => { const m = new RegExp(p.source, "g"); let x; while ((x = m.exec(t))) { pos = Math.max(pos, x.index); if (k > 0) modelo = true; } });
       if (pos >= 0) r.push({ marca, pos, modelo }); // modelo: nombró un equipo (SP5500, PC1616…), no solo la marca
     });
-    return r;
+    // La AX Pro también tiene «hub»: sin la palabra Ajax, es de la Hikvision.
+    return r.some((x) => x.marca === "Hikvision") && !/\bajax\b/.test(t) ? r.filter((x) => x.marca !== "Ajax") : r;
   }
   // De un parte: { marca, fuerza (1 mención, 2 junto a un equipo, 3 instalado/cambio), cambio } o null.
   function sistemaDeParte(p) {

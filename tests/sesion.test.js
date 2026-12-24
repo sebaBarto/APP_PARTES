@@ -2461,6 +2461,15 @@ test("Equipo del cliente: batería (cambio hecho vs. pedido, 18/24 meses) y sist
   const puesto = { fecha: "2026-01-01", tarea: "Se instala City mesh" };
   assert.deepStrictEqual([cq([puesto]), cq([puesto, { fecha: "2026-02-01", tarea: "Se retira citymesh" }]), cq([puesto], { comunicador: "NT-Link", comunicador_fecha: "2026-03-01" }), cq([{ ...puesto, fecha: "2026-04-01" }], { comunicador: "NT-Link", comunicador_fecha: "2026-03-01" })], ["CityMesh", "", "NT-Link", "CityMesh"]);
   assert.strictEqual(s("Se instala sistema ax pro").marca, "Hikvision");
+  // Palabras clave de la oficina
+  const marcaDe = (t, m) => (s(t, m) || {}).marca || "";
+  for (const [marca, textos] of Object.entries({
+    Ajax: ["Se cambió de lugar el HUB", "Revisar hub2", "Se agrega REx", "Se instala rex2"], DSC: ["Central 585 sin tensión", "Se revisa placa DSC 1832", "Falla panel 1832"],
+    Paradox: ["Placa SP4000", "sp6000", "SP 7000", "La evo no comunica", "Digiplex sin clave", "Se cambia placa ZX8", "teclado K10", "K32", "teclado K64", "ACM12"], Caddx: ["NX4", "nx6", "NX-8", "Central caddix"],
+  })) for (const t of textos) assert.strictEqual(marcaDe(t), marca, t);
+  assert.strictEqual(marcaDe("", "585 x1"), "DSC");
+  for (const t of ["Revisar cámara en Mitre 585", "Alarma en Moreno 1832", "Tel 341 585 1832", "Se instala hub usb"]) assert.strictEqual(marcaDe(t), "", t);
+  assert.strictEqual(marcaDe("Sistema ax pro, se cambia de lugar el hub"), "Hikvision");
   assert.strictEqual(E.claveCliente("00123", "Ana"), "n:123");
   assert.strictEqual(E.claveCliente("", "José  Pérez"), "c:jose perez");
 });
