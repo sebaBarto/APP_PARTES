@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0C">
+<title>Baja del servicio - SAT</title>
+<meta name="description" content="Pedí la baja de tu abono de SAT y recibí tu número de trámite en el momento.">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+  @font-face { font-family: 'Poppins'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/poppins-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 500; font-display: swap; src: url('/vendor/fonts/poppins-latin-500-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 600; font-display: swap; src: url('/vendor/fonts/poppins-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/poppins-latin-700-normal.woff2') format('woff2'); }
+  /* Misma identidad que Mi SAT y sat365.com.ar. */
+  :root { color-scheme: light; --ink: #0C0C0C; --amber: #FFC033; --claro: #FFEDC2; --fondo: #D9D7D1; --card: #F8F7F4; --text: #161616; --text-2: #55544F; --line: #DDDBD4; --rojo: #B3261E; --ok: #17703A; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--fondo); color: var(--text); font: 16px/1.55 'Poppins', system-ui, sans-serif; }
+  h1, h2, p, dl, dd, ul, fieldset { margin: 0; }
+  h1 { font-size: 30px; line-height: 1.2; font-weight: 700; } h2 { font-size: 20px; line-height: 1.3; font-weight: 700; }
+  a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid #A06C00; outline-offset: 2px; }
+  .arriba { background: var(--ink); color: #fff; padding: 14px 18px 84px; }
+  .ancho { max-width: 640px; margin: 0 auto; }
+  .arriba img { height: 34px; display: block; margin: 0 0 26px -8px; }
+  .arriba p { color: #C9C8C3; margin-top: 8px; }
+  main { padding: 0 18px; margin-top: -60px; }
+  .hoja { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .bloque { padding: 24px 20px; }
+  .plazo { background: var(--amber); }
+  .plazo .ult { font-size: 24px; line-height: 1.25; font-weight: 700; margin-top: 2px; text-wrap: balance; }
+  .plazo p + p { margin-top: 10px; }
+  .reglas { padding: 0 0 0 20px; margin-top: 10px; color: var(--text-2); } .reglas li { margin-top: 8px; } .reglas b { color: var(--text); font-weight: 600; }
+  form { border-top: 1px solid var(--line); }
+  label, legend { display: block; font-weight: 500; font-size: 15px; margin: 18px 0 6px; padding: 0; }
+  .opc { font-weight: 400; color: var(--text-2); }
+  input:not([type=radio]):not([type=checkbox]), select, textarea { width: 100%; min-height: 50px; border-radius: 10px; border: 1.5px solid #8F8D86; background: #fff; padding: 11px 14px; font: inherit; color: var(--text); }
+  textarea { resize: vertical; display: block; }
+  [aria-invalid=true] { border-color: var(--rojo) !important; }
+  .dos { display: grid; gap: 0 14px; } @media (min-width: 560px) { .dos { grid-template-columns: 1fr 1fr; } }
+  fieldset { border: 0; padding: 18px 0 0; } legend { float: left; width: 100%; margin: 0 0 2px; } legend + * { clear: both; }
+  .tilde { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; margin: 0; padding: 10px 0; min-height: 44px; cursor: pointer; }
+  .tilde input { width: 22px; height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--ink); }
+  .nota { background: var(--claro); border-radius: 10px; padding: 12px 14px; margin-top: 8px; } .nota b { font-weight: 600; }
+  .varias .cuenta { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 14px; margin-top: 12px; } .varias .cuenta label:first-of-type { margin-top: 8px; }
+  .cab { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 600; }
+  .cab button, .otra { font: inherit; font-weight: 600; min-height: 44px; border: 0; background: none; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; margin-right: -8px; }
+  .otra { width: 100%; min-height: 50px; margin: 12px 0 0; border: 1.5px solid #8F8D86; border-radius: 999px; text-decoration: none; }
+  .acepto { background: var(--claro); border-radius: 10px; padding: 14px; margin-top: 22px; }
+  .err { color: var(--rojo); font-weight: 500; margin-top: 14px; } .err:empty { display: none; }
+  .btn { width: 100%; min-height: 52px; margin-top: 18px; border: 2px solid var(--amber); border-radius: 999px; background: var(--amber); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #FFB30F; } .btn:disabled { opacity: .55; cursor: default; }
+  .trampa { position: absolute; left: -9999px; width: 1px; height: 1px; }
+  #captchaBox { display: flex; justify-content: center; margin-top: 14px; } #captchaBox:empty { display: none; }
+  .num { font-size: 32px; font-weight: 700; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: minmax(104px, .4fr) 1fr; gap: 8px 14px; margin: 18px 0; } dt { color: var(--text-2); } dd { font-weight: 500; overflow-wrap: anywhere; }
+  footer { padding: 24px 18px 40px; font-size: 14px; color: #3F3E3A; }
+  @media print { body { background: #fff; } .arriba { background: none; color: #000; padding: 0; } .arriba img, .arriba p, .btn, footer { display: none; } main { margin: 16px 0 0; padding: 0; } }
+</style>
+</head>
+<body>
+<header class="arriba"><div class="ancho">
+  <img src="/icons/logo.png" alt="SAT">
+  <h1>Baja del servicio</h1>
+  <p id="bajada">Completá el formulario para pedir la baja de tu abono. Te damos el número de trámite en el momento.</p>
+</div></header>
+
+<main><div class="ancho hoja">
+  <div id="pedido">
+    <section class="bloque plazo" id="plazo" aria-live="polite" hidden>
+      <p>Si pedís la baja ahora</p>
+      <p class="ult" style="margin-top:2px">Tu última factura es la de <span id="ultima"></span></p>
+      <p id="plazoTxt"></p>
+      <p id="monTxt"></p>
+    </section>
+    <section class="bloque">
+      <h2>Antes de pedirla</h2>
+      <ul class="reglas">
+        <li><b>El abono se cobra por adelantado.</b> La factura de cada mes se emite en los primeros días de ese mes.</li>
+        <li><b>Hasta cuándo pedirla.</b> El último día hábil del mes, antes de las 16 hs, para que no se emita la factura del mes siguiente.</li>
+        <li><b>Si la factura ya está emitida,</b> se tiene que abonar.</li>
+        <li><b>El monitoreo sigue</b> hasta el último día del último mes facturado, salvo que pidas cortarlo antes.</li>
+        <li><b>Retiro de equipos o SIM.</b> Si corresponde, el equipo técnico de SAT puede contactarte para coordinar el retiro de los equipos o de la SIM (chip).</li>
+      </ul>
+    </section>
+    <form id="form" class="bloque" novalidate>
+      <h2>Tus datos</h2>
+      <label for="nombre">Titular del servicio</label><input id="nombre" autocomplete="name" maxlength="100" placeholder="Nombre y apellido o razón social">
+      <label for="doc">DNI o CUIT del titular</label><input id="doc" inputmode="numeric" maxlength="14">
+      <div class="dos">
+        <div><label for="telefono">Teléfono</label><input id="telefono" type="tel" autocomplete="tel" maxlength="30"></div>
+        <div><label for="email">Mail</label><input id="email" type="email" autocomplete="email" autocapitalize="none" maxlength="100"></div>
+      </div>
+      <h2 style="margin-top:32px">Qué querés dar de baja</h2>
+      <fieldset><legend>¿Tenés servicio de SAT en más de una dirección?</legend>
+        <label class="tilde"><input type="radio" name="varias" value="no" checked>No, en una sola</label>
+        <label class="tilde"><input type="radio" name="varias" value="si">Sí, en varias</label>
+      </fieldset>
+      <p class="nota" id="notaVarias" hidden>Cargá cada dirección que querés dar de baja. <b>Las que no cargues siguen con servicio.</b></p>
+      <div id="cuentas"></div>
+      <button type="button" class="otra" id="agregar" hidden>Agregar otra dirección</button>
+      <fieldset><legend id="legAlcance">¿Qué das de baja en esa dirección?</legend>
+        <label class="tilde"><input type="radio" name="alcance" value="todo" checked>Todo el servicio</label>
+        <label class="tilde"><input type="radio" name="alcance" value="parte">Solo una parte</label>
+      </fieldset>
+      <div id="cajaParte" hidden><label for="parte">¿Qué parte?</label><input id="parte" maxlength="300" placeholder="Por ejemplo: las cámaras"></div>
+      <fieldset><legend>¿Hasta cuándo querés el monitoreo?</legend>
+        <label class="tilde"><input type="radio" name="monitoreo" value="fin" checked><span>Hasta el <span id="finTxt">último día del último mes facturado</span></span></label>
+        <label class="tilde"><input type="radio" name="monitoreo" value="otra">Cortarlo antes</label>
+      </fieldset>
+      <div id="cajaFecha" hidden><label for="monitoreo_hasta">Último día con monitoreo</label><input type="date" id="monitoreo_hasta"><p class="nota">Después de esa fecha la central no atiende los avisos de tu alarma. <b>Cortarlo antes no cambia lo que se factura.</b></p></div>
+      <label for="motivo">Motivo <span class="opc">(opcional)</span></label><select id="motivo"><option value="">Prefiero no decirlo</option></select>
+      <label for="comentario">Comentario <span class="opc">(opcional)</span></label><textarea id="comentario" rows="3" maxlength="600"></textarea>
+      <input class="trampa" id="sitio_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="tilde acepto"><input type="checkbox" id="acepta"><span id="aceptaTxt">Leí hasta qué factura corresponde pagar y que SAT puede contactarme para retirar equipos o la SIM.</span></label>
+      <div id="captchaBox"></div>
+      <p class="err" id="err" role="alert"></p>
+      <button type="submit" class="btn" id="enviar">Pedir la baja</button>
+    </form>
+  </div>
+
+  <div id="listo" hidden>
+    <section class="bloque plazo" role="status"><p>Recibimos tu pedido. Tu número de trámite es</p><p class="num" id="num" tabindex="-1"></p></section>
+    <section class="bloque">
+      <p id="copia"></p>
+      <dl id="datos"></dl>
+      <p id="cierre"></p>
+      <p style="margin-top:10px">Si corresponde retirar equipos o la SIM, el equipo técnico de SAT puede contactarte para coordinar.</p>
+      <button type="button" class="btn" id="imprimir">Imprimir o guardar la constancia</button>
+    </section>
+  </div>
+</div></main>
+<footer><div class="ancho">SAT, Seguridad Electrónica. Bv. Avellaneda 404, Rosario.<br>¿Dudas? Escribinos a <a href="mailto:administracion@sat365.com.ar">administracion@sat365.com.ar</a></div></footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const API = "/api/datos?publico=baja";
+  const CAMPOS = ["nombre", "doc", "telefono", "email", "parte", "motivo", "comentario", "sitio_web"];
+  let plazo = null, token = "", widget = null, clave = nuevaClave();
+  function nuevaClave() { return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""); }
+
+  function mostrarPlazo(p) {
+    plazo = p; $("plazo").hidden = false;
+    $("ultima").textContent = p.ultima_txt;
+    $("plazoTxt").textContent = p.a_tiempo
+      ? `La de ${p.no_se_emite_txt} no se emite si mandás el pedido antes del ${p.corte_txt} a las ${p.hora} hs.`
+      : `El plazo para que no se emitiera venció el ${p.corte_txt} a las ${p.hora} hs. La de ${p.no_se_emite_txt} no se emite.`;
+    $("monTxt").textContent = `El monitoreo sigue hasta el ${p.fin_txt}, salvo que pidas cortarlo antes.`;
+    $("finTxt").textContent = p.fin_txt;
+    $("monitoreo_hasta").min = p.hoy; $("monitoreo_hasta").max = p.fin;
+    textoAcepta();
+  }
+  function textoAcepta() {
+    if (!plazo) return;
+    $("aceptaTxt").textContent = `Entiendo que ${alcance() === "parte" ? "la parte que doy de baja se factura hasta" : varias() ? "la última factura de cada dirección que cargué es la de" : "mi última factura es la de"} ${plazo.ultima_txt}${varias() ? ", que las direcciones que no cargué siguen con servicio" : ""} y que SAT puede contactarme para retirar equipos o la SIM.`;
+  }
+  async function traer() {
+    const d = await (await fetch(API, { cache: "no-store" })).json();
+    if (!d.plazo) return;
+    mostrarPlazo(d.plazo);
+    if ($("motivo").length === 1) d.motivos.forEach((m) => $("motivo").add(new Option(m, m)));
+    if (d.captcha && widget === null && !window.alCargarTurnstile) {
+      window.alCargarTurnstile = () => { widget = window.turnstile.render("#captchaBox", { sitekey: d.captcha, language: "es", appearance: "interaction-only", action: "baja", callback: (t) => { token = t; }, "expired-callback": () => { token = ""; }, "error-callback": () => { token = ""; } }); };
+      const s = document.createElement("script"); s.async = true; s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=alCargarTurnstile"; document.head.appendChild(s);
+    }
+  }
+  const monitoreo = () => document.querySelector("[name=monitoreo]:checked").value;
+  document.querySelectorAll("[name=monitoreo]").forEach((r) => r.addEventListener("change", () => { $("cajaFecha").hidden = monitoreo() !== "otra"; }));
+  const alcance = () => document.querySelector("[name=alcance]:checked").value;
+  // ---------- Direcciones (cada una es una cuenta) ----------
+  const varias = () => document.querySelector("[name=varias]:checked").value === "si";
+  let cuentas = [{ domicilio: "", numero_cliente: "" }];
+  function pintarCuentas(foco) {
+    const v = varias(), ver = v ? cuentas : cuentas.slice(0, 1);
+    $("cuentas").className = v ? "varias" : ""; $("notaVarias").hidden = !v; $("agregar").hidden = !v || cuentas.length >= 20;
+    $("legAlcance").textContent = v && cuentas.length > 1 ? "¿Qué das de baja en esas direcciones?" : "¿Qué das de baja en esa dirección?";
+    $("cuentas").innerHTML = ver.map((c, i) => `<div class="cuenta" ${v ? `role="group" aria-label="Dirección ${i + 1}"` : ""}>${v ? `<div class="cab"><span>Dirección ${i + 1}</span>${cuentas.length > 1 ? `<button type="button" data-quitar="${i}" aria-label="Quitar la dirección ${i + 1}">Quitar</button>` : ""}</div>` : ""}
+      <label for="domicilio_${i}">Domicilio del servicio</label><input id="domicilio_${i}" data-i="${i}" data-k="domicilio" ${i ? "" : 'autocomplete="street-address"'} maxlength="150" placeholder="Calle, número y localidad">
+      <label for="cliente_${i}">N° de cliente <span class="opc">(si lo sabés)</span></label><input id="cliente_${i}" data-i="${i}" data-k="numero_cliente" maxlength="12"></div>`).join("");
+    $("cuentas").querySelectorAll("input").forEach((x) => { x.value = cuentas[x.dataset.i][x.dataset.k]; });
+    textoAcepta();
+    if (foco && $(foco)) $(foco).focus();
+  }
+  $("cuentas").addEventListener("input", (e) => { cuentas[e.target.dataset.i][e.target.dataset.k] = e.target.value; });
+  $("cuentas").addEventListener("click", (e) => { const q = e.target.dataset.quitar; if (q === undefined) return; cuentas.splice(Number(q), 1); pintarCuentas("domicilio_" + Math.min(Number(q), cuentas.length - 1)); });
+  $("agregar").addEventListener("click", () => { cuentas.push({ domicilio: "", numero_cliente: "" }); pintarCuentas("domicilio_" + (cuentas.length - 1)); });
+  document.querySelectorAll("[name=varias]").forEach((r) => r.addEventListener("change", () => pintarCuentas()));
+  pintarCuentas();
+
+  document.querySelectorAll("[name=alcance]").forEach((r) => r.addEventListener("change", () => { $("cajaParte").hidden = alcance() !== "parte"; textoAcepta(); }));
+  $("form").addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); $("err").textContent = ""; });
+
+  function falla(d) {
+    if (d.plazo) { mostrarPlazo(d.plazo); $("acepta").checked = false; }
+    $("err").textContent = d.error;
+    const c = d.campo && $(d.campo);
+    if (c) { c.setAttribute("aria-invalid", "true"); c.focus(); }
+  }
+  $("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const b = $("enviar"); b.disabled = true; b.textContent = "Enviando…"; $("err").textContent = "";
+    const pedido = { alcance: alcance(), monitoreo: monitoreo(), monitoreo_hasta: $("monitoreo_hasta").value, varias: varias(), cuentas: varias() ? cuentas : cuentas.slice(0, 1), acepta: $("acepta").checked, ultima_factura: plazo && plazo.ultima_factura, captcha: token, clave };
+    CAMPOS.forEach((c) => { pedido[c] = $(c).value.trim(); });
+    try {
+      const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido) });
+      const d = await r.json();
+      if (!r.ok) {
+        falla(d);
+        // El token del captcha sirve una sola vez.
+        if (window.turnstile && widget !== null) { token = ""; try { window.turnstile.reset(widget); } catch (e) { /* sigue */ } }
+        return;
+      }
+      const c = d.constancia;
+      $("pedido").hidden = true; $("listo").hidden = false; $("bajada").hidden = true;
+      $("num").textContent = c.numero;
+      $("copia").textContent = d.copia_enviada ? `Te mandamos la constancia a ${c.email}.` : "No pudimos mandarte el mail con la constancia: imprimila o guardala desde acá.";
+      [["Recibido", c.fecha], ["Titular", c.nombre], ...c.cuentas.map((x, i) => [c.cuentas.length > 1 ? "Dirección " + (i + 1) : "Dirección", x.domicilio + (x.numero_cliente ? ` (cliente N° ${x.numero_cliente})` : "")]), ["Baja de", c.alcance], ["Se factura hasta", c.ultima_txt], ["Monitoreo hasta", c.monitoreo_txt]].forEach(([k, v]) => {
+        const t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = k; x.textContent = v; $("datos").append(t, x);
+      });
+      $("cierre").textContent = c.cierre;
+      scrollTo(0, 0); $("num").focus({ preventScroll: true });
+    } catch (e) {
+      // Se puede reintentar tranquilo: la clave evita que el pedido entre dos veces.
+      $("err").textContent = "No hay conexión. Revisá internet y probá de nuevo.";
+    } finally { b.disabled = false; b.textContent = "Pedir la baja"; }
+  });
+  $("imprimir").addEventListener("click", () => print());
+  traer().catch(() => {});
+})();
+</script>
+</body>
+</html>

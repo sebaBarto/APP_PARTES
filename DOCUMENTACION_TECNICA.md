@@ -426,3 +426,14 @@ La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma des
 - **Vercel:** `MAIL_ESTACION_CLAVE` (obligatoria; sin ella no hace nada). Opcionales: `MAIL_ESTACION_USUARIO` (ventas@sat365.com.ar) y `MAIL_ESTACION_HOST` (si falta, usa `SMTP_HOST`).
 - **Reenvíos:** cada aviso se identifica por abonado y hora original de la estación, así un reenvío no cuenta como REITERADO.
 - **Hasta dónde se leyó:** `mail-estacion.json` en el repo de datos. Se borra para volver a leer los últimos 7 días (no duplica tarjetas).
+
+## Pedidos de baja del servicio (5.25.0)
+
+- **Página del cliente:** `baja.html`, en `pedido.sat365.com.ar/baja`. Sin usuario ni clave.
+- **Plazos:** `lib/baja-plazos.js`. Corte: último día hábil del mes, 16 hs (hora argentina). Antes del corte la última factura es la del mes; desde el corte, la del mes siguiente. Feriados calculados en el código.
+- **Servidor:** `lib/bajas.js`, por `api/datos.js` (`publico=baja` y `coleccion=bajas`). Numeración BAJA-0001.
+- **Monitoreo:** sigue hasta el último día del último mes facturado, salvo que el cliente pida cortarlo antes (`monitoreo_hasta`). No cambia lo facturado.
+- **Varias direcciones:** el pedido lleva `cuentas` (dirección y N° de cliente de cada una, hasta 20). Las que no están siguen activas.
+- **Panel:** `bajas-panel.js` (Administración → Bajas).
+- **Mails:** `baja_sat` (a `BAJAS_AVISO_EMAIL` o administracion@) y `baja_cliente` (constancia).
+- **Datos (repo privado):** `bajas.json`. No usa D1.

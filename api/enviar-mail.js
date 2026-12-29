@@ -603,6 +603,31 @@ module.exports = async (req, res) => {
       }
       html = `<div style="font-family:${FUENTE};font-size:15px;line-height:1.5;color:${C.tinta};max-width:600px;">${html}</div>`;
       asunto = asunto.replace(/[\r\n]+/g, " ").slice(0, 200);
+    } else if (tipo === "baja_sat" || tipo === "baja_cliente") {
+      // Pedido de baja del servicio (lib/bajas.js): aviso a administración y constancia al cliente.
+      const alCliente = tipo === "baja_cliente";
+      destinatario = datos.para;
+      if (alCliente && !esEmailValido(destinatario)) { res.status(400).json({ error: "El mail del cliente no tiene un formato válido" }); return; }
+      const h = (v) => escapeHtml(v == null ? "" : v);
+      const fila = (k, v) => (v ? `<tr><td style="padding:4px 12px 4px 0;color:#6B7680;vertical-align:top;">${h(k)}</td><td style="padding:4px 0;"><b>${h(v)}</b></td></tr>` : "");
+      const comun = `${fila("Trámite", datos.numero)}${fila("Recibido", datos.fecha)}${fila("Titular", datos.nombre)}${(datos.cuentas || []).map((c, i, l) => fila(l.length > 1 ? `Dirección ${i + 1}` : "Dirección", c.domicilio + (c.numero_cliente ? ` (cliente N° ${c.numero_cliente})` : ""))).join("")}${fila("Baja de", datos.alcance)}${alCliente ? "" : fila("Otras direcciones", datos.varias ? "Dijo que tiene servicio en más de una. Dar de baja solo las de este pedido" : "")}`;
+      const nDir = (datos.cuentas || []).length;
+      asunto = alCliente ? `Recibimos tu pedido de baja: ${datos.numero} - SAT` : `Pedido de baja: ${datos.nombre}${nDir > 1 ? ` (${nDir} direcciones)` : ""}, ${datos.numero}`;
+      html = alCliente ? `
+        <p>Hola,</p>
+        <p>Recibimos tu pedido de baja. Guardá este mail: es tu constancia.</p>
+        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("Monitoreo hasta el", datos.monitoreo_txt)}</table>
+        <p>${h(datos.cierre)}</p>
+        <p>Si tenés equipos o una SIM (chip) para retirar, el equipo técnico de SAT puede contactarte para coordinar.</p>
+        <p>Si no pediste esta baja o hay un dato mal, escribinos a administracion@sat365.com.ar con el número de trámite.</p>
+      ` : `
+        <h2 style="margin-top:0;">${h(datos.nombre)} pidió la baja</h2>
+        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("No facturar desde", datos.no_se_emite_txt)}${fila("Monitoreo hasta el", (datos.monitoreo_txt || "") + (datos.monitoreo_pedido ? " (lo pidió el cliente)" : ""))}${fila("DNI o CUIT", datos.doc)}${fila("Teléfono", datos.telefono)}${fila("Mail", datos.email)}${fila("Motivo", datos.motivo)}${fila("Comentario", datos.comentario)}</table>
+        <p><b>Falta:</b> verificar que sea el titular, frenar la facturación, avisar a la estación hasta qué día se monitorea y ver si hay equipos o SIM para retirar.</p>
+        <p style="color:#6B7680;font-size:13px;">Queda en el panel, en Administración → Bajas.</p>
+      `;
+      html = `<div style="font-family:${FUENTE};font-size:15px;line-height:1.5;color:${C.tinta};max-width:600px;">${html}</div>`;
+      asunto = asunto.replace(/[\r\n]+/g, " ").slice(0, 200);
     } else if (tipo === "cliente") {
       destinatario = datos.cliente_email;
       if (!destinatario) {
@@ -629,7 +654,7 @@ module.exports = async (req, res) => {
     // sigue por SMTP porque es entrega interna (no sale de Ferozo).
     // Adjuntos (por ahora, la foto del DNI de una denuncia de llave robada).
     const adjuntos = (Array.isArray(datos.adjuntos) ? datos.adjuntos : []).filter((a) => a && a.nombre && a.base64).slice(0, 2);
-    const externo = ["cliente", "aviso_gestion", "constancia_registro", "constancia_pedido", "restablecer_clave", "campana_admin", "robo_llave_admin", "robo_llave_titular", "orden_enviar", "orden_firmada_cliente"].includes(tipo)
+    const externo = ["cliente", "aviso_gestion", "constancia_registro", "constancia_pedido", "restablecer_clave", "campana_admin", "robo_llave_admin", "robo_llave_titular", "orden_enviar", "orden_firmada_cliente", "baja_cliente"].includes(tipo)
       || ((tipo === "robo_llave_estacion" || tipo === "robo_llave_cierre") && !datos.prueba);
     if (externo && process.env.RESEND_API_KEY) {
       const resendRes = await fetch("https://api.resend.com/emails", {

@@ -2326,6 +2326,11 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     await require("../lib/ordenes").manejarPublico(req, res, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, { push: (nombres, aviso) => require("../lib/push-sender").enviarASeleccionados(nombres, aviso) });
     return;
   }
+  // Pedido de baja del servicio (baja.html, ver lib/bajas.js).
+  if (req.query && req.query.publico === "baja") {
+    await require("../lib/bajas").manejarPublico(req, res, { leer: leerArchivoDatos, escribir: escribirArchivoDatos });
+    return;
+  }
   if (req.query && req.query.publico === "robo_llave") {
     await require("../lib/robo-llaves").manejarPublico(req, res, { leer: leerArchivoDatos, escribir: escribirArchivoDatos });
     return;
@@ -2507,6 +2512,12 @@ module.exports = require("../lib/auditoria").conAuditoria("datos", async (req, r
     // Órdenes de trabajo a firmar por el cliente (solo quienes tienen acceso al panel).
     if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
     await require("../lib/ordenes").manejarAdmin(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion, { tienePermisoAdmin });
+    return;
+  }
+  if (req.query && req.query.coleccion === "bajas") {
+    // Pedidos de baja del servicio (solo quienes tienen acceso al panel).
+    if (!autorizacion) { res.status(401).json({ error: "No autorizado", sesion_vencida: true }); return; }
+    await require("../lib/bajas").manejarAdmin(req, res, autorizacion, { leer: leerArchivoDatos, escribir: escribirArchivoDatos }, cuerpoAccion, { tienePermisoAdmin });
     return;
   }
   if (req.query && req.query.coleccion === "resenas") {
