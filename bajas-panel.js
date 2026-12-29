@@ -21,6 +21,10 @@
 .bjs .b-sub { font-size: 14px; color: #5C5850; }
 .bjs .b-est { font-size: 14px; font-weight: 600; padding: 2px 8px; border-radius: 4px; align-self: start; background: #DDD8CC; color: #45423B; } .bjs .b-est.nueva { background: #FFD9CE; color: #84240F; } .bjs .b-est.en_gestion { background: #FFE9B8; color: #5E4100; } .bjs .b-est.finalizada { background: #CDEBD6; color: #0F5127; }
 .bjs .b-deuda { font-size: 14px; font-weight: 600; color: #84240F; } .bjs .b-aviso { background: #FFD9CE; color: #5F1808; padding: 12px 14px; border-radius: 6px; margin: 4px 4px 14px; }
+.bjs .b-cuenta { border: 1px solid #DDD8CC; border-radius: 8px; padding: 14px; margin: 4px 4px 14px; } .bjs .b-cuenta h3 { margin: 0; font-size: 17px; } .bjs .b-cuenta p { margin: 6px 0; } .bjs .b-prop { font-weight: 600; }
+.bjs .b-cand { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #DDD8CC; } .bjs .b-cand > span { min-width: 0; overflow-wrap: anywhere; } .bjs .b-cand.b-ok { background: #CDEBD6; color: #0F5127; border: 0; border-radius: 6px; padding: 10px 12px; } .bjs .b-ok .b-sub { color: inherit; }
+.bjs .b-cuenta button { width: auto; flex: none; min-height: 44px; margin: 0; padding: 8px 14px; font: inherit; font-weight: 600; border: 1.5px solid #191816; border-radius: 6px; background: #fff; color: #191816; box-shadow: none; cursor: pointer; } .bjs .b-cuenta button.b-si { background: #191816; color: #FFC033; } .bjs .b-cuenta button:disabled { opacity: .55; }
+.bjs .b-mano { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid #DDD8CC; padding-top: 10px; } .bjs .b-mano label { margin: 0; } .bjs .b-mano input { width: 110px; min-height: 44px; margin: 0; }
 .bjs dl { display: grid; grid-template-columns: minmax(110px, .3fr) 1fr; gap: 6px 12px; margin: 4px 4px 14px; } .bjs dt { color: #5C5850; } .bjs dd { margin: 0; overflow-wrap: anywhere; }
 .bjs .b-form { padding: 0 4px 18px; } .bjs .b-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 14px; }
 .bjs label { display: block; font-size: 14px; font-weight: 600; margin: 10px 0 4px; }
@@ -45,15 +49,30 @@
   const plata = (n) => "$ " + Number(n).toLocaleString("es-AR", { maximumFractionDigits: 2 });
   const fecha = (f) => (f ? f.slice(8, 10) + "/" + f.slice(5, 7) : "");
   function deudaTxt(d) {
-    if (!d) return "No se puede saber: no puso N° de cliente. Buscalo a mano";
+    if (!d) return "se va a ver cuando confirmes el N° de cliente";
     const parte = (t, p) => `${t}: ${p.estado === "debe" ? "debe" + (p.saldo ? " " + plata(p.saldo) : "") : p.estado === "al_dia" ? "al día" : "sin datos"}${p.actualizado ? ` (Excel del ${fecha(p.actualizado)})` : ""}`;
     return parte("Abono", d.abono) + ". " + parte("Services y presupuestos", d.servicios);
   }
+  // De qué cliente es cada dirección (ver lib/buscar-numero.js): lo propone el sistema y lo confirma la oficina.
+  const ESTADO_NUM = { dudoso: "No es seguro. Elegí cuál es", no_corresponde: "⚠️ El N° que escribió es de otro cliente", no_existe: "⚠️ El N° que escribió no está en el listado", no_encontrado: "No encontré a nadie con ese nombre y dirección. Buscalo a mano", sin_listado: "No se pudo leer el listado de clientes. Probá de nuevo en un rato" };
+  function cuenta(x, i) {
+    const c = x.cuentas[i], k = (x.cruce || [])[i], d = (x.deuda || [])[i];
+    const uno = (r, prim) => `<div class="b-cand"><span><b>N° ${esc(r.numero_cliente)}</b> · ${esc(r.nombre)}<br><span class="b-sub">${esc(r.direccion)}. Coincide: ${esc(r.porque)}</span></span><button type="button" data-num="${esc(r.numero_cliente)}" data-i="${i}" class="${prim ? "b-si" : ""}">Es este</button></div>`;
+    let cuerpo = "";
+    if (c.confirmado) cuerpo = `<div class="b-cand b-ok"><span><b>✓ Cliente N° ${esc(c.confirmado.numero_cliente)}</b> · ${esc(c.confirmado.nombre)}<br><span class="b-sub">${esc(c.confirmado.direccion)}. Lo confirmó ${esc(c.confirmado.por)}</span></span><button type="button" data-num="" data-i="${i}">Cambiar</button></div>`;
+    else if (k) {
+      const otros = (k.candidatos || []).map((r) => (k.estado === "no_corresponde" || k.estado === "no_existe" || r.porque ? uno(r) : "")).join("");
+      cuerpo = (k.estado === "coincide" ? `<p class="b-prop">Propuesto: confirmalo antes de dar la baja</p>${uno(k.cliente, true)}` : `<p class="b-prop">${ESTADO_NUM[k.estado] || ""}</p>${otros}`)
+        + `<div class="b-mano"><label for="m_${x.id}_${i}">Otro N° de cliente</label><input id="m_${x.id}_${i}" maxlength="12"><button type="button" data-mano="${i}">Confirmar este N°</button></div>`;
+    }
+    return `<section class="b-cuenta"><h3>${x.cuentas.length > 1 ? `Dirección ${i + 1}: ` : ""}${esc(c.domicilio)}</h3><p class="b-sub">${c.numero_cliente ? `N° que escribió el cliente: ${esc(c.numero_cliente)}` : "El cliente no puso su N°"}</p>${cuerpo}${c.confirmado || k ? `<p><b>Deuda:</b> ${esc(deudaTxt(d))}</p>` : ""}</section>`;
+  }
   function ficha(x) {
     const deudas = x.deuda || [], conDeuda = deudas.some(debe);
-    const datos = [["Trámite", x.numero], ["Recibido", cuando(x.fecha)], ["Se factura hasta", x.ultima_txt], ["No facturar desde", x.no_se_emite_txt], ["Monitoreo hasta el", x.monitoreo_txt + (x.monitoreo_pedido ? " (lo pidió el cliente)" : "")], ["Baja de", x.alcance === "parte" ? "Solo una parte: " + x.parte : "Todo el servicio"], ...x.cuentas.map((c, i) => [x.cuentas.length > 1 ? `Dirección ${i + 1}` : "Dirección", c.domicilio + (c.numero_cliente ? ` (cliente N° ${c.numero_cliente})` : " (no puso N° de cliente)")]), ["Otras direcciones", x.varias ? "Tiene servicio en más de una. Dar de baja solo las de este pedido" : ""], ...deudas.map((d, i) => [deudas.length > 1 ? `Deuda dirección ${i + 1}` : "Deuda", deudaTxt(d)]), ["DNI o CUIT", x.doc], ["Teléfono", x.telefono], ["Mail", x.email], ["Motivo", x.motivo], ["Comentario", x.comentario], ["Aceptó", (x.aceptado || []).join(" ")]];
+    const datos = [["Trámite", x.numero], ["Recibido", cuando(x.fecha)], ["Se factura hasta", x.ultima_txt], ["No facturar desde", x.no_se_emite_txt], ["Monitoreo hasta el", x.monitoreo_txt + (x.monitoreo_pedido ? " (lo pidió el cliente)" : "")], ["Baja de", x.alcance === "parte" ? "Solo una parte: " + x.parte : "Todo el servicio"], ["Otras direcciones", x.varias ? "Tiene servicio en más de una. Dar de baja solo las de este pedido" : ""], ["DNI o CUIT", x.doc], ["Teléfono", x.telefono], ["Mail", x.email], ["Motivo", x.motivo], ["Comentario", x.comentario], ["Aceptó", (x.aceptado || []).join(" ")]];
     return `<details data-id="${esc(x.id)}" ${abierta === x.id ? "open" : ""}><summary><b>${esc(x.nombre)}</b><span class="b-est ${esc(x.estado)}">${ESTADOS[x.estado] || esc(x.estado)}</span><span class="b-sub">${esc(x.numero)} · ${esc(cuando(x.fecha))} · se factura hasta ${esc(x.ultima_txt)}${x.cuentas.length > 1 ? ` · ${x.cuentas.length} direcciones` : ""}${x.retiro === "coordinar" ? " · retiro a coordinar" : ""}</span>${conDeuda ? '<span class="b-deuda">Figura con deuda</span>' : ""}</summary>
-      ${conDeuda ? '<p class="b-aviso">Figura con deuda según el N° de cliente que escribió. Confirmá que sea él y contactalo para cobrar mientras tramitás la baja.</p>' : ""}
+      ${conDeuda ? `<p class="b-aviso">Figura con deuda. Contactalo para cobrar mientras tramitás la baja.${x.cuentas.some((c, i) => debe(deudas[i]) && !c.confirmado) ? " Antes confirmá que el N° de cliente sea el correcto." : ""}</p>` : ""}
+      ${x.cuentas.map((c, i) => cuenta(x, i)).join("")}
       <dl>${datos.filter((d) => d[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
       <form class="b-form"><div class="b-2"><div><label for="e_${x.id}">Estado</label><select id="e_${x.id}" name="estado">${opciones(ESTADOS, x.estado)}</select></div><div><label for="r_${x.id}">Retiro de equipos o SIM</label><select id="r_${x.id}" name="retiro">${opciones(RETIROS, x.retiro)}</select></div></div>
         <label for="n_${x.id}">Nota interna</label><textarea id="n_${x.id}" name="nota" rows="2" maxlength="600">${esc(x.nota)}</textarea>
@@ -62,7 +81,7 @@
   }
   function filas() {
     const p = norm(q).split(/\s+/).filter(Boolean);
-    const v = lista.filter((x) => (filtro === "todas" || (filtro === "abiertas" ? ["nueva", "en_gestion"].includes(x.estado) : x.estado === filtro)) && p.every((w) => norm([x.numero, x.nombre, ...x.cuentas.flatMap((c) => [c.domicilio, c.numero_cliente]), x.doc, x.telefono].join(" ")).includes(w)));
+    const v = lista.filter((x) => (filtro === "todas" || (filtro === "abiertas" ? ["nueva", "en_gestion"].includes(x.estado) : x.estado === filtro)) && p.every((w) => norm([x.numero, x.nombre, ...x.cuentas.flatMap((c) => [c.domicilio, c.numero_cliente, c.confirmado && c.confirmado.numero_cliente]), x.doc, x.telefono].join(" ")).includes(w)));
     if (v.length) return v.map(ficha).join("");
     return `<p>${lista.length ? "No hay pedidos con ese filtro." : "Todavía no hay pedidos de baja."}</p>`;
   }
@@ -72,6 +91,21 @@
     const r = raiz();
     r.querySelector("#bajasBuscar").oninput = (e) => { q = e.target.value; r.querySelector("#bajasFilas").innerHTML = filas(); };
     r.querySelectorAll("[data-f]").forEach((b) => { b.onclick = () => { filtro = b.dataset.f; pintar(); }; });
+    r.onclick = async (ev) => {
+      const b = ev.target.closest("[data-num], [data-mano]"); if (!b) return;
+      const det = b.closest("details"), id = det.dataset.id, mano = b.dataset.mano !== undefined, i = Number(mano ? b.dataset.mano : b.dataset.i);
+      const num = mano ? det.querySelector(`#m_${id}_${i}`).value.trim() : b.dataset.num;
+      if (mano && !num) { det.querySelector(`#m_${id}_${i}`).focus(); return; }
+      b.disabled = true;
+      try {
+        const d = await pedir({ accion: "confirmar_numero_baja", id, cuenta: i, numero_cliente: num });
+        // Lo que estaba escribiendo abajo (estado, retiro, nota) no se pierde.
+        const f = det.querySelector("form"), antes = [f.estado.value, f.retiro.value, f.nota.value];
+        lista = lista.map((x) => (x.id === id ? d.baja : x)); abierta = id; pintar();
+        const g = r.querySelector(`details[data-id="${id}"] form`); if (g) [g.estado.value, g.retiro.value, g.nota.value] = antes;
+        avisoAdmin(num ? "N° de cliente confirmado" : "Confirmación deshecha");
+      } catch (e) { avisoAdmin(e.message, "error"); b.disabled = false; }
+    };
     r.onsubmit = async (ev) => {
       ev.preventDefault();
       const f = ev.target, id = f.closest("details").dataset.id, boton = f.querySelector("button");
