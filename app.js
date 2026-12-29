@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.23.1";
+const APP_VERSION = "5.24.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -2507,7 +2507,7 @@ async function abrirFichaCliente(c) {
       ${s.marca ? `<p class="ficha-equipo-fuente">${s.fuente === "oficina" ? "Cargado por la oficina" : `Según los partes${s.desde ? ` (desde ${fechaCortaEquipo(s.desde)})` : ""}`}${anteriores.length ? ` · Antes: ${escapeHtml(anteriores.map((x) => x.marca).join(", "))}` : ""}</p>` : ""}
       ${eq.comunicador.equipo ? `<div class="ficha-equipo-fila"><span>Comunicador</span><b>${escapeHtml(eq.comunicador.equipo)}</b></div>` : ""}
       <div class="ficha-equipo-fila"><span>Batería</span><b class="ficha-equipo-bat">${b.fecha ? `${escapeHtml(b.antiguedad)}` : "Sin datos"}</b></div>
-      <p class="ficha-equipo-fuente">${b.fecha ? `${b.segura ? "Último cambio" : "Pedido de cambio"}: ${fechaCortaEquipo(b.fecha)} · ${escapeHtml(b.fuenteTexto)}` : "No hay registro de cambio de batería."}${b.nivel === "cambiar" ? ' · <span class="ficha-equipo-alerta">Más de 2 años: cambiala.</span>' : b.nivel === "atencion" ? ' · <span class="ficha-equipo-alerta">Más de 1 año y medio: prestale atención.</span>' : ""}</p>
+      <p class="ficha-equipo-fuente">${b.fecha ? `${/^tecnico/.test(b.fuente) ? "Fecha de la batería" : b.segura ? "Último cambio" : "Pedido de cambio"}: ${fechaCortaEquipo(b.fecha)} · ${escapeHtml(b.fuenteTexto)}` : "No hay registro de cambio de batería."}${b.nivel === "cambiar" ? ' · <span class="ficha-equipo-alerta">Más de 2 años: cambiala.</span>' : b.nivel === "atencion" ? ' · <span class="ficha-equipo-alerta">Más de 1 año y medio: prestale atención.</span>' : ""}</p>
       ${eq.nota ? `<p class="ficha-equipo-fuente">${escapeHtml(eq.nota)}</p>` : ""}
     </div>`);
   }
@@ -3269,7 +3269,7 @@ const fechaCortaEquipo = (f) => (f ? f.slice(0, 10).split("-").reverse().join("/
 function textoBateria(eq) {
   const b = eq.bateria;
   if (b.nivel === "sin_datos") return "Batería: no sabemos de cuándo es. Fijate la fecha y anotala en el parte.";
-  const cuando = `${b.antiguedad} (${b.segura ? "cambio" : "pedido de cambio"}: ${fechaCortaEquipo(b.fecha)})`;
+  const cuando = `${b.antiguedad} (${/^tecnico/.test(b.fuente) ? "fecha" : b.segura ? "cambio" : "pedido de cambio"}: ${fechaCortaEquipo(b.fecha)})`;
   if (b.nivel === "cambiar") return `Batería de ${cuando}: tiene más de 2 años, cambiala.`;
   if (b.nivel === "atencion") return `Batería de ${cuando}: tiene más de 1 año y medio, prestale atención.`;
   return `Batería de ${cuando}.`;
@@ -3299,8 +3299,8 @@ async function avisoEquipoParte(llamar) {
   }
 }
 
-// Antes de la firma: si es un service de alarma y no se sabe qué sistema tiene el cliente, se le
-// pregunta al técnico. Queda como un renglón en Observaciones (sale con el parte aunque no haya
+// Antes de la firma: si es un service de alarma y no se sabe qué sistema tiene el cliente o de
+// cuándo es la batería, se le pregunta al técnico (solo lo que falta). Queda como un renglón en Observaciones (sale con el parte aunque no haya
 // señal) y equipo-utils.js lo lee. «Ahora no» deja seguir y no insiste en este parte.
 let equipoYaPreguntado = "", preguntandoEquipo = false;
 async function completarEquipoDelParte(data) {
@@ -3311,10 +3311,15 @@ async function completarEquipoDelParte(data) {
   if (!EquipoCliente.esDeAlarma(data.tarea_pedida, data.tarea, data.materiales, data.observaciones)) return true;
   const manual = equipoManualDe(data.numero_cliente, data.cliente);
   const actual = EquipoCliente.equipoDeCliente([data], manual, fechaLocalISO()), previo = equipoDelCliente(data.numero_cliente, data.cliente);
-  if (actual.sistema.marca || previo.sistema.marca) return true;
+  const falta = {
+    sistema: !(actual.sistema.marca || previo.sistema.marca),
+    bateria: !(actual.bateria.fecha || previo.bateria.fecha),
+  };
+  falta.comunicador = falta.sistema && !(actual.comunicador.equipo || previo.comunicador.equipo);
+  if (!falta.sistema && !falta.bateria) return true;
   preguntandoEquipo = true;
   let r;
-  try { r = await dialogoEquipo(data.cliente, !(actual.comunicador.equipo || previo.comunicador.equipo)); } finally { preguntandoEquipo = false; }
+  try { r = await dialogoEquipo(data.cliente, falta); } finally { preguntandoEquipo = false; }
   equipoYaPreguntado = clave;
   const renglon = r && EquipoCliente.textoEquipo(r);
   if (renglon) {
@@ -3324,25 +3329,31 @@ async function completarEquipoDelParte(data) {
   }
   return true;
 }
-function dialogoEquipo(cliente, conComunicador) {
+function dialogoEquipo(cliente, falta) {
   return new Promise((resolver) => {
-    const capa = document.createElement("div"), OTRA = "Otra marca";
+    const capa = document.createElement("div"), OTRA = "Otra marca", VIEJA = "Más vieja", anio = Number(fechaLocalISO().slice(0, 4));
+    const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
     const opciones = (grupo, lista) => `<div class="eq-ops" role="group" data-g="${grupo}">${lista.map((x) => `<button type="button" aria-pressed="false" data-v="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join("")}</div>`;
     capa.className = "modal-overlay dlg-app dlg-equipo";
-    capa.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true" aria-label="Sistema de alarma del cliente"><p class="dlg-texto"><b>¿Qué alarma tiene ${escapeHtml(cliente)}?</b>\nNo la tenemos registrada.</p>
-      ${opciones("sistema", [...EquipoCliente.EQUIPO_MARCAS, OTRA])}
+    capa.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true" aria-label="Equipo de alarma del cliente">${falta.sistema ? `<p class="dlg-texto"><b>¿Qué alarma tiene ${escapeHtml(cliente)}?</b>\nNo la tenemos registrada.</p>
+      ${opciones("sistema", [...EquipoCliente.EQUIPO_MARCAS, OTRA])}` : ""}
       <input class="field-input dlg-input eq-otra hidden" type="text" maxlength="30" placeholder="¿Qué marca?" aria-label="Qué marca">
-      ${conComunicador ? `<p class="dlg-texto"><b>¿Qué comunicador tiene?</b> (si lo sabés)</p>${opciones("comunicador", EquipoCliente.EQUIPO_COMUNICADORES)}` : ""}
+      ${falta.comunicador ? `<p class="dlg-texto"><b>¿Qué comunicador tiene?</b> (si lo sabés)</p>${opciones("comunicador", EquipoCliente.EQUIPO_COMUNICADORES)}` : ""}
+      ${falta.bateria ? `<p class="dlg-texto"><b>¿De cuándo es la batería${falta.sistema ? "" : ` de ${escapeHtml(cliente)}`}?</b> (fijate la fecha escrita)</p>${opciones("bateria", [String(anio), String(anio - 1), String(anio - 2), VIEJA])}
+      <select class="field-input dlg-input eq-mes hidden" aria-label="Mes de la batería"><option value="">Mes (si se ve)</option>${MESES.map((m, i) => `<option value="${String(i + 1).padStart(2, "0")}">${m}</option>`).join("")}</select>` : ""}
       <div class="dlg-botones"><button type="button" class="dlg-no">Ahora no</button><button type="button" class="dlg-si" disabled>Guardar y seguir</button></div></div>`;
+    const mes = capa.querySelector(".eq-mes");
+    const bateria = () => (!elegido.bateria ? "" : elegido.bateria === VIEJA ? `anterior a ${anio - 2}` : `${mes.value ? mes.value + "/" : ""}${elegido.bateria}`);
     const elegido = {}, otra = capa.querySelector(".eq-otra"), si = capa.querySelector(".dlg-si");
     capa.querySelectorAll(".eq-ops button").forEach((b) => b.addEventListener("click", () => {
       const g = b.parentElement.dataset.g; elegido[g] = elegido[g] === b.dataset.v ? "" : b.dataset.v; // tocar de nuevo lo saca
       b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === elegido[g])));
       if (g === "sistema") { otra.classList.toggle("hidden", elegido.sistema !== OTRA); if (elegido.sistema === OTRA) otra.focus(); }
-      si.disabled = !elegido.sistema && !elegido.comunicador;
+      if (g === "bateria") { mes.classList.toggle("hidden", !elegido.bateria || elegido.bateria === VIEJA); }
+      si.disabled = !elegido.sistema && !elegido.comunicador && !elegido.bateria;
     }));
     const cerrar = (r) => { capa.remove(); resolver(r); };
-    si.addEventListener("click", () => cerrar({ sistema: elegido.sistema === OTRA ? otra.value.replace(/[,.\n]+/g, " ").trim() || OTRA : elegido.sistema, comunicador: elegido.comunicador }));
+    si.addEventListener("click", () => cerrar({ sistema: elegido.sistema === OTRA ? otra.value.replace(/[,.\n]+/g, " ").trim() || OTRA : elegido.sistema, comunicador: elegido.comunicador, bateria: bateria() }));
     capa.querySelector(".dlg-no").addEventListener("click", () => cerrar(null));
     document.body.appendChild(capa);
   });

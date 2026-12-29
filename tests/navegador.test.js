@@ -1840,7 +1840,8 @@ test("Abrir otro service arranca en blanco: lo que estaba a medias queda en su b
 
 test("Parte de alarma de un cliente sin datos: antes de la firma pregunta el sistema y el comunicador, sin trabar", async () => {
   const { ctx, page, erroresPagina } = await nuevaPagina();
-  const partes = [{ id_parte: "a", numero_servicio: "10", cliente: "Con Dato", numero_cliente: "900", fecha: "2026-01-05", tarea: "Teclado K32 no enciende", tecnico: "Luis" }];
+  const partes = [{ id_parte: "a", numero_servicio: "10", cliente: "Con Dato", numero_cliente: "900", fecha: "2026-01-05", tarea: "Teclado K32 no enciende", materiales: "Bat. vapex 12V7Ah x1", tecnico: "Luis" },
+    { id_parte: "b", numero_servicio: "11", cliente: "Sin Bateria", numero_cliente: "904", fecha: "2026-01-05", tarea: "Teclado K32 no enciende", tecnico: "Luis" }];
   await page.route("**/api/**", (route) => { const u = route.request().url(); route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(/\/api\/historial(\?|$)/.test(u) && !u.includes("tipo=") ? partes : u.includes("equipos_clientes") ? {} : []) }); });
   await page.goto(base + "/"); await page.waitForTimeout(300);
   await page.evaluate(async () => { tecnicoLogueado = "Juan Pérez"; await precargarHistorialParaVisitas(); });
@@ -1868,6 +1869,20 @@ test("Parte de alarma de un cliente sin datos: antes de la firma pregunta el sis
   assert.strictEqual(await page.locator(".dlg-equipo").count(), 0, "no insiste en el mismo parte");
   await firmar("602", "903", "De Cámaras", "Se cambió una cámara y el balun"); assert.strictEqual(await page.locator(".dlg-equipo").count(), 0); assert.strictEqual(await enFirma(), true);
   await firmar("603", "900", "Con Dato", "Falla zona 2"); assert.strictEqual(await page.locator(".dlg-equipo").count(), 0);
+  // Se conoce el sistema pero no la batería: pregunta solo eso
+  await firmar("604", "904", "Sin Bateria", "Falla zona 2");
+  assert.match(await page.textContent(".dlg-equipo"), /¿De cuándo es la batería de Sin Bateria\?/);
+  assert.strictEqual(await page.locator('.dlg-equipo [data-g="sistema"]').count(), 0);
+  const anio = await page.evaluate(() => Number(fechaLocalISO().slice(0, 4)));
+  await page.click(`.dlg-equipo [data-v="${anio - 1}"]`); await page.selectOption(".dlg-equipo .eq-mes", "03");
+  if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA + "-8.png" });
+  await page.click(".dlg-equipo .dlg-si"); await page.waitForTimeout(200);
+  assert.strictEqual(await obs(), `Equipo del cliente: batería de 03/${anio - 1}.`); assert.strictEqual(await enFirma(), true);
+  await firmar("605", "905", "Bateria Vieja", "Falla zona 2");
+  await page.click('.dlg-equipo [data-v="DSC"]'); await page.click('.dlg-equipo [data-v="Más vieja"]'); await page.click(".dlg-equipo .dlg-si"); await page.waitForTimeout(200);
+  assert.strictEqual(await obs(), `Equipo del cliente: sistema DSC, batería anterior a ${anio - 2}.`);
+  // Si en este parte se cambió la batería, no se pregunta
+  await firmar("606", "906", "Recien Cambiada", "Teclado K32, se cambia batería agotada"); assert.strictEqual(await page.locator(".dlg-equipo").count(), 0);
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });

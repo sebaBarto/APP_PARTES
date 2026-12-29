@@ -2417,10 +2417,18 @@ test("Foto de un plano: detecta la hoja sobre la mesa, la endereza con las 4 esq
 test("Equipo del cliente: batería (cambio hecho vs. pedido, 18/24 meses) y sistema de alarma (Paradox, Ajax, DSC, Caddx; cambios de sistema) desde los partes", () => {
   const E = require(path.join(raiz, "equipo-utils.js"));
   // Batería: lo hecho sí; lo pendiente, lo recomendado o «batería baja» no
-  for (const t of ["Cambio de batería", "Se cambió la batería de la central", "se coloca batería nueva 12v 7a", "Batería baja, se cambió por una nueva", "se reemplazo bateria"]) assert.ok(E.cambioDeBateriaEn(t), t);
-  for (const t of ["Hay que cambiar la batería", "No se cambió la batería", "Presupuesto cambio de batería", "Revisar batería", "batería agotada", "Bateria baja"]) assert.ok(!E.cambioDeBateriaEn(t), t);
+  for (const t of ["Cambio de batería", "Se cambió la batería de la central", "se coloca batería nueva 12v 7a", "Batería baja, se cambió por una nueva", "se reemplazo bateria", "Se cambia batería agotada", "Se cambió la batería vieja"]) assert.ok(E.cambioDeBateriaEn(t), t);
+  for (const t of ["Hay que cambiar la batería", "No se cambió la batería", "No se cambia batería agotada", "Presupuesto cambio de batería", "Revisar batería", "batería agotada", "Bateria baja"]) assert.ok(!E.cambioDeBateriaEn(t), t);
   assert.deepStrictEqual(E.bateriaDeParte({ fecha: "2025-01-05", materiales: "Batería 12V 7Ah x1, PIR x2" }), { fecha: "2025-01-05", fuente: "materiales" });
   assert.strictEqual(E.bateriaDeParte({ fecha: "2025-01-05", tarea: "Cambio de batería" }).fuente, "pedido");
+  // Como la abrevia el catálogo; las pilas no cuentan
+  assert.strictEqual(E.bateriaDeParte({ fecha: "2025-01-05", materiales: "PIR x1, Bat. vapex 12V7Ah x1" }).fuente, "materiales");
+  for (const m of ["Pila AA x2", "Bat. litio CR123 3V x1", "Bat. CR123 3V x1, Fuente 12V x1"]) assert.strictEqual(E.bateriaDeParte({ fecha: "2025-01-05", materiales: m }), null, m);
+  // Lo que contesta el técnico en el cartel
+  const dicha = (bateria, extra) => { const r = E.bateriaDeParte({ fecha: "2026-12-28", observaciones: "Se colocó sirena\n" + E.textoEquipo({ bateria, ...extra }) }); return r && [r.fecha, r.fuente]; };
+  assert.deepStrictEqual([dicha("03/2025"), dicha("2025", { sistema: "DSC" }), dicha("anterior a 2024", { sistema: "DSC", comunicador: "NT-Link" }), dicha("", { sistema: "DSC" })],
+    [["2025-03-01", "tecnico"], ["2025-07-01", "tecnico_aprox"], ["2023-07-01", "tecnico_aprox"], null]);
+  assert.strictEqual(E.bateriaDeParte({ fecha: "2027-02-10", observaciones: E.textoEquipo({ bateria: "2027" }) }).fecha, "2027-02-10", "nunca queda en el futuro");
   // Niveles: 18 meses atención, 24 cambiarla
   const nivel = (f) => E.equipoDeCliente([{ fecha: f, materiales: "Batería 12V 7Ah x1" }], null, "2026-11-16").bateria;
   assert.deepStrictEqual([nivel("2025-06-01").nivel, nivel("2025-05-16").nivel, nivel("2024-11-17").nivel, nivel("2024-11-16").nivel], ["ok", "atencion", "atencion", "cambiar"]);

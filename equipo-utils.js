@@ -45,26 +45,34 @@
 
   // ---------- Batería ----------
   const BAT = "bater[ií]as?";
+  // En materiales el catálogo la abrevia: «Bat. vapex 12V7Ah x1». Solo con 12V: así no entran
+  // las pilas de los sensores inalámbricos.
+  const BAT_CATALOGO = /\bbat\b\.?[^,;\n]*\b12\s*v/;
   const BAT_SI = [
     new RegExp(`\\b(cambi\\w*|reemplaz\\w*|recambio|coloc\\w*|instal\\w*|puse|pusimos|se puso|se pone|nueva|repuse|repuso)\\b[^.;\\n]{0,25}\\b${BAT}\\b`),
     new RegExp(`\\b${BAT}\\b[^.;\\n]{0,15}\\b(nueva|nuevas|cambiada|cambiadas|reemplazada|reemplazadas|colocada)\\b`),
     new RegExp(`\\b${BAT}\\b[^.;\\n]{0,30}\\b(se cambi\\w*|se reemplaz\\w*|la cambi\\w*|la reemplac\\w*)`),
   ];
   // «Hay que cambiar la batería», «no se cambió la batería», «presupuesto de batería»…: no es un cambio hecho.
-  const BAT_NO = new RegExp(`\\b(no se|no|sin|falta|faltaria|hay que|habria que|hace falta|necesita|requiere|recomend\\w*|sugier\\w*|cotiz\\w*|presupuest\\w*|pendiente|proxima|probar|revisar|controlar|medir)\\b[^.;\\n]{0,25}\\b${BAT}\\b|\\b${BAT}\\b[^.;\\n]{0,10}\\b(baja|agotada|descargada|vieja|hinchada)\\b(?![^.;\\n]{0,25}\\b(cambi|reemplaz))`);
+  const BAT_NO = new RegExp(`\\b(no se|no|sin|falta|faltaria|hay que|habria que|hace falta|necesita|requiere|recomend\\w*|sugier\\w*|cotiz\\w*|presupuest\\w*|pendiente|proxima|probar|revisar|controlar|medir)\\b[^.;\\n]{0,25}\\b${BAT}\\b`);
+  const BAT_FLOJA = new RegExp(`\\b${BAT}\\b[^.;\\n]{0,10}\\b(baja|agotada|descargada|vieja|hinchada)\\b(?![^.;\\n]{0,25}\\b(cambi|reemplaz))`);
+  // «Se cambia batería agotada» sí es un cambio hecho, aunque diga agotada.
+  const BAT_HECHO = new RegExp(`\\b(se (cambi|reemplaz)(o|a|aron|an)|cambie|cambiamos|reemplace)\\b[^.;\\n]{0,15}\\b${BAT}\\b`);
   function cambioDeBateriaEn(texto) {
     const t = sinAcentos(texto);
     if (!new RegExp(BAT).test(t)) return false;
     // Se revisa cada frase por separado.
-    return t.split(/[.;\n]+/).some((f) => BAT_SI.some((r) => r.test(f)) && !BAT_NO.test(f));
+    return t.split(/[.;\n]+/).some((f) => BAT_SI.some((r) => r.test(f)) && !BAT_NO.test(f) && (BAT_HECHO.test(f) || !BAT_FLOJA.test(f)));
   }
   // De un parte: { fecha, fuente: "materiales" | "hecho" | "pedido" | "instalacion" } o null.
   function bateriaDeParte(p) {
     if (!p || !p.fecha) return null;
     const mats = sinAcentos(p.materiales || "");
-    if (new RegExp(`\\b${BAT}\\b`).test(mats)) return { fecha: p.fecha, fuente: "materiales" };
+    if (new RegExp(`\\b${BAT}\\b`).test(mats) || BAT_CATALOGO.test(mats)) return { fecha: p.fecha, fuente: "materiales" };
     if (cambioDeBateriaEn(p.observaciones)) return { fecha: p.fecha, fuente: "hecho" };
     if (p.es_instalacion) return { fecha: p.fecha, fuente: "instalacion" };
+    const dicha = equipoDeclarado(p).bateria;
+    if (dicha) return { fecha: dicha.fecha > p.fecha ? p.fecha : dicha.fecha, fuente: dicha.aproximada ? "tecnico_aprox" : "tecnico" };
     if (cambioDeBateriaEn(p.tarea) || /^\s*(cambio|reemplazo|recambio)\s+(de\s+)?bater/.test(sinAcentos(p.tarea))) return { fecha: p.fecha, fuente: "pedido" };
     return null;
   }
@@ -82,16 +90,19 @@
     return r.some((x) => x.marca === "Hikvision") && !/\bajax\b/.test(t) ? r.filter((x) => x.marca !== "Ajax") : r;
   }
   // Lo que contesta el técnico en el cartel del parte queda como un renglón en Observaciones:
-  // «Equipo del cliente: sistema Paradox, comunicador CityMesh.» Es un dato firme.
-  function textoEquipo({ sistema, comunicador }) {
-    const partes = [sistema && `sistema ${sistema}`, comunicador && `comunicador ${comunicador}`].filter(Boolean);
+  // «Equipo del cliente: sistema Paradox, comunicador CityMesh, batería de 03/2025.» Es un dato firme.
+  // bateria: "03/2025", "2025" (sin mes) o "anterior a 2024".
+  function textoEquipo({ sistema, comunicador, bateria }) {
+    const partes = [sistema && `sistema ${sistema}`, comunicador && `comunicador ${comunicador}`, bateria && `batería ${/^\d/.test(bateria) ? "de " : ""}${bateria}`].filter(Boolean);
     return partes.length ? `Equipo del cliente: ${partes.join(", ")}.` : "";
   }
   function equipoDeclarado(p) {
-    const m = sinAcentos(p && p.observaciones).match(/equipo del cliente: (?:sistema ([^,.\n]+))?(?:, )?(?:comunicador ([^,.\n]+))?\./);
+    const m = sinAcentos(p && p.observaciones).match(/equipo del cliente: (?:sistema ([^,.\n]+))?(?:, )?(?:comunicador ([^,.\n]+))?(?:, )?(?:bateria (?:de (?:(\d{2})\/)?(\d{4})|anterior a (\d{4})))?\./);
     if (!m) return {};
     const de = (lista, v) => v && lista.find((x) => sinAcentos(x) === v.trim());
-    return { sistema: m[1] ? de(EQUIPO_MARCAS, m[1]) || "Otro" : "", comunicador: de(Object.keys(COMUNICADORES), m[2]) || "" };
+    return { sistema: m[1] ? de(EQUIPO_MARCAS, m[1]) || "Otro" : "", comunicador: de(Object.keys(COMUNICADORES), m[2]) || "",
+      // Sin el mes se toma la mitad del año; «anterior a 2024», la mitad de 2023.
+      bateria: m[4] ? { fecha: `${m[4]}-${m[3] || "07"}-01`, aproximada: !m[3] } : m[5] ? { fecha: `${m[5] - 1}-07-01`, aproximada: true } : null };
   }
   // ¿El parte es de una alarma? (cámaras, porteros y cocheras solos no lo son)
   const ES_ALARMA = /\b(alarmas?|central(es)?|teclados?|zonas?|sirenas?|magneticos?|mg|sensor(es)?|infrarrojos?|pir|barreras?|monitoreo|abonado|comunicador|gprs|chip|city ?mesh|nt ?link|nanocomm?|reporta(ndo)?|(falso )?disparos?|hub|panico|particion(es)?|z\d{1,2})\b/;
@@ -193,7 +204,7 @@
     if (meses >= EQUIPO_BATERIA_ATENCION) return "atencion";
     return "ok";
   }
-  const FUENTE_BATERIA = { materiales: "materiales del parte", hecho: "lo que se hizo en el parte", pedido: "lo que se pidió en el parte", instalacion: "instalación", oficina: "cargado por la oficina" };
+  const FUENTE_BATERIA = { materiales: "materiales del parte", hecho: "lo que se hizo en el parte", pedido: "lo que se pidió en el parte", instalacion: "instalación", oficina: "cargado por la oficina", tecnico: "fecha que vio el técnico", tecnico_aprox: "fecha aproximada que dio el técnico" };
 
   // partes: los del cliente (cualquier orden). manual: lo que cargó la oficina { sistema, sistema_fecha, sistema_por, bateria_fecha, bateria_por, nota }.
   function equipoDeCliente(partes, manual, hoy) {
