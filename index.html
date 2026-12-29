@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#101820">
-<meta name="app-version" content="5.23.0">
+<meta name="app-version" content="5.23.1">
 <meta name="description" content="Digitalizador de partes técnicos de servicio">
 <title>Servicio Técnico SAT</title>
 <link rel="manifest" href="manifest.json">
@@ -24,14 +24,16 @@
       localStorage.setItem("ajustes_app", JSON.stringify(a));
       localStorage.setItem("skin_v4_aplicado", "1");
     }
-    // Versión 5.23: Vidrio pasa a ser el tema por defecto (una sola vez). Quien
-    // había elegido Día, Noche, Alto contraste o Automático conserva lo suyo.
-    if (!localStorage.getItem("tema_vidrio_aplicado")) {
-      if (!a.tema || a.tema === "clasico") {
-        a.tema = a.estiloInicio === "clasico" ? "clasico" : "vidrio";
+    // Versión 5.23.1: Vidrio se activa una sola vez en todos los celulares, aunque
+    // hubieran elegido otro tema. Queda afuera Alto contraste (se usa para leer al
+    // sol). Después cada uno puede volver al suyo desde Ajustes y queda así.
+    if (!localStorage.getItem("tema_vidrio_todos")) {
+      if (a.tema !== "contraste") {
+        a.tema = "vidrio";
+        a.estiloInicio = "nuevo";
         localStorage.setItem("ajustes_app", JSON.stringify(a));
       }
-      localStorage.setItem("tema_vidrio_aplicado", "1");
+      localStorage.setItem("tema_vidrio_todos", "1");
     }
     var t = a.tema || "vidrio";
     // "Vidrio" es el modo noche con paneles translúcidos encima; existe solo en el estilo nuevo
