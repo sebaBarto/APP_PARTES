@@ -80,9 +80,9 @@ test("bajas: el panel lista y actualiza solo con permiso", async () => {
   assert.strictEqual((await llamar(B.manejarAdmin, { method: "GET" }, { nombre: "Otro", rol: "tecnico" }, gh, null, deps)).status, 403);
   const l = await llamar(B.manejarAdmin, { method: "GET" }, admin, gh, null, deps);
   assert.ok(l.data.length === 1 && !("clave" in l.data[0]));
-  const r = await llamar(B.manejarAdmin, { method: "POST" }, admin, gh, { accion: "actualizar_baja", id: l.data[0].id, estado: "en_gestion", retiro: "coordinar", nota: "Llamar" }, deps);
-  assert.strictEqual(r.data.baja.estado, "en_gestion"); assert.match(r.data.baja.historial.at(-1).texto, /En gestión.*a coordinar.*Llamar/);
-  assert.strictEqual((await llamar(B.manejarAdmin, { method: "POST" }, admin, gh, { accion: "actualizar_baja", id: "no", estado: "nueva", retiro: "", nota: "" }, deps)).status, 404);
+  const r = await llamar(B.manejarAdmin, { method: "POST" }, admin, gh, { accion: "actualizar_baja", id: l.data[0].id, estado: "en_gestion", nota: "Llamar" }, deps);
+  assert.strictEqual(r.data.baja.estado, "en_gestion"); assert.match(r.data.baja.historial.at(-1).texto, /En gestión.*Llamar/);
+  assert.strictEqual((await llamar(B.manejarAdmin, { method: "POST" }, admin, gh, { accion: "actualizar_baja", id: "no", estado: "nueva", nota: "" }, deps)).status, 404);
 });
 test("bajas: cliente con varias direcciones: van solo las que cargó y las demás siguen", async () => {
   const gh = preparar();
@@ -136,4 +136,23 @@ test("bajas: la oficina confirma el N°, y al cliente nunca se le informa", asyn
   B._padron.leer = async () => { throw new Error("caída"); };
   const c = await adm(); assert.strictEqual(c.status, 200); assert.strictEqual(c.data[0].cruce[0].estado, "sin_listado");
   B._padron.leer = async () => PADRON;
+});
+test("bajas: se finaliza con todos los pasos resueltos y el mail final sale una sola vez", async () => {
+  const gh = preparar(), admin = { nombre: "Norma", rol: "admin" }, adm = (body) => llamar(B.manejarAdmin, { method: body ? "POST" : "GET" }, admin, gh, body, {});
+  await post(gh, { motivo: "El precio", varias: true, cuentas: [{ domicilio: "San Luis 100" }, { domicilio: "Mitre 200" }] });
+  assert.strictEqual(enviados.find((m) => m.tipo === "baja_sat").datos.llamar, true);
+  const x = (await adm()).data[0], fin = { accion: "actualizar_baja", id: x.id, estado: "finalizada", nota: "" }; assert.strictEqual(x.llamar, true); enviados = [];
+  const paso = (cuenta, p, valor) => adm({ accion: "paso_baja", id: x.id, cuenta, paso: p, valor });
+  assert.strictEqual((await paso(0, "constructor", "hecho")).status, 400); assert.strictEqual((await paso(9, "s24", "hecho")).status, 404);
+  const u = await paso(0, "s24", "hecho"); assert.deepStrictEqual([u.data.baja.estado, u.data.baja.cuentas[0].pasos.s24.valor, u.data.baja.cuentas[0].pasos.s24.por], ["en_gestion", "hecho", "Norma"]);
+  assert.ok(!(await paso(0, "s24", "")).data.baja.cuentas[0].pasos.s24);
+  for (const i of [0, 1]) for (const p of ["sistema", "s24", "chip", "nube", "retiro"]) if (!(i && p === "retiro")) await paso(i, p, p === "nube" ? "no" : "hecho");
+  const f = await adm(fin); assert.strictEqual(f.status, 409); assert.match(f.data.error, /Retiro de equipos \(Mitre 200\)/); assert.strictEqual(enviados.length, 0);
+  await paso(1, "retiro", "no");
+  mailAnda = false; const g = await adm(fin); assert.deepStrictEqual([g.data.baja.estado, g.data.mail, g.data.baja.mails.final], ["finalizada", false, false]);
+  mailAnda = true; assert.strictEqual((await adm({ accion: "mail_final_baja", id: x.id })).data.mail, true);
+  assert.strictEqual((await adm({ accion: "mail_final_baja", id: x.id })).status, 409); assert.strictEqual((await paso(0, "s24", "")).status, 409);
+  await adm({ ...fin, estado: "en_gestion" }); await adm(fin);
+  assert.deepStrictEqual(enviados.map((m) => [m.tipo, m.datos.para]), [["baja_final", "laura@mail.com"], ["baja_final", "laura@mail.com"]]); // el que falló y el que salió
+  assert.ok(!JSON.stringify(enviados).includes("pasos"));
 });
