@@ -9330,3 +9330,31 @@ test("Tareas: avatares dibujados (piloto, vikingo, princesa, monstruo, robot)", 
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Tema Vidrio: se elige en Ajustes, sobrevive al reabrir, tiñe la luz por sección y al salir no deja rastro", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.goto(base + "/");
+  await page.waitForTimeout(500);
+  const raizHtml = () => page.evaluate(() => { const d = document.documentElement.dataset; return [d.theme || "", d.vidrio || "", d.inicio]; });
+  const elegir = (t) => page.evaluate((x) => document.querySelector(`#ajusteTemas [data-tema="${x}"]`).click(), t);
+  // Desde el skin clásico pasa solo al nuevo, que es donde existe el vidrio
+  await page.evaluate(() => { const a = leerAjustes(); a.estiloInicio = "clasico"; guardarAjustes(a); aplicarEstiloInicio(); });
+  await elegir("vidrio");
+  assert.deepStrictEqual(await raizHtml(), ["night", "si", "nuevo"]);
+  await page.reload();
+  await page.waitForTimeout(500);
+  assert.deepStrictEqual(await raizHtml(), ["night", "si", "nuevo"], "se aplica al reabrir");
+  const luz = (p) => page.evaluate((x) => { showScreen(x); return getComputedStyle(document.getElementById("app")).getPropertyValue("--luz-1").trim(); }, p);
+  assert.notStrictEqual(await luz("home"), await luz("dashboard"), "cada sección tiene su luz");
+  assert.match(await page.evaluate(() => getComputedStyle(document.getElementById("notasModalOverlay")).backdropFilter), /blur/);
+  assert.ok(fs.existsSync(path.join(raiz, "assets/fondos/ciudad-noche.webp")), "la imagen de fondo existe");
+  assert.match(fs.readFileSync(path.join(raiz, "sw.js"), "utf8"), /ciudad-noche\.webp/, "la imagen queda guardada para usar sin señal");
+  const verImagen = (p) => page.evaluate((x) => { showScreen(x); return Number(getComputedStyle(document.getElementById("app"), "::after").opacity); }, p);
+  assert.strictEqual(await verImagen("login"), 1);
+  assert.strictEqual(await verImagen("form"), 0, "sin imagen donde se cargan datos");
+  await elegir("night");
+  assert.deepStrictEqual(await raizHtml(), ["night", "", "nuevo"]);
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById("app"), "::before").content), "none", "sin luz fuera del tema Vidrio");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});

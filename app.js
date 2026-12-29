@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.22.1";
+const APP_VERSION = "5.23.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -8690,6 +8690,9 @@ function guardarAjustes(ajustes) {
 }
 function aplicarTema() {
   let t = leerAjustes().tema;
+  // "Vidrio" es el modo noche con paneles translúcidos encima
+  if (t === "vidrio") { document.documentElement.setAttribute("data-vidrio", "si"); t = "night"; }
+  else document.documentElement.removeAttribute("data-vidrio");
   if (t === "auto") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "night" : "day";
   if (t === "night" || t === "day" || t === "contraste") document.documentElement.setAttribute("data-theme", t);
   else document.documentElement.removeAttribute("data-theme");
@@ -8752,8 +8755,10 @@ document.querySelectorAll("#ajusteTemas .ajuste-tema-chip").forEach((chip) => {
   chip.addEventListener("click", () => {
     const aj = leerAjustes();
     aj.tema = chip.dataset.tema;
+    if (aj.tema === "vidrio") aj.estiloInicio = "nuevo"; // el vidrio existe solo en el skin nuevo
     guardarAjustes(aj);
     aplicarTema();
+    aplicarEstiloInicio();
     renderAjustes();
   });
 });

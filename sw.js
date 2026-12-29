@@ -1,6 +1,6 @@
 // Versión del caché: subir este número cada vez que se publican cambios
 // importantes fuerza a los celulares a descartar la copia vieja.
-const CACHE_NAME = "parte-tecnico-v330";
+const CACHE_NAME = "parte-tecnico-v331";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const APP_SHELL = [
   "./manifest.json",
   "./icons/icon.svg",
   "./icons/logo.png",
+  "./assets/fondos/ciudad-noche.webp",
   "./sims-utils.js",
   "./stock-utils.js",
   "./tablero-stock.js",

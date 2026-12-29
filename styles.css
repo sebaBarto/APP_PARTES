@@ -4258,3 +4258,157 @@ label.veh-herr-item:has(input:checked) { border-color: #F5A623; background: #FFF
 .pd-resena-nada { font-size: 13px; opacity: .8; margin-bottom: 10px; }
 .pd-resena:disabled { opacity: .5; cursor: not-allowed; }
 .pd-resena-pie { display: flex; justify-content: space-between; gap: 10px; }
+
+/* =====================================================================
+   TEMA "VIDRIO" (Ajustes > Apariencia). Usa todas las reglas del modo
+   noche (data-theme="night") y encima cambia solo las superficies
+   (data-vidrio="si"): paneles translúcidos en capas sobre una luz
+   ambiental que toma el color de cada sección.
+   El desenfoque real (caro en celulares viejos) va únicamente en lo que
+   flota sobre contenido; las tarjetas son translúcidas sin desenfoque,
+   porque la luz de atrás ya es difusa y se ve igual.
+   ===================================================================== */
+html[data-inicio="nuevo"][data-vidrio] {
+  --sat-fondo: #12110F; --sat-sup: rgba(255,255,255,.075); --sat-sup2: rgba(255,255,255,.08); --sat-borde: rgba(255,255,255,.17);
+  --sat-texto: #F6F4EF; --sat-tenue: #C6C1B7;
+  --vd-flota: rgba(33,31,28,.74);
+  --vd-filo: inset 0 1px 0 rgba(255,255,255,.17), 0 10px 26px -14px rgba(0,0,0,.7);
+  --luz-1: 255,178,40; --luz-2: 62,112,190;
+}
+/* Color de la luz según la sección */
+html[data-vidrio] .app:has(:is(#screen-dashboards-menu, #screen-dashboard, #screen-dashboard-financiero, #screen-dashboard-vehiculos, #screen-dashboard-herramientas, #screen-dashboard-sims, #screen-tablero-stock)[data-active="true"]) { --luz-1: 23,170,165; --luz-2: 210,140,40; }
+html[data-vidrio] .app:has(:is(#screen-guardias, #screen-cronograma, #screen-mapa, #screen-sims, #screen-sim-registro, #screen-sim-detalle)[data-active="true"]) { --luz-1: 60,130,225; --luz-2: 200,140,45; }
+html[data-vidrio] .app:has(:is(#screen-vehiculos, #screen-vehiculo-detalle, #screen-done)[data-active="true"]) { --luz-1: 50,165,95; --luz-2: 200,145,45; }
+html[data-vidrio] .app:has(:is(#screen-notas, #screen-emergencia)[data-active="true"]) { --luz-1: 226,82,58; --luz-2: 80,90,170; }
+html[data-vidrio] .app:has(:is(#screen-consultas, #screen-comodato-form, #screen-comodato-firma, #screen-credencial)[data-active="true"]) { --luz-1: 118,104,215; --luz-2: 215,150,45; }
+
+/* La luz va con z-index negativo y el fondo sólido queda en <html>: aislar .app
+   cambiaría el orden de los carteles que se abren encima. */
+html[data-inicio="nuevo"][data-vidrio] body, html[data-inicio="nuevo"][data-vidrio] .app { background: transparent !important; }
+html[data-inicio="nuevo"][data-vidrio] .app::before {
+  content: ""; position: absolute; inset: -18%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(46% 34% at 82% 20%, rgba(var(--luz-1),.50), rgba(var(--luz-1),0) 100%),
+    radial-gradient(52% 38% at 14% 52%, rgba(var(--luz-2),.44), rgba(var(--luz-2),0) 100%),
+    radial-gradient(54% 32% at 78% 88%, rgba(var(--luz-1),.30), rgba(var(--luz-1),0) 100%);
+  animation: vd-deriva 26s ease-in-out infinite alternate; will-change: transform;
+}
+@keyframes vd-deriva { from { transform: translate3d(-3%,-2%,0); } to { transform: translate3d(4%,3%,0); } }
+@media (prefers-reduced-motion: reduce) { html[data-inicio="nuevo"][data-vidrio] .app::before { animation: none; } }
+
+html[data-inicio="nuevo"][data-vidrio] .app :is(.screen, .review-scroll, .action-bar) { background: transparent !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .screen {
+  --t-bg: rgba(255,255,255,.075) !important; --t-bd: rgba(255,255,255,.17) !important; --t-fg: #F6F4EF !important; --t-ic: #C6C1B7 !important; --t-press: rgba(255,255,255,.15) !important;
+}
+
+/* Capa 1: barra y tarjetas */
+html[data-inicio="nuevo"][data-vidrio] .topbar { background: rgba(10,9,9,.46); border-bottom: 1px solid rgba(255,192,51,.6); box-shadow: 0 8px 24px -12px rgba(0,0,0,.6); }
+html[data-inicio="nuevo"][data-vidrio] :is(.topbar-status, .topbar-ajustes) { border-color: rgba(255,255,255,.2) !important; border-radius: 10px !important; }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.card, .panel-tile:not(.tile-servicios):not(.tile-servicios-pendientes), .servicio-card, .historial-card, .crono-tarea-card, .dash-card, .dash-chart-wrap, .dash-hero, .dash-tile, .dash-mix, .sim-card, .guardia-proximo-card, .guardia-actual-wrap, .ajuste-fila, .form-seccion, .parte-seccion, .ficha-bloque, .proximo-service, .mosaico-fila, .pd-sec) {
+  border-radius: 16px !important; box-shadow: var(--vd-filo) !important;
+}
+/* Capa 2: lo que va apoyado dentro de una tarjeta */
+html[data-inicio="nuevo"][data-vidrio] .app :is(.field-input, .btn-secondary, .btn-ghost, .check-instalacion, .ajuste-tema-chip, .hist-periodo-chip, .stock-periodo-chip, .nota-tab-chip, .crono-dia-chip, .semaforo-chip, .discount-chip, .proximo-accion, .dash-periodo-tabs > button) { border-radius: 11px !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .field-input { background-color: rgba(0,0,0,.26) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .field-input::placeholder { color: #ABA69C; }
+html[data-inicio="nuevo"][data-vidrio] .app select option { background: #23211E; color: #F6F4EF; }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.btn-secondary, .btn-ghost, .proximo-accion) { background: rgba(255,255,255,.07) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .btn-primary:not(:disabled) { background: linear-gradient(180deg, #FFD36B, #FFC033 45%, #F5AE17) !important; }
+
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service:not(.hidden) { border-radius: 16px !important; box-shadow: var(--vd-filo), 0 0 34px -10px rgba(255,192,51,.5) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-accion { border-radius: 11px !important; background: rgba(255,255,255,.07) !important; }
+
+/* Capa 3: lo que flota sobre contenido (acá sí, desenfoque real) */
+html[data-inicio="nuevo"][data-vidrio] :is(.modal-overlay, .cq-datos-capa, #notasModalOverlay, #avisoInicioOverlay, #recordatorioTestOverlay, #parteDetalleModalOverlay) { background: rgba(8,8,8,.45) !important; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+html[data-inicio="nuevo"][data-vidrio] .modal-caja,
+html[data-inicio="nuevo"][data-vidrio] :is(#notasModalOverlay, #avisoInicioOverlay, #recordatorioTestOverlay, #parteDetalleModalOverlay) > div {
+  background: rgba(38,35,31,.86) !important; border: 1px solid rgba(255,255,255,.2) !important; border-radius: 20px !important; color: #F6F4EF;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 24px 60px -16px rgba(0,0,0,.8) !important;
+}
+html[data-inicio="nuevo"][data-vidrio] .app .cliente-sugerencias-list { background-color: #2A2723 !important; border-radius: 14px !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .historial-seleccion-bar { background-color: #2A2723 !important; }
+html[data-inicio="nuevo"][data-vidrio] .app #screen-form .parte-pasos { background: var(--vd-flota); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+
+/* Quien pidió menos transparencia en el celular recibe paneles sólidos */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-inicio="nuevo"][data-vidrio] { --sat-sup: #23211E; --sat-sup2: #2D2A26; }
+  html[data-inicio="nuevo"][data-vidrio] .app .screen { --t-bg: #23211E !important; }
+  html[data-inicio="nuevo"][data-vidrio] .app::before { display: none; }
+}
+
+/* ---------- Vidrio: imagen a pantalla completa, cuadrícula de 8 y escala tipográfica ----------
+   Espacios: 8 / 16 / 24 / 32 (4 solo entre un título y su bajada).
+   Letra: 12 nota · 14 apoyo · 16 texto · 20 título de tarjeta · 24 sección · 32 pantalla · 40 cifra.
+   Jerarquía: un solo bloque amarillo lleno por pantalla, el de la próxima acción. */
+html[data-inicio="nuevo"][data-vidrio] {
+  --e1: 8px; --e2: 16px; --e3: 24px; --e4: 32px;
+  --l-nota: 12px; --l-apoyo: 14px; --l-texto: 16px; --l-tarjeta: 20px; --l-seccion: 24px; --l-pantalla: 32px; --l-cifra: 40px;
+}
+/* Imagen: nítida en el ingreso, apagada en el inicio, ausente donde se trabaja */
+html[data-inicio="nuevo"][data-vidrio] .app::after {
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: 0;
+  background: url("assets/fondos/ciudad-noche.webp") center 72% / cover no-repeat;
+}
+html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-login[data-active="true"])::after { opacity: 1; }
+html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-login[data-active="true"])::before { opacity: .3; }
+html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-home[data-active="true"])::after { opacity: .5; }
+html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-home[data-active="true"])::before { opacity: .7; }
+html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-login[data-active="true"]) .topbar { background: transparent; border-color: transparent; box-shadow: none; }
+html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-login[data-active="true"]) .topbar-brand { visibility: hidden; }
+
+/* Ingreso: marca y saludo arriba, formulario al alcance del pulgar */
+html[data-inicio="nuevo"][data-vidrio] .app #screen-login { padding: var(--e2) var(--e3) var(--e2); overflow-y: auto; background: linear-gradient(180deg, rgba(8,9,14,0) 45%, rgba(8,9,14,.72) 72%) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .login-wrap { flex: 1 0 auto; gap: var(--e1); }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .login-logo { width: 128px; margin: 0 0 var(--e3) -8px; }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .login-saludo { font-size: var(--l-cifra); line-height: 40px; }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .login-title { font-size: var(--l-texto); line-height: 24px; margin: 0 0 var(--e3); color: #E4E0D8; }
+html[data-inicio="nuevo"][data-vidrio] #screen-login #loginTecnicoSelect { margin-top: auto; }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .login-input { min-height: 56px; background-color: rgba(18,18,22,.62) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+html[data-inicio="nuevo"][data-vidrio] #screen-login :is(.app-version, .app-footer-credit) { color: #C6C1B7 !important; opacity: 1; font-size: var(--l-nota); }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .app-version { margin: 0; }
+html[data-inicio="nuevo"][data-vidrio] #screen-login .app-footer-credit { position: static; text-align: center; margin: var(--e1) 0 0; }
+
+/* Cuadrícula de 8 */
+html[data-inicio="nuevo"][data-vidrio] .topbar { padding-left: var(--e2); padding-right: var(--e2); }
+html[data-inicio="nuevo"][data-vidrio] .app .screen > .review-scroll { padding: var(--e1) var(--e2) var(--e3); }
+html[data-inicio="nuevo"][data-vidrio] .app .screen:not(#screen-login) > .action-bar { padding-left: var(--e2); padding-right: var(--e2); }
+html[data-inicio="nuevo"][data-vidrio] .app #screen-form .parte-pasos { margin: 0 calc(-1 * var(--e2)) var(--e2); padding: var(--e1) var(--e2); }
+html[data-inicio="nuevo"][data-vidrio] .app .panel-tiles.panel-tiles-grid { gap: var(--e1); }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.parte-seccion, .dash-tile, .dash-mix, .dash-hero, .card, .ficha-bloque) { padding: var(--e2); }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.parte-seccion, .dash-hero, .dash-mix, .ficha-bloque) { margin-bottom: var(--e2); }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.historial-card, .servicio-card, .sim-card) { margin-bottom: var(--e1); }
+html[data-inicio="nuevo"][data-vidrio] .app .ajuste-seccion { margin: var(--e4) 0 var(--e1) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.ajuste-temas, .ajuste-tamanos) { gap: var(--e1); }
+html[data-inicio="nuevo"][data-vidrio]:not([data-botones="grandes"]) .app #screen-form .field-input:not(textarea):not([type="checkbox"]):not([type="radio"]) { min-height: 48px; }
+html[data-inicio="nuevo"][data-vidrio] .app .btn-primary { min-height: 56px; }
+
+/* Escala tipográfica */
+html[data-inicio="nuevo"][data-vidrio] .app .screen .review-eyebrow { font-size: var(--l-pantalla) !important; line-height: 40px !important; margin: var(--e2) 0 !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .screen .review-eyebrow ~ .review-eyebrow { font-size: var(--l-seccion) !important; line-height: 32px !important; margin: var(--e4) 0 var(--e1) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.parte-seccion-titulo, .ajuste-seccion) { font-size: var(--l-tarjeta) !important; line-height: 24px; }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.historial-card-cliente, .sv-n-cliente, .crono-n-cliente) { font-size: var(--l-tarjeta) !important; line-height: 24px; }
+html[data-inicio="nuevo"][data-vidrio] .app .field-label { font-size: var(--l-apoyo) !important; line-height: 16px; }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.ajuste-nota, .hint-text) { font-size: var(--l-apoyo); line-height: 20px; color: var(--sat-tenue); }
+html[data-inicio="nuevo"][data-vidrio] .app :is(.btn:not(.btn-small)) { font-size: var(--l-tarjeta) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .btn-small { font-size: var(--l-texto) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .dash-tile .dash-tile-num { font-size: var(--l-pantalla); line-height: 40px; }
+
+/* Inicio: 1) próximo servicio  2) Servicios Técnicos  3) el resto */
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service:not(.hidden) { margin: var(--e1) 0 var(--e3); background: rgba(24,22,20,.58) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-main { padding: var(--e2) var(--e2) var(--e1); }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-titulo { font-size: var(--l-apoyo) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-cuando { font-size: var(--l-texto) !important; border-radius: 8px !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-cliente { font-size: var(--l-pantalla) !important; line-height: 32px; margin-top: var(--e1) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-donde { font-size: var(--l-texto) !important; line-height: 24px; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-tarea:not(:empty) { margin-top: var(--e1); padding: var(--e1) var(--e2); border-radius: 0 8px 8px 0; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-empezar { width: calc(100% - 32px); margin: var(--e1) var(--e2); }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service-acciones { padding: 0 var(--e2) var(--e2); gap: var(--e1); }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .panel-tile:not(.tile-servicios) { min-height: 64px; padding: var(--e1) var(--e2) !important; background: rgba(30,29,30,.55) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .panel-tile-label { font-size: var(--l-texto) !important; line-height: 20px; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home .tile-servicios .panel-tile-label { font-size: var(--l-seccion) !important; line-height: 24px; }
+/* Con un servicio por delante, el amarillo lleno queda para "Empezar parte" */
+html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .panel-tile.tile-servicios { background: rgba(120,88,24,.72) !important; color: #FFF6E0 !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios :is(.panel-tile-label, .panel-tile-resumen, .panel-tile-icon-badge) { color: #FFF6E0 !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios svg { stroke: #FFC033 !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios .panel-tile-progreso { background: rgba(255,255,255,.22) !important; }
+html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios .panel-tile-progreso > span { background: #FFC033; }
