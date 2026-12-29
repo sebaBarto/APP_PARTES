@@ -8,7 +8,7 @@ let srv, url, br, monitoreo = true; const pedidos = [];
 test.before(async () => {
   srv = http.createServer((q, s) => {
     const p = q.url.split("?")[0];
-    if (p.startsWith("/api/")) { let b = ""; q.on("data", (c) => (b += c)).on("end", () => { const a = JSON.parse(b); pedidos.push(a.accion); s.setHeader("Content-Type", "application/json"); s.end(JSON.stringify(a.accion === "login" ? { pase: "x" } : a.accion === "datos" ? { ...base, monitoreo, abonado: monitoreo ? "12" : "" } : { ok: true, pedido: { tipo: "pedido", id: "1", tarea: a.tarea, estado: "recibido", creado_en: "2026-12-01T10:00:00Z" } })); }); return; }
+    if (p.startsWith("/api/")) { let b = ""; q.on("data", (c) => (b += c)).on("end", () => { const a = JSON.parse(b || "{}"); pedidos.push(a.accion); s.setHeader("Content-Type", "application/json"); s.end(JSON.stringify(a.accion === "login" ? { pase: "x" } : a.accion === "datos" ? { ...base, monitoreo, abonado: monitoreo ? "12" : "" } : { ok: true, pedido: { tipo: "pedido", id: "1", tarea: a.tarea, estado: "recibido", creado_en: "2026-12-01T10:00:00Z" } })); }); return; }
     const f = path.join(raiz, p); if (!fs.existsSync(f)) { s.statusCode = 404; return s.end(); }
     s.setHeader("Content-Type", { ".html": "text/html", ".png": "image/png" }[path.extname(f)] || "application/octet-stream"); fs.createReadStream(f).pipe(s);
   });
@@ -33,6 +33,13 @@ test("pedir un service funciona después de pasar por Avisos, y Atrás vuelve a 
   await p.click(".cab-acc [data-pedir]"); await p.fill("#psTarea", "La alarma suena sola");
   pedidos.length = 0; await p.click("#fPedir button[type=submit]"); await p.waitForSelector("#fPedir .ok-box");
   assert.deepStrictEqual(pedidos, ["pedir_service"]); assert.deepStrictEqual(p.errores, []);
+});
+test("desde Tu cuenta se pide la baja con los datos cargados y sin datos en la dirección", async () => {
+  const p = await entrar(); await p.evaluate(() => { document.querySelectorAll(".vista").forEach((v) => v.classList.toggle("on", v.id === "vCuenta")); });
+  if (process.env.FOTOS) await p.waitForTimeout(900), await p.screenshot({ path: path.join(process.env.FOTOS, "8-misat.png"), fullPage: true });
+  await p.click("#bBaja"); await p.waitForURL("**/baja.html");
+  assert.deepStrictEqual([await p.inputValue("#nombre"), await p.inputValue("#domicilio_0"), await p.inputValue("#cliente_0"), await p.inputValue("#telefono")], ["Pérez Juan", "San Martín 1, Rosario", "7117", "3415551234"]);
+  assert.strictEqual(await p.evaluate(() => sessionStorage.getItem("sat-baja")), null);
 });
 test("el nombre se muestra sin las aclaraciones internas", () => {
   assert.strictEqual(nombreVisible("Acuña Graciela (Seivane)"), "Acuña Graciela"); assert.strictEqual(nombreVisible("ABI -  Hiskin Sergio"), "ABI - Hiskin Sergio"); assert.strictEqual(nombreVisible("(x)"), "(x)");

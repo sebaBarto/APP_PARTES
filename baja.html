@@ -238,6 +238,11 @@
     } finally { b.disabled = false; b.textContent = "Pedir la baja"; }
   });
   $("imprimir").addEventListener("click", () => print());
+  // Viene de Mi SAT: los datos ya cargados pasan por la sesión del navegador (nunca por la dirección) y se usan una vez.
+  try {
+    const m = JSON.parse(sessionStorage.getItem("sat-baja") || "null"); sessionStorage.removeItem("sat-baja");
+    if (m && m.domicilio) { $("nombre").value = m.nombre || ""; $("telefono").value = m.telefono || ""; cuentas = [{ domicilio: String(m.domicilio), numero_cliente: String(m.numero_cliente || "") }]; pintarCuentas(); }
+  } catch (e) { /* sin datos: completa a mano */ }
   traer().catch(() => {});
 })();
 </script>

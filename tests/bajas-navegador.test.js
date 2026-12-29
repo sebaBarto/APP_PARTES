@@ -51,7 +51,7 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   for (const [k, v] of Object.entries({ nombre: "Panadería Ejemplo", doc: "30-11122233-4", domicilio_0: "Calle Ejemplo 1250, Rosario", telefono: "341 555 0142", email: "laura@mail.com" })) await p.fill("#" + k, v);
   await p.check('[name=varias][value="si"]'); assert.strictEqual(await p.inputValue("#domicilio_0"), "Calle Ejemplo 1250, Rosario");
   await p.click("#agregar"); await p.fill("#domicilio_1", "Mitre 200, Rosario"); await p.fill("#cliente_1", "8185");
-  await p.click("#agregar"); await p.click('[data-quitar="2"]'); assert.strictEqual(await p.locator(".cuenta").count(), 2); await p.check('[name=monitoreo][value="otra"]'); await p.fill("#monitoreo_hasta", "2026-12-31"); await p.selectOption("#motivo", "Me mudo"); await p.check("#acepta");
+  await p.click("#agregar"); await p.click('[data-quitar="2"]'); assert.strictEqual(await p.locator(".cuenta").count(), 2); await p.check('[name=monitoreo][value="otra"]'); await p.fill("#monitoreo_hasta", "2026-12-31"); await p.selectOption("#motivo", "El precio"); await p.check("#acepta");
   hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
   await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
   assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
@@ -71,8 +71,16 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   await a.evaluate(() => document.getElementById("tabBajasBtn").click());
   await a.click("#panelBajas summary"); assert.match(await a.locator(".b-cuenta").nth(0).textContent(), /no puso su N°.*Propuesto.*N° 60/s); assert.match(await a.locator(".b-cuenta").nth(1).textContent(), /No es seguro.*8185/s); await foto(a, "4a-panel");
   await a.fill("#panelBajas [name=nota]", "sin guardar"); await a.click('.b-cuenta [data-num="60"]'); await a.waitForSelector(".b-ok"); assert.strictEqual(await a.inputValue("#panelBajas [name=nota]"), "sin guardar");
-  await a.selectOption('#panelBajas [name=estado]', "en_gestion"); await a.selectOption('#panelBajas [name=retiro]', "coordinar"); await a.fill("#panelBajas [name=nota]", "Llamar a la tarde");
-  await a.click("#panelBajas .b-form button"); await a.waitForSelector("#panelBajas .b-est.en_gestion"); assert.match(await a.textContent("#panelBajas"), /Figura con deuda[\s\S]*debe \$ 45\.000/); await foto(a, "4-panel");
+  await a.click('[data-paso="sistema"][data-i="0"]'); await a.waitForSelector('.b-pasos .hecho'); assert.strictEqual(await a.inputValue("#panelBajas [name=nota]"), "sin guardar");
+  await a.click('[data-nocorr="nube"][data-i="0"]'); await a.waitForSelector('.b-pasos li.no'); await a.waitForSelector("#panelBajas .b-est.en_gestion");
+  assert.match(await a.textContent("#panelBajas"), /2 de 10 pasos[\s\S]*Conviene llamar[\s\S]*debe \$ 45\.000/); await foto(a, "4-panel");
+  // Cortar S24 antes del fin del monitoreo pide confirmación.
+  await a.evaluate(() => { window.preguntas = []; window.confirmarAdmin = async (t) => { window.preguntas.push(t); return true; }; });
+  for (const i of [0, 1]) for (const k of ["sistema", "s24", "chip", "nube", "retiro"]) { const c = a.locator(`[data-paso="${k}"][data-i="${i}"]`); if (await c.isEnabled() && !(await c.isChecked())) { await c.click(); await a.waitForSelector(`.b-pasos .hecho [data-paso="${k}"][data-i="${i}"]`); } }
+  await a.selectOption("#panelBajas [name=estado]", "finalizada"); await a.click("#panelBajas .b-form button[type=submit]"); await a.waitForFunction(() => /No hay pedidos con ese filtro/.test(document.getElementById("bajasFilas").textContent));
+  const preguntas = await a.evaluate(() => window.preguntas); assert.match(preguntas.at(-1), /mail a laura@mail.com/); assert.strictEqual(mails.at(-1).tipo, "baja_final");
+  await a.click('[data-f="finalizada"]'); await a.waitForSelector("#panelBajas .b-est.finalizada"); assert.match(await a.textContent("#panelBajas"), /Mail final enviado/); await foto(a, "6-final");
+  await a.click('[data-f="resumen"]'); await foto(a, "7-resumen");
   assert.strictEqual(await a.textContent("#bajasTabBadge"), "0");
   const w = await pagina(1200); await w.goto(base + "/baja.html"); await w.waitForSelector("#plazo:not([hidden])"); await foto(w, "5-pc");
   assert.deepStrictEqual(errores, []);

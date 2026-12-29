@@ -503,6 +503,11 @@
               <button class="btn" type="submit">Cambiar mi clave</button>
             </form>
           </div>
+          <div class="tarjeta">
+            <h3>Baja del servicio</h3>
+            <p class="texto">Te mostramos hasta cuándo se factura y te damos un número de trámite en el momento.</p>
+            <button class="mini" type="button" id="bBaja">Pedir la baja</button>
+          </div>
         </div>
         <div class="vista" id="vAvisos">
           <div class="tarjeta av-intro">
@@ -630,6 +635,11 @@
     $("#pMonit").hidden = !d.monitoreo;
     $$("[data-monit]").forEach((el) => { el.hidden = !d.monitoreo; });
     const dato = (t, v) => v ? `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>` : "";
+    // Pedir la baja: la página pública, con estos datos ya cargados (por la sesión del navegador, no por la dirección).
+    $("#bBaja").onclick = () => {
+      try { sessionStorage.setItem("sat-baja", JSON.stringify({ nombre: d.nombre_completo, domicilio: (d.direccion || "").replace(" · ", ", "), numero_cliente: d.numero_cliente, telefono: d.celular })); } catch (e) { /* completa a mano */ }
+      location.href = "/baja.html";
+    };
     $("#lDatos").innerHTML = dato("N° de cliente", d.numero_cliente) + dato("Titular", d.nombre_completo) + dato("Dirección", (d.direccion || "").replace(" · ", ", ")) + dato("Celular", d.celular) + dato("N° de abonado", d.abonado);
     // Tu sistema
     const f = d.ficha, sis = [];

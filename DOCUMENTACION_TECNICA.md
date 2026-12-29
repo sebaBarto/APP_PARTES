@@ -433,6 +433,9 @@ La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma des
 - **Plazos:** `lib/baja-plazos.js`. Corte: último día hábil del mes, 16 hs (hora argentina). Antes del corte la última factura es la del mes; desde el corte, la del mes siguiente. Feriados calculados en el código.
 - **Servidor:** `lib/bajas.js`, por `api/datos.js` (`publico=baja` y `coleccion=bajas`). Numeración BAJA-0001.
 - **N° de cliente:** `lib/buscar-numero.js` lo propone por nombre y dirección (y controla el que escribió). La oficina lo confirma en el panel; nunca se muestra en la página pública.
+- **Pasos:** por dirección (`cuentas[].pasos`): sistema, S24, chip, nube y retiro. Cada uno se tilda o se marca «no corresponde». Sin todos resueltos no se puede finalizar. Al finalizar sale `baja_final` al cliente, una sola vez.
+- **Resumen:** en el panel, cantidad y motivos por período. Con «El precio» o «No estoy conforme» el aviso dice LLAMAR.
+- **Desde Mi SAT:** Tu cuenta → Baja del servicio, con los datos cargados por `sessionStorage` (`sat-baja`).
 - **Deuda:** el panel cruza el N° de cliente con `mi-sat/estado-cuenta.json` y `mi-sat/deuda-servicios.json`. Solo avisa: no frena la baja.
 - **Lo que acepta el cliente:** `baja-texto.js` (página y servidor). Se guarda en cada pedido (`aceptado`) y sale en la constancia.
 - **Monitoreo:** sigue hasta el último día del último mes facturado, salvo que el cliente pida cortarlo antes (`monitoreo_hasta`). No cambia lo facturado.
