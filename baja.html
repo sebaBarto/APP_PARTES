@@ -48,7 +48,9 @@
   .cab { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 600; }
   .cab button, .otra { font: inherit; font-weight: 600; min-height: 44px; border: 0; background: none; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; margin-right: -8px; }
   .otra { width: 100%; min-height: 50px; margin: 12px 0 0; border: 1.5px solid #8F8D86; border-radius: 999px; text-decoration: none; }
-  .acepto { background: var(--claro); border-radius: 10px; padding: 14px; margin-top: 22px; }
+  .acepto { background: var(--claro); border-radius: 10px; padding: 14px 14px 6px; margin-top: 22px; border-radius: 10px 10px 0 0; font-weight: 600; }
+  .declara { background: var(--claro); border-radius: 0 0 10px 10px; margin: 0; padding: 1px 14px 14px 32px; font-size: 15px; } .declara li { margin-top: 8px; }
+  .chica { font-size: 14px; color: var(--text-2); margin-top: 10px; }
   .err { color: var(--rojo); font-weight: 500; margin-top: 14px; } .err:empty { display: none; }
   .btn { width: 100%; min-height: 52px; margin-top: 18px; border: 2px solid var(--amber); border-radius: 999px; background: var(--amber); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
   .btn:hover { background: #FFB30F; } .btn:disabled { opacity: .55; cursor: default; }
@@ -114,7 +116,9 @@
       <label for="motivo">Motivo <span class="opc">(opcional)</span></label><select id="motivo"><option value="">Prefiero no decirlo</option></select>
       <label for="comentario">Comentario <span class="opc">(opcional)</span></label><textarea id="comentario" rows="3" maxlength="600"></textarea>
       <input class="trampa" id="sitio_web" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <label class="tilde acepto"><input type="checkbox" id="acepta"><span id="aceptaTxt">Leí hasta qué factura corresponde pagar y que SAT puede contactarme para retirar equipos o la SIM.</span></label>
+      <label class="tilde acepto"><input type="checkbox" id="acepta" aria-describedby="declara"><span>Leí y acepto:</span></label>
+      <ul class="declara" id="declara"></ul>
+      <p class="chica" id="datosTxt"></p>
       <div id="captchaBox"></div>
       <p class="err" id="err" role="alert"></p>
       <button type="submit" class="btn" id="enviar">Pedir la baja</button>
@@ -128,12 +132,14 @@
       <dl id="datos"></dl>
       <p id="cierre"></p>
       <p style="margin-top:10px">Si corresponde retirar equipos o la SIM, el equipo técnico de SAT puede contactarte para coordinar.</p>
+      <div id="cajaAcepto"><h2 style="font-size:16px;margin-top:20px">Lo que aceptaste al pedir la baja</h2><ul class="reglas" id="acepto"></ul></div>
       <button type="button" class="btn" id="imprimir">Imprimir o guardar la constancia</button>
     </section>
   </div>
 </div></main>
 <footer><div class="ancho">SAT, Seguridad Electrónica. Bv. Avellaneda 404, Rosario.<br>¿Dudas? Escribinos a <a href="mailto:administracion@sat365.com.ar">administracion@sat365.com.ar</a></div></footer>
 
+<script src="/baja-texto.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -154,8 +160,9 @@
     textoAcepta();
   }
   function textoAcepta() {
+    $("datosTxt").textContent = BajaTexto.DATOS;
     if (!plazo) return;
-    $("aceptaTxt").textContent = `Entiendo que ${alcance() === "parte" ? "la parte que doy de baja se factura hasta" : varias() ? "la última factura de cada dirección que cargué es la de" : "mi última factura es la de"} ${plazo.ultima_txt}${varias() ? ", que las direcciones que no cargué siguen con servicio" : ""} y que SAT puede contactarme para retirar equipos o la SIM.`;
+    $("declara").replaceChildren(...BajaTexto.lineas({ alcance: alcance(), varias: varias(), ultima_txt: plazo.ultima_txt }).map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
   }
   async function traer() {
     const d = await (await fetch(API, { cache: "no-store" })).json();
@@ -221,6 +228,8 @@
         const t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = k; x.textContent = v; $("datos").append(t, x);
       });
       $("cierre").textContent = c.cierre;
+      $("cajaAcepto").hidden = !c.aceptado.length;
+      c.aceptado.forEach((t) => { const li = document.createElement("li"); li.textContent = t; $("acepto").append(li); });
       scrollTo(0, 0); $("num").focus({ preventScroll: true });
     } catch (e) {
       // Se puede reintentar tranquilo: la clave evita que el pedido entre dos veces.

@@ -54,7 +54,11 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
   await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
   assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
-  await p.check("#acepta"); await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
+  await p.check("#acepta"); const leido = await p.locator("#declara li").allTextContents(); assert.strictEqual(leido.length, 4);
+  await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
+  // Lo guardado y la constancia tienen el mismo texto que leyó.
+  assert.deepStrictEqual(await p.locator("#acepto li").allTextContents(), leido); assert.deepStrictEqual(mails[0].datos.aceptado, leido);
+  assert.deepStrictEqual(JSON.parse(Buffer.from(repo["bajas.json"].c, "base64")).bajas[0].aceptado, leido);
   assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#datos"), /Monitoreo hasta31 de diciembre de 2026/); assert.match(await p.textContent("#cierre"), /no figuran en este pedido siguen con servicio/);
   assert.strictEqual(mails.length, 2);
 

@@ -618,6 +618,7 @@ module.exports = async (req, res) => {
         <p>Recibimos tu pedido de baja. Guardá este mail: es tu constancia.</p>
         <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("Monitoreo hasta el", datos.monitoreo_txt)}</table>
         <p>${h(datos.cierre)}</p>
+        ${(datos.aceptado || []).length ? `<p style="margin-bottom:4px;"><b>Lo que aceptaste al pedir la baja</b></p><ul style="margin-top:0;padding-left:20px;">${datos.aceptado.map((l) => `<li>${h(l)}</li>`).join("")}</ul>` : ""}
         <p>Si tenés equipos o una SIM (chip) para retirar, el equipo técnico de SAT puede contactarte para coordinar.</p>
         <p>Si no pediste esta baja o hay un dato mal, escribinos a administracion@sat365.com.ar con el número de trámite.</p>
       ` : `
