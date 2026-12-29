@@ -95,3 +95,14 @@ test("bajas: el monitoreo sigue hasta el último día del mes facturado, o antes
   for (const f of ["", "2026-12-28", "2027-01-01", "2026-13-40", "x"]) { const x = await post(gh, { clave: "clave-de-prueba-5", monitoreo: "otra", monitoreo_hasta: f }); assert.deepStrictEqual([x.status, x.data.campo], [400, "monitoreo_hasta"], f); }
   assert.deepStrictEqual([P.calcular(ar("2026-12-31T16:00:00")).fin, P.calcular(ar("2027-01-29T17:00:00")).fin], ["2027-01-31", "2027-02-28"]);
 });
+test("bajas: el panel avisa la deuda y no inventa «al día» cuando falta el dato", async () => {
+  const gh = preparar(), admin = { nombre: "Seba", rol: "admin" };
+  await post(gh, { varias: true, cuentas: [{ domicilio: "San Luis 100", numero_cliente: "0060" }, { domicilio: "Mitre 200" }, { domicilio: "Salta 300", numero_cliente: "99" }] });
+  const ver = async () => (await llamar(B.manejarAdmin, { method: "GET" }, admin, gh, null, {})).data[0].deuda;
+  assert.deepStrictEqual((await ver())[0], { abono: { estado: "sin_dato" }, servicios: { estado: "sin_dato" } });
+  await gh.escribir("mi-sat/estado-cuenta.json", { actualizado_en: "2026-12-20T10:00:00Z", clientes: { 60: { estado: "pendiente", saldo: 45000 } } });
+  await gh.escribir("mi-sat/deuda-servicios.json", { actualizado_en: "2026-12-21T10:00:00Z", clientes: {} });
+  const d = await ver();
+  assert.deepStrictEqual(d[0].abono, { actualizado: "2026-12-20", estado: "debe", saldo: 45000 });
+  assert.strictEqual(d[0].servicios.estado, "al_dia"); assert.strictEqual(d[1], null); assert.strictEqual(d[2].abono.estado, "sin_dato");
+});

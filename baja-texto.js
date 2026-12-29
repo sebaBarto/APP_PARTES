@@ -9,6 +9,7 @@
       "Soy el titular del servicio o estoy autorizado por el titular.",
       "Desde el día siguiente a la fecha de fin del monitoreo, la central deja de recibir y atender los avisos de mi alarma.",
       "Los equipos o la SIM que SAT me haya entregado en comodato siguen siendo de SAT y tengo que devolverlos.",
+      "La baja no cancela las facturas pendientes. Si tengo deuda con SAT, la sigo debiendo y SAT puede reclamármela.",
     ];
   }
   return { lineas, DATOS: "SAT usa estos datos solo para gestionar la baja." };

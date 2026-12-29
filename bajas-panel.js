@@ -20,6 +20,7 @@
 .bjs summary:focus-visible { outline: 3px solid #2E86DE; }
 .bjs .b-sub { font-size: 14px; color: #5C5850; }
 .bjs .b-est { font-size: 14px; font-weight: 600; padding: 2px 8px; border-radius: 4px; align-self: start; background: #DDD8CC; color: #45423B; } .bjs .b-est.nueva { background: #FFD9CE; color: #84240F; } .bjs .b-est.en_gestion { background: #FFE9B8; color: #5E4100; } .bjs .b-est.finalizada { background: #CDEBD6; color: #0F5127; }
+.bjs .b-deuda { font-size: 14px; font-weight: 600; color: #84240F; } .bjs .b-aviso { background: #FFD9CE; color: #5F1808; padding: 12px 14px; border-radius: 6px; margin: 4px 4px 14px; }
 .bjs dl { display: grid; grid-template-columns: minmax(110px, .3fr) 1fr; gap: 6px 12px; margin: 4px 4px 14px; } .bjs dt { color: #5C5850; } .bjs dd { margin: 0; overflow-wrap: anywhere; }
 .bjs .b-form { padding: 0 4px 18px; } .bjs .b-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 14px; }
 .bjs label { display: block; font-size: 14px; font-weight: 600; margin: 10px 0 4px; }
@@ -39,9 +40,20 @@
     b.textContent = n; b.classList.toggle("hidden", !n);
   }
   const opciones = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === (v || "") ? "selected" : ""}>${t}</option>`).join("");
+  // Deuda según los Excel de estado de cuenta (ver lib/bajas.js). Es para cobrar: no frena la baja.
+  const debe = (d) => !!d && (d.abono.estado === "debe" || d.servicios.estado === "debe");
+  const plata = (n) => "$ " + Number(n).toLocaleString("es-AR", { maximumFractionDigits: 2 });
+  const fecha = (f) => (f ? f.slice(8, 10) + "/" + f.slice(5, 7) : "");
+  function deudaTxt(d) {
+    if (!d) return "No se puede saber: no puso N° de cliente. Buscalo a mano";
+    const parte = (t, p) => `${t}: ${p.estado === "debe" ? "debe" + (p.saldo ? " " + plata(p.saldo) : "") : p.estado === "al_dia" ? "al día" : "sin datos"}${p.actualizado ? ` (Excel del ${fecha(p.actualizado)})` : ""}`;
+    return parte("Abono", d.abono) + ". " + parte("Services y presupuestos", d.servicios);
+  }
   function ficha(x) {
-    const datos = [["Trámite", x.numero], ["Recibido", cuando(x.fecha)], ["Se factura hasta", x.ultima_txt], ["No facturar desde", x.no_se_emite_txt], ["Monitoreo hasta el", x.monitoreo_txt + (x.monitoreo_pedido ? " (lo pidió el cliente)" : "")], ["Baja de", x.alcance === "parte" ? "Solo una parte: " + x.parte : "Todo el servicio"], ...x.cuentas.map((c, i) => [x.cuentas.length > 1 ? `Dirección ${i + 1}` : "Dirección", c.domicilio + (c.numero_cliente ? ` (cliente N° ${c.numero_cliente})` : " (no puso N° de cliente)")]), ["Otras direcciones", x.varias ? "Tiene servicio en más de una. Dar de baja solo las de este pedido" : ""], ["DNI o CUIT", x.doc], ["Teléfono", x.telefono], ["Mail", x.email], ["Motivo", x.motivo], ["Comentario", x.comentario], ["Aceptó", (x.aceptado || []).join(" ")]];
-    return `<details data-id="${esc(x.id)}" ${abierta === x.id ? "open" : ""}><summary><b>${esc(x.nombre)}</b><span class="b-est ${esc(x.estado)}">${ESTADOS[x.estado] || esc(x.estado)}</span><span class="b-sub">${esc(x.numero)} · ${esc(cuando(x.fecha))} · se factura hasta ${esc(x.ultima_txt)}${x.cuentas.length > 1 ? ` · ${x.cuentas.length} direcciones` : ""}${x.retiro === "coordinar" ? " · retiro a coordinar" : ""}</span></summary>
+    const deudas = x.deuda || [], conDeuda = deudas.some(debe);
+    const datos = [["Trámite", x.numero], ["Recibido", cuando(x.fecha)], ["Se factura hasta", x.ultima_txt], ["No facturar desde", x.no_se_emite_txt], ["Monitoreo hasta el", x.monitoreo_txt + (x.monitoreo_pedido ? " (lo pidió el cliente)" : "")], ["Baja de", x.alcance === "parte" ? "Solo una parte: " + x.parte : "Todo el servicio"], ...x.cuentas.map((c, i) => [x.cuentas.length > 1 ? `Dirección ${i + 1}` : "Dirección", c.domicilio + (c.numero_cliente ? ` (cliente N° ${c.numero_cliente})` : " (no puso N° de cliente)")]), ["Otras direcciones", x.varias ? "Tiene servicio en más de una. Dar de baja solo las de este pedido" : ""], ...deudas.map((d, i) => [deudas.length > 1 ? `Deuda dirección ${i + 1}` : "Deuda", deudaTxt(d)]), ["DNI o CUIT", x.doc], ["Teléfono", x.telefono], ["Mail", x.email], ["Motivo", x.motivo], ["Comentario", x.comentario], ["Aceptó", (x.aceptado || []).join(" ")]];
+    return `<details data-id="${esc(x.id)}" ${abierta === x.id ? "open" : ""}><summary><b>${esc(x.nombre)}</b><span class="b-est ${esc(x.estado)}">${ESTADOS[x.estado] || esc(x.estado)}</span><span class="b-sub">${esc(x.numero)} · ${esc(cuando(x.fecha))} · se factura hasta ${esc(x.ultima_txt)}${x.cuentas.length > 1 ? ` · ${x.cuentas.length} direcciones` : ""}${x.retiro === "coordinar" ? " · retiro a coordinar" : ""}</span>${conDeuda ? '<span class="b-deuda">Figura con deuda</span>' : ""}</summary>
+      ${conDeuda ? '<p class="b-aviso">Figura con deuda según el N° de cliente que escribió. Confirmá que sea él y contactalo para cobrar mientras tramitás la baja.</p>' : ""}
       <dl>${datos.filter((d) => d[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
       <form class="b-form"><div class="b-2"><div><label for="e_${x.id}">Estado</label><select id="e_${x.id}" name="estado">${opciones(ESTADOS, x.estado)}</select></div><div><label for="r_${x.id}">Retiro de equipos o SIM</label><select id="r_${x.id}" name="retiro">${opciones(RETIROS, x.retiro)}</select></div></div>
         <label for="n_${x.id}">Nota interna</label><textarea id="n_${x.id}" name="nota" rows="2" maxlength="600">${esc(x.nota)}</textarea>
