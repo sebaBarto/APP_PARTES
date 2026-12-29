@@ -54,7 +54,7 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
   await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
   assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
-  await p.check("#acepta"); const leido = await p.locator("#declara li").allTextContents(); assert.strictEqual(leido.length, 4);
+  await p.check("#acepta"); const leido = await p.locator("#declara li").allTextContents(); assert.strictEqual(leido.length, 5);
   await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
   // Lo guardado y la constancia tienen el mismo texto que leyó.
   assert.deepStrictEqual(await p.locator("#acepto li").allTextContents(), leido); assert.deepStrictEqual(mails[0].datos.aceptado, leido);
@@ -62,6 +62,7 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#datos"), /Monitoreo hasta31 de diciembre de 2026/); assert.match(await p.textContent("#cierre"), /no figuran en este pedido siguen con servicio/);
   assert.strictEqual(mails.length, 2);
 
+  repo["mi-sat/estado-cuenta.json"] = { c: Buffer.from(JSON.stringify({ actualizado_en: "2026-12-20T10:00:00Z", clientes: { 8185: { estado: "pendiente", saldo: 45000 } } })).toString("base64"), sha: "e" };
   const a = await pagina(1200);
   await a.goto(base + "/admin.html");
   await a.evaluate((t) => { SERVICIOS_API_TOKEN = t; entrarAlPanel(); }, require("../lib/sesion").crearSesion({ nombre: "Seba", rol: "admin" }));
@@ -69,7 +70,7 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   await a.evaluate(() => document.getElementById("tabBajasBtn").click());
   await a.click("#panelBajas summary"); assert.match(await a.textContent("#panelBajas dl"), /Mitre 200, Rosario \(cliente N° 8185\)/);
   await a.selectOption('#panelBajas [name=estado]', "en_gestion"); await a.selectOption('#panelBajas [name=retiro]', "coordinar"); await a.fill("#panelBajas [name=nota]", "Llamar a la tarde");
-  await a.click("#panelBajas .b-form button"); await a.waitForSelector("#panelBajas .b-est.en_gestion"); await foto(a, "4-panel");
+  await a.click("#panelBajas .b-form button"); await a.waitForSelector("#panelBajas .b-est.en_gestion"); assert.match(await a.textContent("#panelBajas"), /Figura con deuda[\s\S]*debe \$ 45\.000/); await foto(a, "4-panel");
   assert.strictEqual(await a.textContent("#bajasTabBadge"), "0");
   const w = await pagina(1200); await w.goto(base + "/baja.html"); await w.waitForSelector("#plazo:not([hidden])"); await foto(w, "5-pc");
   assert.deepStrictEqual(errores, []);
