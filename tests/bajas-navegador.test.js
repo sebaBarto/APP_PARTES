@@ -50,12 +50,12 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   for (const [k, v] of Object.entries({ nombre: "Panadería Ejemplo", doc: "30-11122233-4", domicilio_0: "Calle Ejemplo 1250, Rosario", telefono: "341 555 0142", email: "laura@mail.com" })) await p.fill("#" + k, v);
   await p.check('[name=varias][value="si"]'); assert.strictEqual(await p.inputValue("#domicilio_0"), "Calle Ejemplo 1250, Rosario");
   await p.click("#agregar"); await p.fill("#domicilio_1", "Mitre 200, Rosario"); await p.fill("#cliente_1", "8185");
-  await p.click("#agregar"); await p.click('[data-quitar="2"]'); assert.strictEqual(await p.locator(".cuenta").count(), 2); await p.selectOption("#motivo", "Me mudo"); await p.check("#acepta");
+  await p.click("#agregar"); await p.click('[data-quitar="2"]'); assert.strictEqual(await p.locator(".cuenta").count(), 2); await p.check('[name=monitoreo][value="otra"]'); await p.fill("#monitoreo_hasta", "2026-12-31"); await p.selectOption("#motivo", "Me mudo"); await p.check("#acepta");
   hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
   await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
   assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
   await p.check("#acepta"); await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
-  assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#cierre"), /no figuran en este pedido siguen con servicio/);
+  assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#datos"), /Monitoreo hasta31 de diciembre de 2026/); assert.match(await p.textContent("#cierre"), /no figuran en este pedido siguen con servicio/);
   assert.strictEqual(mails.length, 2);
 
   const a = await pagina(1200);

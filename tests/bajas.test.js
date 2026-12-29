@@ -88,3 +88,10 @@ test("bajas: cliente con varias direcciones: van solo las que cargó y las demá
   const una = await post(gh, { clave: "clave-de-prueba-3", varias: false, cuentas: [{ domicilio: "San Luis 100" }, { domicilio: "Mitre 200" }] });
   assert.strictEqual(una.data.constancia.cuentas.length, 1);
 });
+test("bajas: el monitoreo sigue hasta el último día del mes facturado, o antes si lo pide", async () => {
+  const gh = preparar();
+  const r = await post(gh, {}); assert.deepStrictEqual([r.data.constancia.monitoreo_txt, r.data.constancia.monitoreo_pedido], ["31 de diciembre de 2026", false]);
+  const o = await post(gh, { clave: "clave-de-prueba-4", monitoreo: "otra", monitoreo_hasta: "2026-12-30" }); assert.deepStrictEqual([o.data.constancia.monitoreo_txt, o.data.constancia.monitoreo_pedido], ["30 de diciembre de 2026", true]);
+  for (const f of ["", "2026-12-28", "2027-01-01", "2026-13-40", "x"]) { const x = await post(gh, { clave: "clave-de-prueba-5", monitoreo: "otra", monitoreo_hasta: f }); assert.deepStrictEqual([x.status, x.data.campo], [400, "monitoreo_hasta"], f); }
+  assert.deepStrictEqual([P.calcular(ar("2026-12-31T16:00:00")).fin, P.calcular(ar("2027-01-29T17:00:00")).fin], ["2027-01-31", "2027-02-28"]);
+});

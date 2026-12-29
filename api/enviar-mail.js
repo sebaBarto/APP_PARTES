@@ -616,14 +616,14 @@ module.exports = async (req, res) => {
       html = alCliente ? `
         <p>Hola,</p>
         <p>Recibimos tu pedido de baja. Guardá este mail: es tu constancia.</p>
-        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}</table>
+        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("Monitoreo hasta el", datos.monitoreo_txt)}</table>
         <p>${h(datos.cierre)}</p>
         <p>Si tenés equipos o una SIM (chip) para retirar, el equipo técnico de SAT puede contactarte para coordinar.</p>
         <p>Si no pediste esta baja o hay un dato mal, escribinos a administracion@sat365.com.ar con el número de trámite.</p>
       ` : `
         <h2 style="margin-top:0;">${h(datos.nombre)} pidió la baja</h2>
-        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("No facturar desde", datos.no_se_emite_txt)}${fila("DNI o CUIT", datos.doc)}${fila("Teléfono", datos.telefono)}${fila("Mail", datos.email)}${fila("Motivo", datos.motivo)}${fila("Comentario", datos.comentario)}</table>
-        <p><b>Falta:</b> verificar que sea el titular, frenar la facturación y ver si hay equipos o SIM para retirar.</p>
+        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("No facturar desde", datos.no_se_emite_txt)}${fila("Monitoreo hasta el", (datos.monitoreo_txt || "") + (datos.monitoreo_pedido ? " (lo pidió el cliente)" : ""))}${fila("DNI o CUIT", datos.doc)}${fila("Teléfono", datos.telefono)}${fila("Mail", datos.email)}${fila("Motivo", datos.motivo)}${fila("Comentario", datos.comentario)}</table>
+        <p><b>Falta:</b> verificar que sea el titular, frenar la facturación, avisar a la estación hasta qué día se monitorea y ver si hay equipos o SIM para retirar.</p>
         <p style="color:#6B7680;font-size:13px;">Queda en el panel, en Administración → Bajas.</p>
       `;
       html = `<div style="font-family:${FUENTE};font-size:15px;line-height:1.5;color:${C.tinta};max-width:600px;">${html}</div>`;
