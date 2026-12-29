@@ -4418,3 +4418,7 @@ html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(
 html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios svg { stroke: #FFC033 !important; }
 html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios .panel-tile-progreso { background: rgba(255,255,255,.22) !important; }
 html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(.hidden)) .tile-servicios .panel-tile-progreso > span { background: #FFC033; }
+
+/* Cartel «¿Qué alarma tiene?»: opciones de vidrio y la elegida en amarillo */
+html[data-inicio="nuevo"][data-vidrio] .eq-ops button { min-height: 48px; background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.24); color: #F6F4EF; }
+html[data-inicio="nuevo"][data-vidrio] .eq-ops button[aria-pressed="true"] { background: #FFC033; border-color: #FFC033; color: #0D0C0D; }
