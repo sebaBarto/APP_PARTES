@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 const raiz = path.join(__dirname, "..");
 const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 
-let server, base, browser;
+let server, base, browser, contextoSinMarca;
 
 test.before(async () => {
   server = http.createServer((req, res) => {
@@ -22,6 +22,14 @@ test.before(async () => {
   await new Promise((r) => server.listen(0, r));
   base = "http://localhost:" + server.address().port;
   browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  // Cada prueba fija su tema: la activación única de Vidrio se da por hecha
+  // (la prueba de esa activación usa contextoSinMarca).
+  contextoSinMarca = browser.newContext.bind(browser);
+  browser.newContext = async (o) => {
+    const ctx = await contextoSinMarca(o);
+    await ctx.addInitScript(() => { try { localStorage.setItem("tema_vidrio_todos", "1"); } catch (e) {} });
+    return ctx;
+  };
 });
 test.after(async () => { await browser?.close(); server?.close(); });
 
@@ -9359,24 +9367,28 @@ test("Tema Vidrio: se elige en Ajustes, sobrevive al reabrir, tiñe la luz por s
   await ctx.close();
 });
 
-test("Vidrio es el tema por defecto: se aplica una sola vez, respeta a quien eligió otro y no toca el estilo clásico", async () => {
-  const { ctx, page } = await nuevaPagina();
+test("Vidrio se activa una sola vez en todos los celulares, salvo Alto contraste, y después respeta lo que elija cada uno", async () => {
+  const ctx = await contextoSinMarca({ serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  await page.route("**/api/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto(base + "/");
-  const con = async (ajustes, ya) => {
-    await page.evaluate(([a, y]) => {
-      localStorage.clear(); localStorage.setItem("skin_v4_aplicado", "1");
+  const ver = () => page.evaluate(() => (document.documentElement.dataset.vidrio ? "vidrio" : document.documentElement.dataset.theme || "clasico"));
+  const con = async (ajustes) => {
+    await page.evaluate((a) => {
+      // Celular que ya pasó por la 5.23.0
+      localStorage.clear(); localStorage.setItem("skin_v4_aplicado", "1"); localStorage.setItem("tema_vidrio_aplicado", "1");
       if (a) localStorage.setItem("ajustes_app", JSON.stringify(a));
-      if (y) localStorage.setItem("tema_vidrio_aplicado", "1");
-    }, [ajustes, ya]);
+    }, ajustes);
     await page.reload(); await page.waitForTimeout(400);
-    return page.evaluate(() => (document.documentElement.dataset.vidrio ? "vidrio" : document.documentElement.dataset.theme || "clasico"));
+    return ver();
   };
-  assert.strictEqual(await con(null), "vidrio", "celular nuevo");
-  assert.strictEqual(await con({ tema: "clasico", volumen: 80 }), "vidrio", "tenía el de fábrica");
+  for (const a of [null, { tema: "clasico" }, { tema: "day" }, { tema: "auto" }, { tema: "night", estiloInicio: "clasico" }]) assert.strictEqual(await con(a), "vidrio", JSON.stringify(a));
+  assert.strictEqual(await con({ tema: "contraste" }), "contraste", "Alto contraste no se toca");
+  assert.strictEqual(await con({ tema: "night", volumen: 80 }), "vidrio");
   assert.strictEqual(await page.evaluate(() => leerAjustes().volumen), 80, "conserva los demás ajustes");
-  for (const t of ["night", "day", "contraste"]) assert.strictEqual(await con({ tema: t }), t, "respeta " + t);
-  assert.strictEqual(await con({ tema: "clasico", estiloInicio: "nuevo" }, true), "clasico", "si después vuelve a Clásico, queda");
-  assert.strictEqual(await con({ estiloInicio: "clasico" }), "clasico", "el estilo clásico no cambia");
+  await page.evaluate(() => document.querySelector('#ajusteTemas [data-tema="night"]').click());
+  await page.reload(); await page.waitForTimeout(400);
+  assert.strictEqual(await ver(), "night", "si vuelve a su tema, no se le cambia de nuevo");
   await ctx.close();
 });
 
