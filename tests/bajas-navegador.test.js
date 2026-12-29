@@ -9,6 +9,7 @@ const raiz = path.join(__dirname, "..");
 const mails = [];
 require.cache[path.join(raiz, "api", "enviar-mail.js")] = { id: "x", loaded: true, exports: async (req, res) => { mails.push(req.body); res.status(200).json({ ok: true }); } };
 const B = require("../lib/bajas");
+B._padron.leer = async () => [{ numero_cliente: "60", nombre: "Ejemplo Panaderia/Gomez Laura", direccion: "Calle Ejemplo 1250 - PB", localidad: "Rosario" }, { numero_cliente: "8185", nombre: "Ruiz Pedro", direccion: "Mitre 200", localidad: "Rosario" }];
 let hora = "2026-12-31T15:58:00-03:00"; B._reloj.ahora = () => new Date(hora);
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const repo = {}; let n = 0, server, base, browser; const errores = [], fetchReal = global.fetch;
@@ -54,7 +55,7 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
   await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
   assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
-  await p.check("#acepta"); const leido = await p.locator("#declara li").allTextContents(); assert.strictEqual(leido.length, 5);
+  await p.check("#acepta"); const leido = await p.locator("#declara li").allTextContents(); assert.strictEqual(leido.length, 6);
   await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
   // Lo guardado y la constancia tienen el mismo texto que leyó.
   assert.deepStrictEqual(await p.locator("#acepto li").allTextContents(), leido); assert.deepStrictEqual(mails[0].datos.aceptado, leido);
@@ -62,13 +63,14 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#datos"), /Monitoreo hasta31 de diciembre de 2026/); assert.match(await p.textContent("#cierre"), /no figuran en este pedido siguen con servicio/);
   assert.strictEqual(mails.length, 2);
 
-  repo["mi-sat/estado-cuenta.json"] = { c: Buffer.from(JSON.stringify({ actualizado_en: "2026-12-20T10:00:00Z", clientes: { 8185: { estado: "pendiente", saldo: 45000 } } })).toString("base64"), sha: "e" };
+  repo["mi-sat/estado-cuenta.json"] = { c: Buffer.from(JSON.stringify({ actualizado_en: "2026-12-20T10:00:00Z", clientes: { 60: { estado: "pendiente", saldo: 45000 } } })).toString("base64"), sha: "e" };
   const a = await pagina(1200);
   await a.goto(base + "/admin.html");
   await a.evaluate((t) => { SERVICIOS_API_TOKEN = t; entrarAlPanel(); }, require("../lib/sesion").crearSesion({ nombre: "Seba", rol: "admin" }));
   await a.waitForFunction(() => document.getElementById("bajasTabBadge").textContent === "1");
   await a.evaluate(() => document.getElementById("tabBajasBtn").click());
-  await a.click("#panelBajas summary"); assert.match(await a.textContent("#panelBajas dl"), /Mitre 200, Rosario \(cliente N° 8185\)/);
+  await a.click("#panelBajas summary"); assert.match(await a.locator(".b-cuenta").nth(0).textContent(), /no puso su N°.*Propuesto.*N° 60/s); assert.match(await a.locator(".b-cuenta").nth(1).textContent(), /No es seguro.*8185/s); await foto(a, "4a-panel");
+  await a.fill("#panelBajas [name=nota]", "sin guardar"); await a.click('.b-cuenta [data-num="60"]'); await a.waitForSelector(".b-ok"); assert.strictEqual(await a.inputValue("#panelBajas [name=nota]"), "sin guardar");
   await a.selectOption('#panelBajas [name=estado]', "en_gestion"); await a.selectOption('#panelBajas [name=retiro]', "coordinar"); await a.fill("#panelBajas [name=nota]", "Llamar a la tarde");
   await a.click("#panelBajas .b-form button"); await a.waitForSelector("#panelBajas .b-est.en_gestion"); assert.match(await a.textContent("#panelBajas"), /Figura con deuda[\s\S]*debe \$ 45\.000/); await foto(a, "4-panel");
   assert.strictEqual(await a.textContent("#bajasTabBadge"), "0");

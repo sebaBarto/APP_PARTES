@@ -8,6 +8,7 @@
       `Entiendo que ${factura} ${x.ultima_txt}${x.varias ? ", que las direcciones que no cargué siguen con servicio" : ""} y que SAT puede contactarme para retirar equipos o la SIM.`,
       "Soy el titular del servicio o estoy autorizado por el titular.",
       "Desde el día siguiente a la fecha de fin del monitoreo, la central deja de recibir y atender los avisos de mi alarma.",
+      "La app para activar, desactivar o ver mi sistema a distancia puede dejar de funcionar, según el equipo instalado: la mayoría usa un servicio pago en la nube o una línea celular de SAT, que se deshabilitan con la baja.",
       "Los equipos o la SIM que SAT me haya entregado en comodato siguen siendo de SAT y tengo que devolverlos.",
       "La baja no cancela las facturas pendientes. Si tengo deuda con SAT, la sigo debiendo y SAT puede reclamármela.",
     ];

@@ -23,6 +23,12 @@ const llamar = (fn, req, ...extra) => new Promise((ok) => {
 });
 const PEDIDO = { nombre: "Laura Gómez", doc: "30.111.222", cuentas: [{ domicilio: "Calle Ejemplo 1250, Rosario" }], telefono: "341 555 0142", email: "laura@mail.com", alcance: "todo", acepta: true, ultima_factura: "2026-12", clave: "clave-de-prueba-1" };
 const post = (gh, x) => llamar(B.manejarPublico, { method: "POST", body: { ...PEDIDO, ...x } }, gh);
+const PADRON = [
+  { numero_cliente: "60", nombre: "Autotecnica/Gomez Laura (ex Moine)", direccion: "San Luis 100 3º Piso", localidad: "Rosario" },
+  { numero_cliente: "99", nombre: "Gómez Laura", direccion: "Av. Salta 300", localidad: "Rosario" },
+  { numero_cliente: "7", nombre: "Moine Carlos", direccion: "27 de Febrero 1500 - Alberdi", localidad: "Rosario" },
+];
+B._padron.leer = async () => PADRON;
 const preparar = (t = "2026-12-29T12:00:00") => { RL._reiniciarTopes(); enviados = []; mailAnda = true; B._reloj.ahora = () => ar(t); return ghFalso(); };
 
 test("bajas: última factura según el día y la hora", () => {
@@ -105,4 +111,29 @@ test("bajas: el panel avisa la deuda y no inventa «al día» cuando falta el da
   const d = await ver();
   assert.deepStrictEqual(d[0].abono, { actualizado: "2026-12-20", estado: "debe", saldo: 45000 });
   assert.strictEqual(d[0].servicios.estado, "al_dia"); assert.strictEqual(d[1], null); assert.strictEqual(d[2].abono.estado, "sin_dato");
+});
+test("bajas: busca el N° de cliente por nombre y dirección, y controla el que escribió", () => {
+  const { buscar } = require("../lib/buscar-numero");
+  const b = (nombre, domicilio, numero_cliente) => { const r = buscar({ nombre, domicilio, numero_cliente }, PADRON); return [r.estado, r.cliente ? r.cliente.numero_cliente : (r.candidatos || []).map((c) => c.numero_cliente).join()]; };
+  assert.deepStrictEqual(b("Laura Beatriz Gómez", "Calle San Luis 100, Rosario"), ["coincide", "60"]);
+  assert.deepStrictEqual(b("carlos moine", "27 de febrero 1500"), ["coincide", "7"]);
+  assert.deepStrictEqual(b("Moine", "San Luis 100"), ["dudoso", "60"]); // dueño anterior: no alcanza
+  assert.deepStrictEqual(b("Laura Gomez", "Mitre 5000"), ["dudoso", "60,99"]);
+  assert.deepStrictEqual(b("Pedro Ruiz", "Mendoza 1"), ["no_encontrado", ""]);
+  assert.deepStrictEqual(b("Laura Gomez", "San Luis 100", "060"), ["coincide", "60"]);
+  assert.deepStrictEqual(b("Laura Gomez", "San Luis 100", "7"), ["no_corresponde", "7,60,99"]);
+  assert.strictEqual(b("Laura Gomez", "San Luis 100", "123456")[0], "no_existe");
+});
+test("bajas: la oficina confirma el N°, y al cliente nunca se le informa", async () => {
+  const gh = preparar(), admin = { nombre: "Seba", rol: "admin" }, adm = (body) => llamar(B.manejarAdmin, { method: body ? "POST" : "GET" }, admin, gh, body, {});
+  const p = await post(gh, { cuentas: [{ domicilio: "San Luis 100" }] });
+  assert.ok(!/"60"|cruce/.test(JSON.stringify(p.data)));
+  const x = (await adm()).data[0]; assert.strictEqual(x.cruce[0].cliente.numero_cliente, "60");
+  const r = await adm({ accion: "confirmar_numero_baja", id: x.id, cuenta: 0, numero_cliente: "60" });
+  assert.strictEqual(r.data.baja.cuentas[0].confirmado.numero_cliente, "60"); assert.match(r.data.baja.historial.at(-1).texto, /San Luis 100 es el cliente N° 60/);
+  assert.strictEqual((await adm({ accion: "confirmar_numero_baja", id: x.id, cuenta: 0, numero_cliente: "555" })).status, 404);
+  assert.ok(!(await adm({ accion: "confirmar_numero_baja", id: x.id, cuenta: 0, numero_cliente: "" })).data.baja.cuentas[0].confirmado);
+  B._padron.leer = async () => { throw new Error("caída"); };
+  const c = await adm(); assert.strictEqual(c.status, 200); assert.strictEqual(c.data[0].cruce[0].estado, "sin_listado");
+  B._padron.leer = async () => PADRON;
 });
