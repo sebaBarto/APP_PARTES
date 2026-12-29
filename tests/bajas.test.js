@@ -21,7 +21,7 @@ const llamar = (fn, req, ...extra) => new Promise((ok) => {
   const res = { statusCode: 200, setHeader() {}, status(c) { this.statusCode = c; return this; }, json(d) { ok({ status: this.statusCode, data: d }); } };
   fn({ query: {}, headers: { "x-real-ip": "10.1.0." + ++ip }, ...req }, res, ...extra);
 });
-const PEDIDO = { nombre: "Laura Gómez", doc: "30.111.222", domicilio: "Calle Ejemplo 1250, Rosario", telefono: "341 555 0142", email: "laura@mail.com", alcance: "todo", acepta: true, ultima_factura: "2026-12", clave: "clave-de-prueba-1" };
+const PEDIDO = { nombre: "Laura Gómez", doc: "30.111.222", cuentas: [{ domicilio: "Calle Ejemplo 1250, Rosario" }], telefono: "341 555 0142", email: "laura@mail.com", alcance: "todo", acepta: true, ultima_factura: "2026-12", clave: "clave-de-prueba-1" };
 const post = (gh, x) => llamar(B.manejarPublico, { method: "POST", body: { ...PEDIDO, ...x } }, gh);
 const preparar = (t = "2026-12-29T12:00:00") => { RL._reiniciarTopes(); enviados = []; mailAnda = true; B._reloj.ahora = () => ar(t); return ghFalso(); };
 
@@ -61,7 +61,7 @@ test("bajas: si pasó el corte con la página abierta, no se guarda y muestra el
 });
 test("bajas: valida los datos y sigue aunque no salga el mail", async () => {
   const gh = preparar();
-  for (const [x, campo] of [[{ nombre: "" }, "nombre"], [{ doc: "12" }, "doc"], [{ domicilio: "" }, "domicilio"], [{ telefono: "1" }, "telefono"], [{ email: "a@b" }, "email"], [{ alcance: "parte" }, "parte"], [{ acepta: false }, "acepta"]]) {
+  for (const [x, campo] of [[{ nombre: "" }, "nombre"], [{ doc: "12" }, "doc"], [{ cuentas: [] }, "domicilio_0"], [{ varias: true, cuentas: [{ domicilio: "San Luis 100" }, { domicilio: "" }] }, "domicilio_1"], [{ varias: true, cuentas: [{ domicilio: "San Luis 100" }, { domicilio: "san luis 100" }] }, "domicilio_1"], [{ telefono: "1" }, "telefono"], [{ email: "a@b" }, "email"], [{ alcance: "parte" }, "parte"], [{ acepta: false }, "acepta"]]) {
     const r = await post(gh, x); assert.deepStrictEqual([r.status, r.data.campo], [400, campo]);
   }
   assert.strictEqual((await post(gh, { sitio_web: "x" })).status, 400);
@@ -77,4 +77,14 @@ test("bajas: el panel lista y actualiza solo con permiso", async () => {
   const r = await llamar(B.manejarAdmin, { method: "POST" }, admin, gh, { accion: "actualizar_baja", id: l.data[0].id, estado: "en_gestion", retiro: "coordinar", nota: "Llamar" }, deps);
   assert.strictEqual(r.data.baja.estado, "en_gestion"); assert.match(r.data.baja.historial.at(-1).texto, /En gestión.*a coordinar.*Llamar/);
   assert.strictEqual((await llamar(B.manejarAdmin, { method: "POST" }, admin, gh, { accion: "actualizar_baja", id: "no", estado: "nueva", retiro: "", nota: "" }, deps)).status, 404);
+});
+test("bajas: cliente con varias direcciones: van solo las que cargó y las demás siguen", async () => {
+  const gh = preparar();
+  const r = await post(gh, { varias: true, cuentas: [{ domicilio: "San Luis 100", numero_cliente: "60" }, { domicilio: "Mitre 200" }] });
+  assert.strictEqual(r.data.constancia.cuentas.length, 2);
+  assert.match(r.data.constancia.cierre, /las direcciones que das de baja.*no figuran en este pedido siguen con servicio/);
+  assert.deepStrictEqual(enviados[0].datos.cuentas.map((c) => c.domicilio), ["San Luis 100", "Mitre 200"]);
+  // Con «una sola» nunca entra más de una, aunque hayan quedado cargadas.
+  const una = await post(gh, { clave: "clave-de-prueba-3", varias: false, cuentas: [{ domicilio: "San Luis 100" }, { domicilio: "Mitre 200" }] });
+  assert.strictEqual(una.data.constancia.cuentas.length, 1);
 });

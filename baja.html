@@ -43,6 +43,11 @@
   fieldset { border: 0; padding: 18px 0 0; } legend { float: left; width: 100%; margin: 0 0 2px; } legend + * { clear: both; }
   .tilde { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; margin: 0; padding: 10px 0; min-height: 44px; cursor: pointer; }
   .tilde input { width: 22px; height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--ink); }
+  .nota { background: var(--claro); border-radius: 10px; padding: 12px 14px; margin-top: 8px; } .nota b { font-weight: 600; }
+  .varias .cuenta { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 14px; margin-top: 12px; } .varias .cuenta label:first-of-type { margin-top: 8px; }
+  .cab { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 600; }
+  .cab button, .otra { font: inherit; font-weight: 600; min-height: 44px; border: 0; background: none; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; margin-right: -8px; }
+  .otra { width: 100%; min-height: 50px; margin: 12px 0 0; border: 1.5px solid #8F8D86; border-radius: 999px; text-decoration: none; }
   .acepto { background: var(--claro); border-radius: 10px; padding: 14px; margin-top: 22px; }
   .err { color: var(--rojo); font-weight: 500; margin-top: 14px; } .err:empty { display: none; }
   .btn { width: 100%; min-height: 52px; margin-top: 18px; border: 2px solid var(--amber); border-radius: 999px; background: var(--amber); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
@@ -81,20 +86,24 @@
     <form id="form" class="bloque" novalidate>
       <h2>Tus datos</h2>
       <label for="nombre">Titular del servicio</label><input id="nombre" autocomplete="name" maxlength="100" placeholder="Nombre y apellido o razón social">
-      <div class="dos">
-        <div><label for="doc">DNI o CUIT del titular</label><input id="doc" inputmode="numeric" maxlength="14"></div>
-        <div><label for="numero_cliente">N° de cliente <span class="opc">(si lo sabés)</span></label><input id="numero_cliente" maxlength="12"></div>
-      </div>
-      <label for="domicilio">Domicilio del servicio</label><input id="domicilio" autocomplete="street-address" maxlength="150" placeholder="Calle, número y localidad">
+      <label for="doc">DNI o CUIT del titular</label><input id="doc" inputmode="numeric" maxlength="14">
       <div class="dos">
         <div><label for="telefono">Teléfono</label><input id="telefono" type="tel" autocomplete="tel" maxlength="30"></div>
         <div><label for="email">Mail</label><input id="email" type="email" autocomplete="email" autocapitalize="none" maxlength="100"></div>
       </div>
-      <fieldset><legend>¿Qué querés dar de baja?</legend>
+      <h2 style="margin-top:32px">Qué querés dar de baja</h2>
+      <fieldset><legend>¿Tenés servicio de SAT en más de una dirección?</legend>
+        <label class="tilde"><input type="radio" name="varias" value="no" checked>No, en una sola</label>
+        <label class="tilde"><input type="radio" name="varias" value="si">Sí, en varias</label>
+      </fieldset>
+      <p class="nota" id="notaVarias" hidden>Cargá cada dirección que querés dar de baja. <b>Las que no cargues siguen con servicio.</b></p>
+      <div id="cuentas"></div>
+      <button type="button" class="otra" id="agregar" hidden>Agregar otra dirección</button>
+      <fieldset><legend id="legAlcance">¿Qué das de baja en esa dirección?</legend>
         <label class="tilde"><input type="radio" name="alcance" value="todo" checked>Todo el servicio</label>
         <label class="tilde"><input type="radio" name="alcance" value="parte">Solo una parte</label>
       </fieldset>
-      <div id="cajaParte" hidden><label for="parte">¿Qué parte?</label><input id="parte" maxlength="300" placeholder="Por ejemplo: las cámaras, o un solo domicilio"></div>
+      <div id="cajaParte" hidden><label for="parte">¿Qué parte?</label><input id="parte" maxlength="300" placeholder="Por ejemplo: las cámaras"></div>
       <label for="motivo">Motivo <span class="opc">(opcional)</span></label><select id="motivo"><option value="">Prefiero no decirlo</option></select>
       <label for="comentario">Comentario <span class="opc">(opcional)</span></label><textarea id="comentario" rows="3" maxlength="600"></textarea>
       <input class="trampa" id="sitio_web" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -122,7 +131,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const API = "/api/datos?publico=baja";
-  const CAMPOS = ["nombre", "doc", "numero_cliente", "domicilio", "telefono", "email", "parte", "motivo", "comentario", "sitio_web"];
+  const CAMPOS = ["nombre", "doc", "telefono", "email", "parte", "motivo", "comentario", "sitio_web"];
   let plazo = null, token = "", widget = null, clave = nuevaClave();
   function nuevaClave() { return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""); }
 
@@ -136,7 +145,7 @@
   }
   function textoAcepta() {
     if (!plazo) return;
-    $("aceptaTxt").textContent = `Entiendo que ${alcance() === "parte" ? "la parte que doy de baja se factura hasta" : "mi última factura es la de"} ${plazo.ultima_txt} y que SAT puede contactarme para retirar equipos o la SIM.`;
+    $("aceptaTxt").textContent = `Entiendo que ${alcance() === "parte" ? "la parte que doy de baja se factura hasta" : varias() ? "la última factura de cada dirección que cargué es la de" : "mi última factura es la de"} ${plazo.ultima_txt}${varias() ? ", que las direcciones que no cargué siguen con servicio" : ""} y que SAT puede contactarme para retirar equipos o la SIM.`;
   }
   async function traer() {
     const d = await (await fetch(API, { cache: "no-store" })).json();
@@ -149,6 +158,26 @@
     }
   }
   const alcance = () => document.querySelector("[name=alcance]:checked").value;
+  // ---------- Direcciones (cada una es una cuenta) ----------
+  const varias = () => document.querySelector("[name=varias]:checked").value === "si";
+  let cuentas = [{ domicilio: "", numero_cliente: "" }];
+  function pintarCuentas(foco) {
+    const v = varias(), ver = v ? cuentas : cuentas.slice(0, 1);
+    $("cuentas").className = v ? "varias" : ""; $("notaVarias").hidden = !v; $("agregar").hidden = !v || cuentas.length >= 20;
+    $("legAlcance").textContent = v && cuentas.length > 1 ? "¿Qué das de baja en esas direcciones?" : "¿Qué das de baja en esa dirección?";
+    $("cuentas").innerHTML = ver.map((c, i) => `<div class="cuenta" ${v ? `role="group" aria-label="Dirección ${i + 1}"` : ""}>${v ? `<div class="cab"><span>Dirección ${i + 1}</span>${cuentas.length > 1 ? `<button type="button" data-quitar="${i}" aria-label="Quitar la dirección ${i + 1}">Quitar</button>` : ""}</div>` : ""}
+      <label for="domicilio_${i}">Domicilio del servicio</label><input id="domicilio_${i}" data-i="${i}" data-k="domicilio" ${i ? "" : 'autocomplete="street-address"'} maxlength="150" placeholder="Calle, número y localidad">
+      <label for="cliente_${i}">N° de cliente <span class="opc">(si lo sabés)</span></label><input id="cliente_${i}" data-i="${i}" data-k="numero_cliente" maxlength="12"></div>`).join("");
+    $("cuentas").querySelectorAll("input").forEach((x) => { x.value = cuentas[x.dataset.i][x.dataset.k]; });
+    textoAcepta();
+    if (foco && $(foco)) $(foco).focus();
+  }
+  $("cuentas").addEventListener("input", (e) => { cuentas[e.target.dataset.i][e.target.dataset.k] = e.target.value; });
+  $("cuentas").addEventListener("click", (e) => { const q = e.target.dataset.quitar; if (q === undefined) return; cuentas.splice(Number(q), 1); pintarCuentas("domicilio_" + Math.min(Number(q), cuentas.length - 1)); });
+  $("agregar").addEventListener("click", () => { cuentas.push({ domicilio: "", numero_cliente: "" }); pintarCuentas("domicilio_" + (cuentas.length - 1)); });
+  document.querySelectorAll("[name=varias]").forEach((r) => r.addEventListener("change", () => pintarCuentas()));
+  pintarCuentas();
+
   document.querySelectorAll("[name=alcance]").forEach((r) => r.addEventListener("change", () => { $("cajaParte").hidden = alcance() !== "parte"; textoAcepta(); }));
   $("form").addEventListener("input", (e) => { e.target.removeAttribute("aria-invalid"); $("err").textContent = ""; });
 
@@ -161,7 +190,7 @@
   $("form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const b = $("enviar"); b.disabled = true; b.textContent = "Enviando…"; $("err").textContent = "";
-    const pedido = { alcance: alcance(), acepta: $("acepta").checked, ultima_factura: plazo && plazo.ultima_factura, captcha: token, clave };
+    const pedido = { alcance: alcance(), varias: varias(), cuentas: varias() ? cuentas : cuentas.slice(0, 1), acepta: $("acepta").checked, ultima_factura: plazo && plazo.ultima_factura, captcha: token, clave };
     CAMPOS.forEach((c) => { pedido[c] = $(c).value.trim(); });
     try {
       const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido) });
@@ -176,7 +205,7 @@
       $("pedido").hidden = true; $("listo").hidden = false; $("bajada").hidden = true;
       $("num").textContent = c.numero;
       $("copia").textContent = d.copia_enviada ? `Te mandamos la constancia a ${c.email}.` : "No pudimos mandarte el mail con la constancia: imprimila o guardala desde acá.";
-      [["Recibido", c.fecha], ["Titular", c.nombre], ["Domicilio", c.domicilio], ["Baja de", c.alcance], ["Se factura hasta", c.ultima_txt]].forEach(([k, v]) => {
+      [["Recibido", c.fecha], ["Titular", c.nombre], ...c.cuentas.map((x, i) => [c.cuentas.length > 1 ? "Dirección " + (i + 1) : "Dirección", x.domicilio + (x.numero_cliente ? ` (cliente N° ${x.numero_cliente})` : "")]), ["Baja de", c.alcance], ["Se factura hasta", c.ultima_txt]].forEach(([k, v]) => {
         const t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = k; x.textContent = v; $("datos").append(t, x);
       });
       $("cierre").textContent = c.cierre;

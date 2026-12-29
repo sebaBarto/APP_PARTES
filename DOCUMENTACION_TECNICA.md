@@ -432,6 +432,7 @@ La oficina carga lo que pidió el cliente y se lo manda; el cliente lo firma des
 - **Página del cliente:** `baja.html`, en `pedido.sat365.com.ar/baja`. Sin usuario ni clave.
 - **Plazos:** `lib/baja-plazos.js`. Corte: último día hábil del mes, 16 hs (hora argentina). Antes del corte la última factura es la del mes; desde el corte, la del mes siguiente. Feriados calculados en el código.
 - **Servidor:** `lib/bajas.js`, por `api/datos.js` (`publico=baja` y `coleccion=bajas`). Numeración BAJA-0001.
+- **Varias direcciones:** el pedido lleva `cuentas` (dirección y N° de cliente de cada una, hasta 20). Las que no están siguen activas.
 - **Panel:** `bajas-panel.js` (Administración → Bajas).
 - **Mails:** `baja_sat` (a `BAJAS_AVISO_EMAIL` o administracion@) y `baja_cliente` (constancia).
 - **Datos (repo privado):** `bajas.json`. No usa D1.

@@ -610,8 +610,9 @@ module.exports = async (req, res) => {
       if (alCliente && !esEmailValido(destinatario)) { res.status(400).json({ error: "El mail del cliente no tiene un formato válido" }); return; }
       const h = (v) => escapeHtml(v == null ? "" : v);
       const fila = (k, v) => (v ? `<tr><td style="padding:4px 12px 4px 0;color:#6B7680;vertical-align:top;">${h(k)}</td><td style="padding:4px 0;"><b>${h(v)}</b></td></tr>` : "");
-      const comun = `${fila("Trámite", datos.numero)}${fila("Recibido", datos.fecha)}${fila("Titular", datos.nombre)}${fila("Domicilio", datos.domicilio)}${fila("Baja de", datos.alcance)}`;
-      asunto = alCliente ? `Recibimos tu pedido de baja: ${datos.numero} - SAT` : `Pedido de baja: ${datos.nombre}, ${datos.numero}`;
+      const comun = `${fila("Trámite", datos.numero)}${fila("Recibido", datos.fecha)}${fila("Titular", datos.nombre)}${(datos.cuentas || []).map((c, i, l) => fila(l.length > 1 ? `Dirección ${i + 1}` : "Dirección", c.domicilio + (c.numero_cliente ? ` (cliente N° ${c.numero_cliente})` : ""))).join("")}${fila("Baja de", datos.alcance)}${alCliente ? "" : fila("Otras direcciones", datos.varias ? "Dijo que tiene servicio en más de una. Dar de baja solo las de este pedido" : "")}`;
+      const nDir = (datos.cuentas || []).length;
+      asunto = alCliente ? `Recibimos tu pedido de baja: ${datos.numero} - SAT` : `Pedido de baja: ${datos.nombre}${nDir > 1 ? ` (${nDir} direcciones)` : ""}, ${datos.numero}`;
       html = alCliente ? `
         <p>Hola,</p>
         <p>Recibimos tu pedido de baja. Guardá este mail: es tu constancia.</p>
@@ -621,7 +622,7 @@ module.exports = async (req, res) => {
         <p>Si no pediste esta baja o hay un dato mal, escribinos a administracion@sat365.com.ar con el número de trámite.</p>
       ` : `
         <h2 style="margin-top:0;">${h(datos.nombre)} pidió la baja</h2>
-        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("No facturar desde", datos.no_se_emite_txt)}${fila("N° de cliente", datos.numero_cliente)}${fila("DNI o CUIT", datos.doc)}${fila("Teléfono", datos.telefono)}${fila("Mail", datos.email)}${fila("Motivo", datos.motivo)}${fila("Comentario", datos.comentario)}</table>
+        <table style="border-collapse:collapse;font-size:14px;margin:14px 0;">${comun}${fila("Se factura hasta", datos.ultima_txt)}${fila("No facturar desde", datos.no_se_emite_txt)}${fila("DNI o CUIT", datos.doc)}${fila("Teléfono", datos.telefono)}${fila("Mail", datos.email)}${fila("Motivo", datos.motivo)}${fila("Comentario", datos.comentario)}</table>
         <p><b>Falta:</b> verificar que sea el titular, frenar la facturación y ver si hay equipos o SIM para retirar.</p>
         <p style="color:#6B7680;font-size:13px;">Queda en el panel, en Administración → Bajas.</p>
       `;

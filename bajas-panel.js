@@ -40,8 +40,8 @@
   }
   const opciones = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === (v || "") ? "selected" : ""}>${t}</option>`).join("");
   function ficha(x) {
-    const datos = [["Trámite", x.numero], ["Recibido", cuando(x.fecha)], ["Se factura hasta", x.ultima_txt], ["No facturar desde", x.no_se_emite_txt], ["Baja de", x.alcance === "parte" ? "Solo una parte: " + x.parte : "Todo el servicio"], ["N° de cliente", x.numero_cliente || "No lo puso"], ["DNI o CUIT", x.doc], ["Domicilio", x.domicilio], ["Teléfono", x.telefono], ["Mail", x.email], ["Motivo", x.motivo], ["Comentario", x.comentario]];
-    return `<details data-id="${esc(x.id)}" ${abierta === x.id ? "open" : ""}><summary><b>${esc(x.nombre)}</b><span class="b-est ${esc(x.estado)}">${ESTADOS[x.estado] || esc(x.estado)}</span><span class="b-sub">${esc(x.numero)} · ${esc(cuando(x.fecha))} · se factura hasta ${esc(x.ultima_txt)}${x.retiro === "coordinar" ? " · retiro a coordinar" : ""}</span></summary>
+    const datos = [["Trámite", x.numero], ["Recibido", cuando(x.fecha)], ["Se factura hasta", x.ultima_txt], ["No facturar desde", x.no_se_emite_txt], ["Baja de", x.alcance === "parte" ? "Solo una parte: " + x.parte : "Todo el servicio"], ...x.cuentas.map((c, i) => [x.cuentas.length > 1 ? `Dirección ${i + 1}` : "Dirección", c.domicilio + (c.numero_cliente ? ` (cliente N° ${c.numero_cliente})` : " (no puso N° de cliente)")]), ["Otras direcciones", x.varias ? "Tiene servicio en más de una. Dar de baja solo las de este pedido" : ""], ["DNI o CUIT", x.doc], ["Teléfono", x.telefono], ["Mail", x.email], ["Motivo", x.motivo], ["Comentario", x.comentario]];
+    return `<details data-id="${esc(x.id)}" ${abierta === x.id ? "open" : ""}><summary><b>${esc(x.nombre)}</b><span class="b-est ${esc(x.estado)}">${ESTADOS[x.estado] || esc(x.estado)}</span><span class="b-sub">${esc(x.numero)} · ${esc(cuando(x.fecha))} · se factura hasta ${esc(x.ultima_txt)}${x.cuentas.length > 1 ? ` · ${x.cuentas.length} direcciones` : ""}${x.retiro === "coordinar" ? " · retiro a coordinar" : ""}</span></summary>
       <dl>${datos.filter((d) => d[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
       <form class="b-form"><div class="b-2"><div><label for="e_${x.id}">Estado</label><select id="e_${x.id}" name="estado">${opciones(ESTADOS, x.estado)}</select></div><div><label for="r_${x.id}">Retiro de equipos o SIM</label><select id="r_${x.id}" name="retiro">${opciones(RETIROS, x.retiro)}</select></div></div>
         <label for="n_${x.id}">Nota interna</label><textarea id="n_${x.id}" name="nota" rows="2" maxlength="600">${esc(x.nota)}</textarea>
@@ -50,7 +50,7 @@
   }
   function filas() {
     const p = norm(q).split(/\s+/).filter(Boolean);
-    const v = lista.filter((x) => (filtro === "todas" || (filtro === "abiertas" ? ["nueva", "en_gestion"].includes(x.estado) : x.estado === filtro)) && p.every((w) => norm([x.numero, x.nombre, x.domicilio, x.numero_cliente, x.doc, x.telefono].join(" ")).includes(w)));
+    const v = lista.filter((x) => (filtro === "todas" || (filtro === "abiertas" ? ["nueva", "en_gestion"].includes(x.estado) : x.estado === filtro)) && p.every((w) => norm([x.numero, x.nombre, ...x.cuentas.flatMap((c) => [c.domicilio, c.numero_cliente]), x.doc, x.telefono].join(" ")).includes(w)));
     if (v.length) return v.map(ficha).join("");
     return `<p>${lista.length ? "No hay pedidos con ese filtro." : "Todavía no hay pedidos de baja."}</p>`;
   }

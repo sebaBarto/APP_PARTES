@@ -47,13 +47,15 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await foto(p, "1-cel");
   await p.click("#enviar"); await p.waitForFunction(() => document.getElementById("err").textContent);
   assert.strictEqual(await p.evaluate(() => document.activeElement.id), "nombre");
-  for (const [k, v] of Object.entries({ nombre: "Panadería Ejemplo", doc: "30-11122233-4", domicilio: "Calle Ejemplo 1250, Rosario", telefono: "341 555 0142", email: "laura@mail.com" })) await p.fill("#" + k, v);
-  await p.check('[name=alcance][value="parte"]'); await p.fill("#parte", "Las cámaras"); await p.selectOption("#motivo", "Me mudo"); await p.check("#acepta");
+  for (const [k, v] of Object.entries({ nombre: "Panadería Ejemplo", doc: "30-11122233-4", domicilio_0: "Calle Ejemplo 1250, Rosario", telefono: "341 555 0142", email: "laura@mail.com" })) await p.fill("#" + k, v);
+  await p.check('[name=varias][value="si"]'); assert.strictEqual(await p.inputValue("#domicilio_0"), "Calle Ejemplo 1250, Rosario");
+  await p.click("#agregar"); await p.fill("#domicilio_1", "Mitre 200, Rosario"); await p.fill("#cliente_1", "8185");
+  await p.click("#agregar"); await p.click('[data-quitar="2"]'); assert.strictEqual(await p.locator(".cuenta").count(), 2); await p.selectOption("#motivo", "Me mudo"); await p.check("#acepta");
   hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
   await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
   assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
   await p.check("#acepta"); await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
-  assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#cierre"), /El resto del servicio sigue igual/);
+  assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#cierre"), /no figuran en este pedido siguen con servicio/);
   assert.strictEqual(mails.length, 2);
 
   const a = await pagina(1200);
@@ -61,7 +63,7 @@ test("bajas: del formulario al panel, con el corte de las 16 en el medio", async
   await a.evaluate((t) => { SERVICIOS_API_TOKEN = t; entrarAlPanel(); }, require("../lib/sesion").crearSesion({ nombre: "Seba", rol: "admin" }));
   await a.waitForFunction(() => document.getElementById("bajasTabBadge").textContent === "1");
   await a.evaluate(() => document.getElementById("tabBajasBtn").click());
-  await a.click("#panelBajas summary");
+  await a.click("#panelBajas summary"); assert.match(await a.textContent("#panelBajas dl"), /Mitre 200, Rosario \(cliente N° 8185\)/);
   await a.selectOption('#panelBajas [name=estado]', "en_gestion"); await a.selectOption('#panelBajas [name=retiro]', "coordinar"); await a.fill("#panelBajas [name=nota]", "Llamar a la tarde");
   await a.click("#panelBajas .b-form button"); await a.waitForSelector("#panelBajas .b-est.en_gestion"); await foto(a, "4-panel");
   assert.strictEqual(await a.textContent("#bajasTabBadge"), "0");
