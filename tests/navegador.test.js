@@ -9358,3 +9358,43 @@ test("Tema Vidrio: se elige en Ajustes, sobrevive al reabrir, tiñe la luz por s
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Vidrio es el tema por defecto: se aplica una sola vez, respeta a quien eligió otro y no toca el estilo clásico", async () => {
+  const { ctx, page } = await nuevaPagina();
+  await page.goto(base + "/");
+  const con = async (ajustes, ya) => {
+    await page.evaluate(([a, y]) => {
+      localStorage.clear(); localStorage.setItem("skin_v4_aplicado", "1");
+      if (a) localStorage.setItem("ajustes_app", JSON.stringify(a));
+      if (y) localStorage.setItem("tema_vidrio_aplicado", "1");
+    }, [ajustes, ya]);
+    await page.reload(); await page.waitForTimeout(400);
+    return page.evaluate(() => (document.documentElement.dataset.vidrio ? "vidrio" : document.documentElement.dataset.theme || "clasico"));
+  };
+  assert.strictEqual(await con(null), "vidrio", "celular nuevo");
+  assert.strictEqual(await con({ tema: "clasico", volumen: 80 }), "vidrio", "tenía el de fábrica");
+  assert.strictEqual(await page.evaluate(() => leerAjustes().volumen), 80, "conserva los demás ajustes");
+  for (const t of ["night", "day", "contraste"]) assert.strictEqual(await con({ tema: t }), t, "respeta " + t);
+  assert.strictEqual(await con({ tema: "clasico", estiloInicio: "nuevo" }, true), "clasico", "si después vuelve a Clásico, queda");
+  assert.strictEqual(await con({ estiloInicio: "clasico" }), "clasico", "el estilo clásico no cambia");
+  await ctx.close();
+});
+
+test("Parte: fecha y horas entran en la pantalla, también en celular chico con letra grande", async () => {
+  for (const [ancho, ajustes] of [[390, {}], [360, {}], [340, { tamano: "grande", botonesGrandes: true }], [390, { estiloInicio: "clasico" }]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: ancho, height: 700 } });
+    const page = await ctx.newPage();
+    await page.addInitScript((a) => { localStorage.setItem("skin_v4_aplicado", "1"); localStorage.setItem("ajustes_app", JSON.stringify(a)); }, ajustes);
+    await page.route("**/api/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+    await page.goto(base + "/");
+    await page.waitForTimeout(400);
+    await page.evaluate(() => showScreen("form"));
+    const sobra = await page.evaluate(() => {
+      const caja = document.getElementById("f_salida").closest(".review-scroll, .form-scroll, .screen");
+      const borde = Math.min(caja.getBoundingClientRect().right, innerWidth);
+      return ["f_fecha", "f_entrada", "f_salida"].map((id) => document.getElementById(id).getBoundingClientRect()).filter((r) => !r.width || r.right > borde).length;
+    });
+    assert.strictEqual(sobra, 0, `${ancho}px ${JSON.stringify(ajustes)}`);
+    await ctx.close();
+  }
+});

@@ -538,6 +538,11 @@ html, body {
 .field-group { margin-bottom: 14px; display: flex; flex-direction: column; gap: 5px; }
 .field-group.grow { flex: 1.4; }
 .field-row { display: flex; gap: 10px; }
+/* Fecha arriba y las dos horas abajo: los tres campos juntos no entraban y "Hora salida" se salía */
+.field-row-horario { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; row-gap: 0; }
+.field-row-horario > .field-group { min-width: 0; }
+.field-row-horario > .field-group:first-child { grid-column: 1 / -1; }
+.field-row-horario .field-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .field-row-inline { display: flex; gap: 8px; align-items: stretch; }
 .field-row-inline .field-input { flex: 1; }
 .btn-llamar {
@@ -4313,7 +4318,8 @@ html[data-inicio="nuevo"][data-vidrio] .app .field-input { background-color: rgb
 html[data-inicio="nuevo"][data-vidrio] .app .field-input::placeholder { color: #ABA69C; }
 html[data-inicio="nuevo"][data-vidrio] .app select option { background: #23211E; color: #F6F4EF; }
 html[data-inicio="nuevo"][data-vidrio] .app :is(.btn-secondary, .btn-ghost, .proximo-accion) { background: rgba(255,255,255,.07) !important; }
-html[data-inicio="nuevo"][data-vidrio] .app .btn-primary:not(:disabled) { background: linear-gradient(180deg, #FFD36B, #FFC033 45%, #F5AE17) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .btn-primary:not(:disabled) { background-color: #FFC033 !important; background-image: linear-gradient(180deg, #FFD36B, #FFC033 45%, #F5AE17) !important; }
+html[data-inicio="nuevo"][data-vidrio] .app .btn-primary:not(:disabled):active { background-color: #E0A000 !important; background-image: none !important; }
 
 html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-service:not(.hidden) { border-radius: 16px !important; box-shadow: var(--vd-filo), 0 0 34px -10px rgba(255,192,51,.5) !important; }
 html[data-inicio="nuevo"][data-vidrio] #screen-home .proximo-accion { border-radius: 11px !important; background: rgba(255,255,255,.07) !important; }

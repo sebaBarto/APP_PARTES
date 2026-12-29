@@ -8676,7 +8676,7 @@ notasModalDespuesBtn.addEventListener("click", () => {
 
 // ---------- Ajustes (apariencia + carteles de aviso) ----------
 // Se guardan solo en este celular (localStorage).
-const AJUSTES_DEFECTO = { tema: "clasico", tamano: "normal", avisoTestPoner: true, avisoTestQuitar: true, sonidoBotones: true, vibracionBotones: true, sonidoResultado: true, sonidoFelicitacion: true, confetiFelicitacion: true, volumen: 50, botonesGrandes: false, estiloInicio: "nuevo", pantallaEncendida: false, appMapas: "google", bloqueoHuella: false, cierreInactividad: 0, mosaicos: { orden: [], ocultos: [] }, estiloSonido: "suave", avisoSims: true, avisoFelicitacion: true };
+const AJUSTES_DEFECTO = { tema: "vidrio", tamano: "normal", avisoTestPoner: true, avisoTestQuitar: true, sonidoBotones: true, vibracionBotones: true, sonidoResultado: true, sonidoFelicitacion: true, confetiFelicitacion: true, volumen: 50, botonesGrandes: false, estiloInicio: "nuevo", pantallaEncendida: false, appMapas: "google", bloqueoHuella: false, cierreInactividad: 0, mosaicos: { orden: [], ocultos: [] }, estiloSonido: "suave", avisoSims: true, avisoFelicitacion: true };
 function leerAjustes() {
   try {
     const guardado = JSON.parse(localStorage.getItem("ajustes_app") || "{}");
@@ -8689,8 +8689,10 @@ function guardarAjustes(ajustes) {
   try { localStorage.setItem("ajustes_app", JSON.stringify(ajustes)); } catch (e) {}
 }
 function aplicarTema() {
-  let t = leerAjustes().tema;
-  // "Vidrio" es el modo noche con paneles translúcidos encima
+  const ajTema = leerAjustes();
+  let t = ajTema.tema;
+  // "Vidrio" es el modo noche con paneles translúcidos encima; existe solo en el estilo nuevo
+  if (t === "vidrio" && ajTema.estiloInicio === "clasico") t = "clasico";
   if (t === "vidrio") { document.documentElement.setAttribute("data-vidrio", "si"); t = "night"; }
   else document.documentElement.removeAttribute("data-vidrio");
   if (t === "auto") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "night" : "day";
@@ -9127,6 +9129,7 @@ GRUPOS_CHIPS.forEach((g) => {
       guardarAjustes(aj);
       renderGruposChips();
       aplicarEstiloInicio();
+      if (g.clave === "estiloInicio") aplicarTema(); // el tema Vidrio depende del estilo
     });
   });
 });

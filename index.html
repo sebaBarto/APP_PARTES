@@ -24,8 +24,18 @@
       localStorage.setItem("ajustes_app", JSON.stringify(a));
       localStorage.setItem("skin_v4_aplicado", "1");
     }
-    var t = a.tema || "clasico";
-    // "Vidrio" es el modo noche con paneles translúcidos encima
+    // Versión 5.23: Vidrio pasa a ser el tema por defecto (una sola vez). Quien
+    // había elegido Día, Noche, Alto contraste o Automático conserva lo suyo.
+    if (!localStorage.getItem("tema_vidrio_aplicado")) {
+      if (!a.tema || a.tema === "clasico") {
+        a.tema = a.estiloInicio === "clasico" ? "clasico" : "vidrio";
+        localStorage.setItem("ajustes_app", JSON.stringify(a));
+      }
+      localStorage.setItem("tema_vidrio_aplicado", "1");
+    }
+    var t = a.tema || "vidrio";
+    // "Vidrio" es el modo noche con paneles translúcidos encima; existe solo en el estilo nuevo
+    if (t === "vidrio" && a.estiloInicio === "clasico") t = "clasico";
     if (t === "vidrio") { document.documentElement.setAttribute("data-vidrio", "si"); t = "night"; }
     if (t === "auto") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "night" : "day";
     var esc = { chico: 0.88, grande: 1.2 }[a.tamano];
@@ -2890,7 +2900,7 @@
         </div>
       </div>
 
-      <div class="field-row">
+      <div class="field-row field-row-horario">
         <div class="field-group">
           <label class="field-label" for="f_fecha">Fecha del servicio</label>
           <input class="field-input field-mono" id="f_fecha" type="date">
