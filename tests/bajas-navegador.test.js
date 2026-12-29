@@ -1,0 +1,70 @@
+// Baja del servicio en el navegador: el cliente la pide y la oficina la ve en el panel (datos inventados).
+const test = require("node:test");
+const assert = require("node:assert");
+const http = require("http"), fs = require("fs"), path = require("path");
+const { chromium } = require("playwright");
+Object.assign(process.env, { SESION_SECRET: "prueba", SERVICIOS_API_TOKEN: "prueba", GITHUB_DATA_TOKEN: "x", GITHUB_DATA_REPO: "x/y" });
+for (const k of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "BACKEND_NUEVO_URL"]) delete process.env[k];
+const raiz = path.join(__dirname, "..");
+const mails = [];
+require.cache[path.join(raiz, "api", "enviar-mail.js")] = { id: "x", loaded: true, exports: async (req, res) => { mails.push(req.body); res.status(200).json({ ok: true }); } };
+const B = require("../lib/bajas");
+let hora = "2026-12-31T15:58:00-03:00"; B._reloj.ahora = () => new Date(hora);
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
+const repo = {}; let n = 0, server, base, browser; const errores = [], fetchReal = global.fetch;
+global.fetch = async (u, o = {}) => {
+  if (!String(u).startsWith("https://api.github.com/")) return new Response("{}", { status: 404 });
+  const r = String(u).split("/contents/")[1], a = repo[r];
+  if (o.method === "PUT") { const b = JSON.parse(o.body); if ((a && a.sha !== b.sha) || (!a && b.sha)) return new Response("{}", { status: 409 }); repo[r] = { c: b.content, sha: "s" + ++n }; return new Response("{}", { status: 200 }); }
+  return a ? new Response(JSON.stringify({ content: a.c, encoding: "base64", sha: a.sha }), { status: 200 }) : new Response("{}", { status: 404 });
+};
+test.before(async () => {
+  const datos = require("../api/datos.js");
+  server = http.createServer(async (req, res) => {
+    const u = new URL(req.url, "http://x");
+    if (u.pathname.startsWith("/api/")) {
+      let t = ""; for await (const c of req) t += c;
+      req.query = Object.fromEntries(u.searchParams); try { req.body = t ? JSON.parse(t) : undefined; } catch (e) { req.body = t; }
+      res.status = (c) => { res.statusCode = c; return res; }; res.json = (d) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)); return res; };
+      return u.searchParams.get("publico") === "baja" || u.searchParams.get("coleccion") === "bajas" ? datos(req, res) : res.json([]);
+    }
+    const f = path.join(raiz, u.pathname);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": TIPOS[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, r)); base = "http://localhost:" + server.address().port;
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+});
+test.after(async () => { await browser?.close(); server?.close(); global.fetch = fetchReal; });
+const foto = (p, x) => (process.env.FOTOS ? p.screenshot({ path: path.join(process.env.FOTOS, x + ".png"), fullPage: true }) : null);
+async function pagina(ancho) { const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: ancho, height: 844 } }); const p = await c.newPage(); p.on("pageerror", (e) => errores.push(e.message)); return p; }
+
+test("bajas: del formulario al panel, con el corte de las 16 en el medio", async () => {
+  const p = await pagina(390);
+  await p.goto(base + "/baja.html"); await p.waitForSelector("#plazo:not([hidden])"); await p.evaluate(() => document.fonts.ready);
+  assert.strictEqual(await p.textContent("#ultima"), "diciembre de 2026");
+  assert.match(await p.textContent("#plazoTxt"), /enero de 2027 no se emite.*jueves 31 de diciembre a las 16 hs/);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await foto(p, "1-cel");
+  await p.click("#enviar"); await p.waitForFunction(() => document.getElementById("err").textContent);
+  assert.strictEqual(await p.evaluate(() => document.activeElement.id), "nombre");
+  for (const [k, v] of Object.entries({ nombre: "Panadería Ejemplo", doc: "30-11122233-4", domicilio: "Calle Ejemplo 1250, Rosario", telefono: "341 555 0142", email: "laura@mail.com" })) await p.fill("#" + k, v);
+  await p.check('[name=alcance][value="parte"]'); await p.fill("#parte", "Las cámaras"); await p.selectOption("#motivo", "Me mudo"); await p.check("#acepta");
+  hora = "2026-12-31T16:01:00-03:00"; // pasó el corte con la página abierta
+  await p.click("#enviar"); await p.waitForFunction(() => /Cambió el plazo/.test(document.getElementById("err").textContent));
+  assert.strictEqual(await p.textContent("#ultima"), "enero de 2027"); assert.strictEqual(await p.isChecked("#acepta"), false); await foto(p, "2-corte");
+  await p.check("#acepta"); await p.click("#enviar"); await p.waitForSelector("#listo:not([hidden])");
+  assert.strictEqual(await p.textContent("#num"), "BAJA-0001"); await foto(p, "3-listo"); assert.match(await p.textContent("#cierre"), /El resto del servicio sigue igual/);
+  assert.strictEqual(mails.length, 2);
+
+  const a = await pagina(1200);
+  await a.goto(base + "/admin.html");
+  await a.evaluate((t) => { SERVICIOS_API_TOKEN = t; entrarAlPanel(); }, require("../lib/sesion").crearSesion({ nombre: "Seba", rol: "admin" }));
+  await a.waitForFunction(() => document.getElementById("bajasTabBadge").textContent === "1");
+  await a.evaluate(() => document.getElementById("tabBajasBtn").click());
+  await a.click("#panelBajas summary");
+  await a.selectOption('#panelBajas [name=estado]', "en_gestion"); await a.selectOption('#panelBajas [name=retiro]', "coordinar"); await a.fill("#panelBajas [name=nota]", "Llamar a la tarde");
+  await a.click("#panelBajas .b-form button"); await a.waitForSelector("#panelBajas .b-est.en_gestion"); await foto(a, "4-panel");
+  assert.strictEqual(await a.textContent("#bajasTabBadge"), "0");
+  const w = await pagina(1200); await w.goto(base + "/baja.html"); await w.waitForSelector("#plazo:not([hidden])"); await foto(w, "5-pc");
+  assert.deepStrictEqual(errores, []);
+});

@@ -78,6 +78,11 @@
       "permanent": false
     },
     {
+      "source": "/baja",
+      "destination": "/baja.html",
+      "permanent": false
+    },
+    {
       "source": "/robo",
       "destination": "/robo-llave.html",
       "permanent": false
