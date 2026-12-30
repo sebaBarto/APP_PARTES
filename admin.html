@@ -3095,7 +3095,7 @@ html[data-tema="noche"] :is([style*="background:#101820"], [style*="background: 
             <label>Acceso a Mi SAT<select id="mcAcceso"><option value="">Todos</option><option value="activa">Con acceso</option><option value="pendiente">Pedido pendiente</option><option value="sin">Sin acceso</option></select></label>
             <label>Abono mensual<select id="mcAbono"><option value="">Todos</option><option value="pendiente">Debe</option><option value="al_dia">Al día</option><option value="sin">No figura en el archivo</option></select></label>
             <label>Services y presupuestos<select id="mcServ"><option value="">Todos</option><option value="pendiente">Debe</option><option value="al_dia">No debe</option></select></label>
-            <label>Datos del sistema<select id="mcFicha"><option value="">Todos</option><option value="con">Cargados</option><option value="sin">Sin cargar</option><option value="paradox">Alarma Paradox</option><option value="dsc">Alarma DSC</option><option value="ajax">Alarma Ajax</option><option value="camaras">Con cámaras</option></select></label>
+            <label>Datos del sistema<select id="mcFicha"><option value="">Todos</option><option value="con">Cargados</option><option value="sin">Sin cargar</option><option value="paradox">Alarma Paradox</option><option value="dsc">Alarma DSC</option><option value="ajax">Alarma Ajax</option><option value="caddx">Alarma Caddx</option><option value="hikvision">Alarma Hikvision</option><option value="x28">Alarma X-28</option><option value="camaras">Con cámaras</option></select></label>
             <label>Monitoreo<select id="mcMonit"><option value="">Todos</option><option value="si">Con N° de abonado</option><option value="no">Sin N° de abonado</option></select></label>
           </div>
           <div class="misat-acc" style="align-items:center"><span id="mcResumen" class="subtitle" style="margin:0;font-weight:600"></span><button type="button" class="btn-secondary-admin" style="width:auto;margin-left:auto" id="mcLimpiar">Limpiar filtros</button><button type="button" class="btn-secondary-admin" style="width:auto" id="mcExcel">Descargar Excel</button></div>
@@ -16705,9 +16705,10 @@ function mcFiltrados() {
     && (!mo || (mo === "si") === !!String(d.c.numero_abonado || "").trim()));
 }
 const mcPesos = (n) => n ? "$ " + Math.round(n).toLocaleString("es-AR") : "";
+const MISAT_MARCAS = { paradox: "Paradox", dsc: "DSC", ajax: "Ajax", caddx: "Caddx", hikvision: "Hikvision", x28: "X-28", otra: "Otra" };
 function mcSistema(f) {
   if (!f) return "";
-  return [f.alarma ? "Alarma" + (f.alarma_marca ? " " + ({ paradox: "Paradox", dsc: "DSC", ajax: "Ajax", otra: "" }[f.alarma_marca] || "") : "") + (f.alarma_modelo ? " " + f.alarma_modelo : "") : "", f.camaras ? `Cámaras${f.camaras_cantidad ? " (" + f.camaras_cantidad + ")" : ""}` : ""].filter(Boolean).join(" + ") || "Cargado";
+  return [f.alarma ? "Alarma" + (f.alarma_marca ? " " + (f.alarma_marca === "otra" ? "" : MISAT_MARCAS[f.alarma_marca] || "") : "") + (f.alarma_modelo ? " " + f.alarma_modelo : "") : "", f.camaras ? `Cámaras${f.camaras_cantidad ? " (" + f.camaras_cantidad + ")" : ""}` : ""].filter(Boolean).join(" + ") || "Cargado";
 }
 function mcPintar() {
   const lista = mcFiltrados(), MAX = 300;
@@ -16914,7 +16915,7 @@ function misatPintarFichas() {
   const total = lista.length; lista = lista.slice(0, 60);
   document.getElementById("misatFichaLista").innerHTML = lista.length ? lista.map((c) => {
     const f = misatFichaDe(c.numero_cliente);
-    const res = f ? [f.alarma ? `Alarma ${f.alarma_marca ? f.alarma_marca.toUpperCase() : ""}`.trim() : "", f.camaras ? "Cámaras" : ""].filter(Boolean).join(" + ") || "Datos cargados" : '<span class="misat-mal">Sin datos</span>';
+    const res = f ? [f.alarma ? `Alarma ${MISAT_MARCAS[f.alarma_marca] || ""}`.trim() : "", f.camaras ? "Cámaras" : ""].filter(Boolean).join(" + ") || "Datos cargados" : '<span class="misat-mal">Sin datos</span>';
     return `<div class="misat-fila-cli"><span><b>N° ${misatEsc(c.numero_cliente)}</b> · ${misatEsc(c.nombre)} <span style="color:#6B7680">· ${misatEsc(c.direccion || "")}</span></span><span>${res} <button type="button" class="btn-secondary-admin" style="width:auto" data-ficha="${misatEsc(c.numero_cliente)}">Editar</button></span></div>`;
   }).join("") + (total > 60 ? `<p class="subtitle">Mostrando 60 de ${total}: buscá para acotar.</p>` : "") : `<p class="subtitle">${filtro === "todos" ? "No hay clientes que coincidan." : "No hay clientes con acceso a Mi SAT que coincidan. Elegí «Todos los clientes» para cargar datos de cualquiera."}</p>`;
 }
@@ -16929,7 +16930,7 @@ document.getElementById("misatFichaLista").addEventListener("click", (ev) => {
     <div class="misat-form">
       <label class="misat-chk"><input type="checkbox" id="mfAlarma"${f.alarma ? " checked" : ""}> Tiene alarma</label>
       <label class="misat-chk"><input type="checkbox" id="mfCamaras"${f.camaras ? " checked" : ""}> Tiene cámaras</label>
-      <label>Marca de la alarma<select id="mfMarca"><option value="">—</option>${Object.entries({ paradox: "Paradox", dsc: "DSC", ajax: "Ajax", otra: "Otra" }).map(([k, t]) => `<option value="${k}"${k === f.alarma_marca ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Marca de la alarma<select id="mfMarca"><option value="">—</option>${Object.entries(MISAT_MARCAS).map(([k, t]) => `<option value="${k}"${k === f.alarma_marca ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Central / modelo<input id="mfModelo" maxlength="40" value="${misatEsc(f.alarma_modelo || "")}" placeholder="Ej. SP5500"></label>
       <label>Teclado<select id="mfTeclado">${opTec(f.alarma_marca, f.teclado)}</select></label>
       <label>Cantidad de zonas<input id="mfZonas" type="number" min="0" max="200" value="${f.zonas ?? ""}"></label>
