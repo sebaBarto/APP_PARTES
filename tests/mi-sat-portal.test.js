@@ -44,3 +44,21 @@ test("desde Tu cuenta se pide la baja con los datos cargados y sin datos en la d
 test("el nombre se muestra sin las aclaraciones internas", () => {
   assert.strictEqual(nombreVisible("Acuña Graciela (Seivane)"), "Acuña Graciela"); assert.strictEqual(nombreVisible("ABI -  Hiskin Sergio"), "ABI - Hiskin Sergio"); assert.strictEqual(nombreVisible("(x)"), "(x)");
 });
+
+test("la marca de la alarma sale de los partes si la ficha no la tiene", () => {
+  const { sistemaDesdePartes: s, limpiarFicha } = require("../lib/mi-sat")._prueba;
+  const c = { numero_cliente: "9001", nombre: "Cliente Prueba" }, otro = { numero_cliente: "5", nombre: "Cliente Prueba" };
+  const parte = (marca, x = {}) => ({ numero_cliente: "09001", cliente: c.nombre, fecha: "2026-12-30", observaciones: `Equipo del cliente: sistema ${marca}.`, ...x });
+  assert.strictEqual(s({ bateria: "2026-03" }, c, [c], [parte("Paradox")], {}), "paradox");
+  assert.strictEqual(s(null, c, [c], [parte("Caddx")], {}), "caddx");
+  assert.strictEqual(s(null, c, [c], [parte("X-28")], {}), "x28");
+  assert.strictEqual(s(null, c, [c], [parte("Otro")], {}), "otra");
+  assert.strictEqual(s({ alarma: true, alarma_marca: "dsc" }, c, [c], [parte("Paradox")], {}), "", "lo que cargó la oficina manda");
+  assert.strictEqual(s({ alarma: false, camaras: true }, c, [c], [parte("Hikvision")], {}), "", "solo cámaras");
+  assert.strictEqual(s(null, c, [c], [parte("Hikvision")], { "n:9001": { sistema: "Paradox", sistema_fecha: "2026-12-30" } }), "paradox", "corregido por la oficina");
+  assert.strictEqual(s(null, c, [c], [{ numero_cliente: "9001", fecha: "2026-12-30", tarea: "Revisar Paradox" }], {}), "", "una mención suelta no alcanza");
+  assert.strictEqual(s(null, c, [c], [parte("Paradox", { numero_cliente: "" })], {}), "paradox", "parte sin número, nombre único");
+  assert.strictEqual(s(null, c, [c, otro], [parte("Paradox", { numero_cliente: "" })], {}), "", "homónimos");
+  assert.strictEqual(s(null, c, [c], [parte("Paradox", { numero_cliente: "5" })], {}), "", "parte de otro cliente");
+  assert.strictEqual(limpiarFicha({ alarma_marca: "caddx" }).alarma_marca, "caddx");
+});

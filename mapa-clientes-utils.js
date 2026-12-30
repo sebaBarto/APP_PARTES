@@ -112,7 +112,7 @@
 
   // Qué alarma tiene cada cliente: lo que cargó la oficina en la ficha o dicen los partes
   // (equipo-utils.js) y, si no hay nada, la marca cargada en Mi SAT. { "<N°>": { marca, probable, fuente } }
-  const MARCA_MISAT = { paradox: "Paradox", dsc: "DSC", ajax: "Ajax", otra: "Otra" };
+  const MARCA_MISAT = { paradox: "Paradox", dsc: "DSC", ajax: "Ajax", caddx: "Caddx", hikvision: "Hikvision", x28: "X-28", otra: "Otra" };
   // -> { num: { marca, probable, fuente } }; en `comunica` deja { num: { equipo, fuente, chips } }.
   function sistemasDeClientes({ clientes, partes, equipos, fichas, sims, hoy, comunica = {} }, EC) {
     const arr = (x) => (Array.isArray(x) ? x : []), porNum = new Map(), porNombre = new Map(), veces = new Map(), salida = {};
