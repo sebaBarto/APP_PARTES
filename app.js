@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.30.0";
+const APP_VERSION = "5.31.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -1268,6 +1268,8 @@ function entrarComoTecnico(nombreTecnico) {
   showScreen("home");
   const promesaServicios = fetchServicios();
   precargarHistorialParaVisitas().then(() => {
+    // Si abrió un parte antes de que terminara de cargar, el mail aparece ahora.
+    if (screens.form.dataset.active === "true" && !parteEnviado) sugerirMailCliente();
     actualizarBadgeHistorialPendientes();
     prepararFelicitacionSemanal();
     actualizarProximoService();
@@ -2334,6 +2336,7 @@ function seleccionarServicio(item) {
   const restaurado = restaurarBorradorSiExiste(currentNumeroServicio);
   ponerFechaHoraDeAhora();
   if (restaurado) {
+    sugerirMailCliente(false); // vale el mail que quedó en el borrador
     showToast("Se restauró lo que ya tenías cargado en este servicio (la fecha y la hora de entrada son las de ahora).");
   }
   showScreen("form");
@@ -2362,7 +2365,10 @@ manualReportBtn.addEventListener("click", async () => {
     restaurarBorradorSiExiste(BORRADOR_SIN_NUMERO);
     currentNumeroCliente = previo.numero_cliente || "";
     ponerFechaHoraDeAhora();
+    const mailBorrador = fMailCliente.value;
     mostrarVisitaAnterior();
+    fMailCliente.value = mailBorrador; // vale el mail que quedó en el borrador
+    sugerirMailCliente(false);
   }
   borrarBorrador(BORRADOR_SIN_NUMERO);
 });
@@ -2478,6 +2484,7 @@ async function abrirFichaCliente(c) {
     document.getElementById("f_direccion").value = c.direccion || "";
     const loc = document.getElementById("f_localidad"); if (loc) loc.value = c.localidad || "";
     currentNumeroCliente = c.numero_cliente || "";
+    sugerirMailCliente();
     document.getElementById("f_cliente").dispatchEvent(new Event("input", { bubbles: true }));
   });
 
@@ -3359,8 +3366,71 @@ function dialogoEquipo(cliente, falta) {
   });
 }
 
+// ---------- Mail del cliente ya guardado ----------
+// Cada parte guarda el mail que se usó. En el próximo parte del mismo cliente se
+// completa solo con el más reciente, así el técnico no se lo vuelve a pedir; se puede
+// cambiar o borrar, y si se usa otro, ese pasa a ser el sugerido.
+const fMailCliente = document.getElementById("f_cliente_email");
+const mailGuardadoInfo = document.getElementById("mailGuardadoInfo");
+let mailPuestoSolo = ""; // el que completó la app (si el técnico escribió otro, no se le pisa)
+
+function mailsGuardadosDelCliente(nombre, numero) {
+  let num = String(numero || "").trim() ? normalizarNumeroCliente(numero) : "";
+  const clave = normalizeText(nombre || "");
+  // Parte manual: si eligió un cliente y después escribió otro nombre, ese número ya no vale.
+  if (num && !currentNumeroServicio) {
+    const reg = (clientesGeneralCache || []).find((c) => c.numero_cliente && normalizarNumeroCliente(c.numero_cliente) === num);
+    if (reg && normalizeText(reg.nombre || "") !== clave) num = "";
+  }
+  const numeroDe = (h) => (String(h.numero_cliente || "").trim() ? normalizarNumeroCliente(h.numero_cliente) : "");
+  const partes = Array.isArray(historialCache) ? historialCache : [];
+  const mismoNombre = clave ? partes.filter((h) => h.cliente && normalizeText(h.cliente) === clave) : [];
+  // Dos clientes con el mismo nombre: por nombre no se adivina (le llegaría el parte a otro).
+  const homonimos = contarClientesConNombreExacto(nombre) > 1 || new Set(mismoNombre.map(numeroDe).filter(Boolean)).size > 1;
+  const porNombre = homonimos ? [] : mismoNombre.filter((h) => !num || !numeroDe(h) || numeroDe(h) === num);
+  const propios = new Set([...(num ? partes.filter((h) => numeroDe(h) === num) : []), ...porNombre]);
+  const vistos = new Set();
+  return [...propios]
+    .map((h) => ({ mail: String(h.cliente_email || "").trim(), fecha: h.fecha || "", orden: `${h.fecha || ""} ${h.hora_entrada || ""}` }))
+    .filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x.mail))
+    .sort((a, b) => b.orden.localeCompare(a.orden))
+    .filter((x) => !vistos.has(x.mail.toLowerCase()) && vistos.add(x.mail.toLowerCase()))
+    .slice(0, 4);
+}
+
+// completar = false: solo muestra los guardados (el borrador ya trae lo que dejó el técnico).
+function sugerirMailCliente(completar = true) {
+  const guardados = mailsGuardadosDelCliente(document.getElementById("f_cliente").value.trim(), currentNumeroCliente);
+  const actual = fMailCliente.value.trim();
+  if (completar && (!actual || actual === mailPuestoSolo)) {
+    mailPuestoSolo = guardados.length ? guardados[0].mail : "";
+    fMailCliente.value = mailPuestoSolo;
+  }
+  pintarMailsGuardados(guardados);
+}
+
+function pintarMailsGuardados(guardados) {
+  const actual = fMailCliente.value.trim().toLowerCase();
+  const enUso = guardados.find((x) => x.mail.toLowerCase() === actual);
+  const otros = guardados.filter((x) => x !== enUso);
+  mailGuardadoInfo.classList.toggle("hidden", !guardados.length);
+  const fecha = enUso && enUso.fecha ? ` (parte del ${enUso.fecha.split("-").reverse().join("/")})` : "";
+  mailGuardadoInfo.innerHTML = `${enUso ? `<p class="mail-guardado-texto">✓ Ya lo teníamos guardado${fecha}. Si cambió o va para otra persona, modificalo.</p>` : ""}
+    ${otros.length ? `<p class="mail-guardado-texto">${enUso ? "Otros que usó este cliente:" : "Guardados de este cliente (tocá para usarlo):"}</p>
+    <div class="mail-guardado-lista">${otros.map((x) => `<button type="button" class="mail-guardado-btn" data-mail="${escapeHtml(x.mail)}">${escapeHtml(x.mail)}</button>`).join("")}</div>` : ""}`;
+}
+mailGuardadoInfo.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mail]");
+  if (!b) return;
+  fMailCliente.value = b.dataset.mail;
+  mailPuestoSolo = b.dataset.mail;
+  sugerirMailCliente(false);
+});
+fMailCliente.addEventListener("input", () => sugerirMailCliente(false));
+
 function mostrarVisitaAnterior() {
   avisoEquipoParte(false);
+  sugerirMailCliente();
   const nombreCliente = document.getElementById("f_cliente").value.trim();
   ultimaVisitaEncontrada = null;
   if (!nombreCliente || !Array.isArray(historialCache) || historialCache.length === 0) {
@@ -4628,6 +4698,7 @@ function getFormData() {
 // abriendoOtro: quien llama completa enseguida técnico, fecha, visita anterior y SIMs.
 function resetForm(abriendoOtro) {
   parteEnviado = false;
+  mailPuestoSolo = "";
   currentNumeroCliente = "";
   equipoYaPreguntado = "";
   instalacionCheck.checked = false;
@@ -5044,7 +5115,7 @@ async function intentarEnviarParte(payload, interactivo) {
     try { registrarStockDelParte(data, idParte); } catch (e) { console.error("Stock del parte:", e); }
     // Se anota en la memoria local del historial, así el inicio pasa
     // enseguida al servicio que sigue sin esperar a recargar.
-    try { historialCache.unshift({ numero_servicio: data.numero_servicio || "", cliente: data.cliente || "", fecha: data.fecha || fechaLocalISO(), tecnico: data.tecnico || tecnicoLogueado || "" }); } catch (e) { /* sin historial */ }
+    try { historialCache.unshift({ numero_servicio: data.numero_servicio || "", cliente: data.cliente || "", numero_cliente: data.numero_cliente || "", cliente_email: data.cliente_email || "", hora_entrada: data.hora_entrada || "", fecha: data.fecha || fechaLocalISO(), tecnico: data.tecnico || tecnicoLogueado || "" }); } catch (e) { /* sin historial */ }
     if (data.numero_servicio) {
       serviciosResueltos.add(data.numero_servicio);
       localStorage.setItem("servicios_resueltos", JSON.stringify([...serviciosResueltos]));

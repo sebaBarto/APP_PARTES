@@ -106,6 +106,8 @@ function mapearDesdeBackendNuevo(p) {
     numero_cliente: p.numero_cliente || "",
     direccion: p.direccion || "",
     localidad: p.localidad || "",
+    // Para sugerirlo en el próximo parte del mismo cliente y no volver a pedírselo.
+    cliente_email: p.cliente_email || "",
     tarea: p.tarea || "",
     observaciones: p.observaciones || "",
     // Para saber de cuándo es la batería y qué sistema tiene (equipo-utils.js).
