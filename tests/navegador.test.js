@@ -1844,7 +1844,7 @@ test("Parte de alarma de un cliente sin datos: antes de la firma pregunta el sis
     { id_parte: "b", numero_servicio: "11", cliente: "Sin Bateria", numero_cliente: "904", fecha: "2026-01-05", tarea: "Teclado K32 no enciende", tecnico: "Luis" }];
   await page.route("**/api/**", (route) => { const u = route.request().url(); route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(/\/api\/historial(\?|$)/.test(u) && !u.includes("tipo=") ? partes : u.includes("equipos_clientes") ? {} : []) }); });
   await page.goto(base + "/"); await page.waitForTimeout(300);
-  await page.evaluate(async () => { tecnicoLogueado = "Juan Pérez"; await precargarHistorialParaVisitas(); });
+  await page.evaluate(async () => { tecnicoLogueado = "Juan Pérez"; horarioDelParteOk = async () => true; await precargarHistorialParaVisitas(); });
   const firmar = async (n, numero, cliente, tarea) => {
     await page.evaluate(([n, numero, cliente, tarea]) => {
       seleccionarServicio({ numero_servicio: n, cliente, numero_cliente: numero, direccion: "Mitre 1", tarea: "Service" });
@@ -9471,7 +9471,7 @@ test("Mail del cliente: se completa con el último guardado, se puede cambiar y 
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto(base + "/"); await page.waitForTimeout(300);
   await page.evaluate(() => {
-    tecnicoLogueado = "Juan Pérez";
+    tecnicoLogueado = "Juan Pérez"; clientesGeneralCargadoOk = true;
     clientesGeneralCache = [{ nombre: "Kiosco Sol", numero_cliente: "50" }, { nombre: "Pérez Juan", numero_cliente: "60" }, { nombre: "Pérez Juan", numero_cliente: "61" }, { nombre: "Bar Luna", numero_cliente: "70" }];
     historialCache = [
       { cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-01", cliente_email: "viejo@sol.com" },
@@ -9523,7 +9523,7 @@ test("Mail mal escrito: avisa al salir del campo, ofrece la corrección y no dej
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto(base + "/"); await page.waitForTimeout(300);
   await page.evaluate(() => {
-    tecnicoLogueado = "Juan Pérez"; completarEquipoDelParte = async () => true;
+    tecnicoLogueado = "Juan Pérez"; completarEquipoDelParte = async () => true; horarioDelParteOk = async () => true;
     historialCache = [{ cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-20", cliente_email: "sol@hotnail.com" }, { cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-01", cliente_email: "sol@hotmail.com" }, { cliente: "Bar", numero_cliente: "51", fecha: "2026-12-01", cliente_email: "bar@hitmail.com" }];
   });
   const abrir = (n, numero, cliente) => page.evaluate(([n, numero, cliente]) => { seleccionarServicio({ numero_servicio: n, cliente, numero_cliente: numero, direccion: "Mitre 1", tarea: "Service" }); tecnicoSelect.value = "__otro__"; getTecnicoValue = () => "Juan Pérez"; document.getElementById("f_tarea").value = "Listo"; }, [n, numero, cliente]);
@@ -9550,6 +9550,92 @@ test("Mail mal escrito: avisa al salir del campo, ofrece la corrección y no dej
   assert.strictEqual(await pantalla(), "true"); assert.strictEqual(await page.evaluate(() => getFormData().cliente_email), "bar@gmail.com");
   // Vacío: sigue siendo opcional
   await page.evaluate(() => showScreen("form")); await page.fill("#f_cliente_email", ""); await page.evaluate(() => toSignBtn.click()); await page.waitForTimeout(100); assert.strictEqual(await pantalla(), "true");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
+test("Mail rebotado: avisa en el momento, se corrige y se reenvía sin rehacer el parte", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 390, height: 800 });
+  const mandados = [];
+  await page.route("**/api/**", (route) => {
+    const u = route.request().url(), j = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
+    if (u.includes("estado=")) return j({ estado: u.includes("id-1") ? "rebotado" : "entregado" });
+    if (u.includes("/api/enviar-mail")) { const b = JSON.parse(route.request().postData()); if (b.tipo === "cliente") mandados.push(b.datos); return j({ ok: true, id: b.tipo === "cliente" ? "id-" + mandados.length : undefined }); }
+    return j([]);
+  });
+  await page.goto(base + "/"); await page.waitForTimeout(300);
+  await page.evaluate(() => { tecnicoLogueado = "Juan Pérez"; ESPERAS_REBOTE.fill(0.1); historialCache = [{ cliente: "Kiosco", cliente_email: "Malo@gmail.com" }]; });
+  await page.evaluate(async () => {
+    screens.sign.dataset.active = "true"; // otro cliente firmando: no se interrumpe
+    await intentarEnviarParte({ idParte: "P-1", data: { cliente: "Kiosco", cliente_email: "malo@gmail.com", tarea: "Cambio de batería", fecha: "2026-12-31" }, signatureImgTag: "", signatureDataUrl: "" }, false);
+    mostrarResultadoEnvio("ok", [["ok", "Llegó a la oficina"], ["ok", "Copia al cliente: malo@gmail.com", "P-1"]]);
+  });
+  await page.waitForTimeout(250); assert.strictEqual(await page.locator(".dlg-app").count(), 0);
+  await page.evaluate(() => showScreen("done"));
+  await page.waitForSelector(".dlg-app .dlg-input");
+  assert.match(await page.textContent(".dlg-texto"), /Kiosco rebotó: «malo@gmail\.com»/);
+  if (process.env.FOTO_REBOTE) { await page.waitForTimeout(900); await page.screenshot({ path: process.env.FOTO_REBOTE }); }
+  await page.click(".dlg-si"); assert.match(await page.textContent(".dlg-texto"), /Es el mismo que rebotó/);
+  await page.fill(".dlg-input", "bueno@gmial.com"); await page.click(".dlg-si");
+  await page.waitForFunction(() => /¿Es «bueno@gmail\.com»/.test((document.querySelector(".dlg-texto") || {}).textContent)); await page.click(".dlg-si");
+  await page.waitForFunction(() => /entregada: bueno@gmail\.com/.test(document.getElementById("doneDetalle").textContent));
+  assert.strictEqual(mandados.length, 2);
+  assert.deepStrictEqual([mandados[1].cliente_email, mandados[1].corrige_a, mandados[1].tarea, mandados[1].id_parte], ["bueno@gmail.com", "malo@gmail.com", "Cambio de batería", "P-1"]);
+  assert.strictEqual(await page.evaluate(() => mailsSeguidos().length), 0);
+  assert.strictEqual(await page.evaluate(() => historialCache.find((h) => h.cliente === "Kiosco" && h.cliente_email).cliente_email), "bueno@gmail.com");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});
+
+test("Antes de la firma: vincula el cliente, revisa la hora de llegada y ofrece a quien ya firmó", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.goto(base + "/"); await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    tecnicoLogueado = "Juan Pérez"; getTecnicoValue = () => "Juan Pérez"; completarEquipoDelParte = async () => true; clientesGeneralCargadoOk = true;
+    clientesGeneralCache = [{ nombre: "MAFED SRL - Peca Patricio", numero_cliente: "80", direccion: "Laprida 3858", localidad: "Rosario" }, { nombre: "Hotel Zurich", numero_cliente: "81", direccion: "Mendoza 2355" }, ...Array.from({ length: 40 }, (_, i) => ({ nombre: "Gómez " + i, numero_cliente: String(200 + i), direccion: "Salta " + i }))];
+    historialCache = [
+      { cliente: "MAFED SRL - Peca Patricio", numero_cliente: "80", fecha: "2026-12-01", firma_aclaracion: "Patricio Peca", firma_cargo: "Dueño", cliente_email: "peca@mafed.com" },
+      { cliente: "MAFED SRL - Peca Patricio", numero_cliente: "80", fecha: "2026-12-05", firma_aclaracion: TEXTO_SIN_FIRMA, firma_cargo: "Declarado por Juan" },
+      { cliente: "MAFED SRL - Peca Patricio", numero_cliente: "80", fecha: "2026-12-10", firma_aclaracion: "Laura Díaz", firma_cargo: "" },
+      { cliente: "MAFED SRL - Peca Patricio", numero_cliente: "80", fecha: "2026-12-12", firma_aclaracion: "PATRICIO PECA", firma_cargo: "" },
+    ];
+  });
+  const tarea = (t) => page.evaluate((t) => { seleccionarTareaCronograma({ tarea: t, fecha: "2026-12-31", tecnico: "Juan Pérez" }); document.getElementById("f_tarea").value = "Listo"; }, t);
+  // El nombre exacto se vincula solo
+  await tarea("Hotel Zurich\nMendoza 2355"); await page.waitForFunction(() => currentNumeroCliente === "81");
+  // Parecido: lo ofrece arriba y, si no lo tocó, pregunta antes de la firma
+  await tarea("PECA - VER SIRENA"); await page.waitForSelector("#clienteParecidos button");
+  assert.strictEqual(await page.evaluate(() => currentNumeroCliente), "");
+  if (process.env.FOTO_CLIENTE) await page.screenshot({ path: process.env.FOTO_CLIENTE });
+  await page.evaluate(() => { document.getElementById("f_entrada").value = "10:00"; document.getElementById("f_salida").value = "10:02"; toSignBtn.click(); });
+  await page.click(".dlg-app .cliente-parecido");
+  assert.deepStrictEqual(await page.evaluate(() => [currentNumeroCliente, f_cliente.value, f_direccion.value, f_cliente_email.value]), ["80", "MAFED SRL - Peca Patricio", "Laprida 3858", "peca@mafed.com"]);
+  assert.match(await page.evaluate(() => tareaAsignada), /VER SIRENA/);
+  // Duró 2 minutos: pregunta a qué hora llegó
+  await page.waitForSelector('.dlg-app .dlg-input[type="time"]'); assert.match(await page.textContent(".dlg-texto"), /2 minutos \(de 10:00 a 10:02\)/);
+  if (process.env.FOTO_HORA) await page.screenshot({ path: process.env.FOTO_HORA });
+  await page.fill(".dlg-input", "09:15"); await page.click(".dlg-si");
+  await page.waitForFunction(() => screens.sign.dataset.active === "true" || document.querySelector(".dlg-app"));
+  if (await page.locator(".dlg-app").count()) await page.click(".dlg-no"); // la fecha
+  await page.waitForFunction(() => screens.sign.dataset.active === "true");
+  assert.strictEqual(await page.evaluate(() => getFormData().hora_entrada), "09:15");
+  // Firmantes: sin repetir, sin los «sin firma»; no completa solo
+  assert.deepStrictEqual(await page.locator("#firmantesAnteriores button").allTextContents(), ["PATRICIO PECA · Dueño", "Laura Díaz"]);
+  assert.strictEqual(await page.inputValue("#signAclaracion"), "");
+  await page.locator("#firmantesAnteriores button").first().click();
+  assert.deepStrictEqual(await page.evaluate(() => [signAclaracion.value, signCargo.value]), ["PATRICIO PECA", "Dueño"]);
+  if (process.env.FOTO_FIRMA) await page.screenshot({ path: process.env.FOTO_FIRMA });
+  // «Ninguno de estos» y «Está bien así» no se vuelven a preguntar; pasada la medianoche se confirma
+  await tarea("PECA - VER SIRENA"); await page.evaluate(() => { f_entrada.value = "10:00"; f_salida.value = "10:03"; toSignBtn.click(); });
+  await page.click("text=Ninguno de estos"); await page.waitForSelector(".dlg-input"); await page.click(".dlg-no");
+  await page.waitForFunction(() => screens.sign.dataset.active === "true");
+  await page.evaluate(() => { showScreen("form"); toSignBtn.click(); }); await page.waitForTimeout(150); assert.strictEqual(await page.evaluate(() => screens.sign.dataset.active), "true");
+  await page.evaluate(() => { showScreen("form"); f_entrada.value = "23:00"; f_salida.value = "01:00"; toSignBtn.click(); });
+  await page.waitForSelector(".dlg-app"); assert.match(await page.textContent(".dlg-texto"), /medianoche/); await page.click(".dlg-no"); await page.waitForTimeout(100);
+  assert.notStrictEqual(await page.evaluate(() => screens.sign.dataset.active), "true");
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });

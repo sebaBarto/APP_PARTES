@@ -810,6 +810,8 @@ module.exports = async (req, res) => {
     ultimaMails = Date.now();
     // Se lee de a tandas; si quedaron mails, sigue mientras haya tiempo (si no, en la próxima vuelta).
     const desde = Date.now();
+    // Copias de partes que rebotaron (lib/rebotes.js).
+    try { await require("../lib/rebotes").revisarPendientes({ push: (n, a) => enviarASeleccionados(n, a) }); } catch (e) { console.error("[rebotes]", e.message); }
     let r;
     do { r = await require("../lib/tareas-auto").revisarAutomaticas({ forzar: true, soloRegla: "bateria", conMail: true, push: (n, a) => enviarASeleccionados(n, a) }); } while (!r.error && r.mail && !r.mail.error && r.mail.faltan > 0 && Date.now() - desde < 15000);
     const mal = r.error || (r.mail && r.mail.error);

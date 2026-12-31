@@ -584,6 +584,9 @@ html, body {
 /* Mails que ya tenemos del cliente, debajo del campo de mail del parte. */
 .mail-guardado-texto { font-size: 13px; line-height: 1.4; margin: 6px 2px 0; opacity: 0.85; }
 .mail-guardado-lista { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cliente-parecido { text-align: left; border-radius: 12px !important; width: 100% !important; }
+.cliente-parecido b, .cliente-parecido small { display: block; }
+.cliente-parecido small { font-size: 13px; opacity: 0.85; margin-top: 2px; }
 .mail-guardado-btn {
   font: inherit; font-size: 14px; color: inherit; background: rgba(245,166,35,0.12);
   border: 1.5px solid #F5A623; border-radius: 20px; min-height: 44px; padding: 8px 14px;
@@ -3431,7 +3434,7 @@ html[data-theme="night"] .instalacion-foto-item img { background: #22303C; }
 .sign-sin-firma small { display: block; color: #6B7680; font-size: 12px; margin-top: 2px; }
 #screen-sign.sin-firma .sign-sin-firma { border-style: solid; border-color: #F5A623; background: #FFF6E0; }
 #screen-sign.sin-firma .sign-pad-wrap { opacity: 0.3; pointer-events: none; filter: grayscale(1); }
-#screen-sign.sin-firma .sign-campos, #screen-sign.sin-firma #clearSignBtn { display: none; }
+#screen-sign.sin-firma .sign-campos, #screen-sign.sin-firma #firmantesAnteriores, #screen-sign.sin-firma #clearSignBtn { display: none; }
 html[data-theme="night"] .sign-sin-firma { background: #17212B; border-color: #2A3743; color: #E8ECEF; }
 html[data-theme="night"] .sign-sin-firma small { color: #9FB3C2; }
 html[data-theme="night"] #screen-sign.sin-firma .sign-sin-firma { background: #3A2E0E; border-color: #FFC033; }

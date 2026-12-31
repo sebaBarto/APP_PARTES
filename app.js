@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.32.0";
+const APP_VERSION = "5.33.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -1081,7 +1081,7 @@ function dialogoApp(mensaje, op = {}) {
   return new Promise((resolver) => {
     const capa = document.createElement("div");
     capa.className = "modal-overlay dlg-app";
-    capa.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true"><p class="dlg-texto"></p>${op.conTexto ? `<input class="field-input dlg-input" type="${op.clave ? "password" : "text"}" autocomplete="${op.clave ? "current-password" : "off"}">` : ""}<div class="dlg-botones"><button type="button" class="dlg-no"></button><button type="button" class="dlg-si"></button></div></div>`;
+    capa.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true"><p class="dlg-texto"></p>${op.conTexto ? `<input class="field-input dlg-input" type="${op.clave ? "password" : op.tipo || "text"}" autocomplete="${op.clave ? "current-password" : "off"}">` : ""}<div class="dlg-botones"><button type="button" class="dlg-no"></button><button type="button" class="dlg-si"></button></div></div>`;
     capa.querySelector(".dlg-texto").textContent = String(mensaje == null ? "" : mensaje);
     capa.querySelector(".dlg-no").textContent = op.cancelar || "Cancelar";
     if (op.soloAceptar) capa.querySelector(".dlg-no").remove();
@@ -1105,7 +1105,7 @@ function dialogoApp(mensaje, op = {}) {
     capa.addEventListener("click", (e) => { if (e.target === capa && !op.fijo) cerrar(false); });
     document.addEventListener("keydown", tecla, true);
     document.body.appendChild(capa);
-    if (input) { input.focus(); input.select(); } else capa.querySelector(".dlg-si").focus();
+    if (input) { input.focus(); try { input.select(); } catch (e) { /* hora */ } } else capa.querySelector(".dlg-si").focus();
   });
 }
 const confirmarApp = (mensaje, op) => dialogoApp(mensaje, op);
@@ -1267,6 +1267,7 @@ function entrarComoTecnico(nombreTecnico) {
   actualizarAccesoDashboardFinanciero();
   showScreen("home");
   const promesaServicios = fetchServicios();
+  setTimeout(() => revisarMailsSeguidos(0), 1000);
   precargarHistorialParaVisitas().then(() => {
     // Si abrió un parte antes de que terminara de cargar, el mail aparece ahora.
     if (screens.form.dataset.active === "true" && !parteEnviado) sugerirMailCliente();
@@ -2339,6 +2340,7 @@ function seleccionarServicio(item) {
     sugerirMailCliente(false); // vale el mail que quedó en el borrador
     showToast("Se restauró lo que ya tenías cargado en este servicio (la fecha y la hora de entrada son las de ahora).");
   }
+  buscarVinculoCliente();
   showScreen("form");
 }
 
@@ -3077,6 +3079,7 @@ function seleccionarTareaCronograma(t) {
   autocompletarTecnico();
   ponerFechaHoraDeAhora();
   mostrarVisitaAnterior();
+  buscarVinculoCliente();
   setTimeout(() => avisoEquipoParte(true), 300); // llamado de atención si la batería es vieja
   cargarOpcionesSimInstalar();
   showScreen("form");
@@ -3433,7 +3436,8 @@ const fMailCliente = document.getElementById("f_cliente_email");
 const mailGuardadoInfo = document.getElementById("mailGuardadoInfo");
 let mailPuestoSolo = ""; // el que completó la app (si el técnico escribió otro, no se le pisa)
 
-function mailsGuardadosDelCliente(nombre, numero) {
+// Todos los partes anteriores de este cliente (por N°, y por nombre si no se confunde con otro).
+function partesDelCliente(nombre, numero) {
   let num = String(numero || "").trim() ? normalizarNumeroCliente(numero) : "";
   const clave = normalizeText(nombre || "");
   // Parte manual: si eligió un cliente y después escribió otro nombre, ese número ya no vale.
@@ -3447,10 +3451,13 @@ function mailsGuardadosDelCliente(nombre, numero) {
   // Dos clientes con el mismo nombre: por nombre no se adivina (le llegaría el parte a otro).
   const homonimos = contarClientesConNombreExacto(nombre) > 1 || new Set(mismoNombre.map(numeroDe).filter(Boolean)).size > 1;
   const porNombre = homonimos ? [] : mismoNombre.filter((h) => !num || !numeroDe(h) || numeroDe(h) === num);
-  const propios = new Set([...(num ? partes.filter((h) => numeroDe(h) === num) : []), ...porNombre]);
+  return [...new Set([...(num ? partes.filter((h) => numeroDe(h) === num) : []), ...porNombre])];
+}
+const ordenDeParte = (h) => `${h.fecha || ""} ${h.hora_entrada || ""}`;
+function mailsGuardadosDelCliente(nombre, numero) {
   const vistos = new Set();
-  return [...propios]
-    .map((h) => ({ mail: String(h.cliente_email || "").trim(), fecha: h.fecha || "", orden: `${h.fecha || ""} ${h.hora_entrada || ""}` }))
+  return partesDelCliente(nombre, numero)
+    .map((h) => ({ mail: String(h.cliente_email || "").trim(), fecha: h.fecha || "", orden: ordenDeParte(h) }))
     .filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x.mail))
     .sort((a, b) => b.orden.localeCompare(a.orden))
     .filter((x) => !vistos.has(x.mail.toLowerCase()) && vistos.add(x.mail.toLowerCase()))
@@ -3545,8 +3552,14 @@ document.getElementById("f_cliente").addEventListener("change", () => {
     // visita" y las claves guardadas lo encuentran bien.
     const exacto = buscarClientePorNombre(nombreEscrito);
     if (exacto) currentNumeroCliente = exacto.numero_cliente || "";
+    else if (currentNumeroCliente && !currentNumeroServicio) {
+      // Parte manual: había elegido un cliente y escribió otro nombre. El N° del anterior no va.
+      const reg = (clientesGeneralCache || []).find((c) => c.numero_cliente && normalizarNumeroCliente(c.numero_cliente) === normalizarNumeroCliente(currentNumeroCliente));
+      if (reg && normalizeText(reg.nombre || "") !== normalizeText(nombreEscrito)) currentNumeroCliente = "";
+    }
   }
   mostrarVisitaAnterior();
+  buscarVinculoCliente();
   setTimeout(() => avisoEquipoParte(true), 300); // llamado de atención si la batería es vieja
 });
 
@@ -3609,6 +3622,7 @@ fClienteInput.addEventListener("input", async () => {
       currentNumeroCliente = c.numero_cliente || "";
       clienteSugerenciasWrap.classList.add("hidden");
       document.getElementById("clienteAmbiguoAviso").classList.add("hidden");
+      document.getElementById("clienteParecidos").classList.add("hidden");
       mostrarVisitaAnterior();
       setTimeout(() => avisoEquipoParte(true), 300); // llamado de atención si la batería es vieja
     });
@@ -4760,6 +4774,9 @@ function getFormData() {
 function resetForm(abriendoOtro) {
   parteEnviado = false;
   mailPuestoSolo = "";
+  clienteSinVincular = "";
+  horarioConfirmado = "";
+  document.getElementById("clienteParecidos").classList.add("hidden");
   currentNumeroCliente = "";
   equipoYaPreguntado = "";
   instalacionCheck.checked = false;
@@ -4901,7 +4918,143 @@ agregarClaveBtn.addEventListener("click", () => {
 abrirClavesBtn.addEventListener("click", () => showScreen("claves"));
 guardarClavesBtn.addEventListener("click", () => showScreen("form"));
 
+// ---------- Quién firmó otras veces ----------
+// Se ofrece con un toque; no se completa solo, porque la firma tiene que quedar a nombre de
+// quien está firmando ahora.
+function ofrecerFirmantes() {
+  const caja = document.getElementById("firmantesAnteriores");
+  if (!caja) return;
+  const vistos = new Map();
+  partesDelCliente(document.getElementById("f_cliente").value.trim(), currentNumeroCliente)
+    .filter((h) => h.firma_aclaracion && !/^sin firma/i.test(h.firma_aclaracion.trim()))
+    .sort((a, b) => ordenDeParte(b).localeCompare(ordenDeParte(a)))
+    .forEach((h) => {
+      const k = normalizeText(h.firma_aclaracion), y = vistos.get(k);
+      if (!y) vistos.set(k, { nombre: h.firma_aclaracion.trim(), cargo: (h.firma_cargo || "").trim() });
+      else if (!y.cargo) y.cargo = (h.firma_cargo || "").trim();
+    });
+  const lista = [...vistos.values()].slice(0, 3);
+  caja.classList.toggle("hidden", !lista.length);
+  caja.innerHTML = lista.length ? `<p class="mail-guardado-texto">Ya firmaron antes (tocá si firma la misma persona):</p>
+    <div class="mail-guardado-lista">${lista.map((x, i) => `<button type="button" class="mail-guardado-btn" data-i="${i}">${escapeHtml(x.nombre)}${x.cargo ? " · " + escapeHtml(x.cargo) : ""}</button>`).join("")}</div>` : "";
+  caja.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
+    signAclaracion.value = lista[b.dataset.i].nombre;
+    signCargo.value = lista[b.dataset.i].cargo;
+    [signAclaracion, signCargo].forEach((el) => el.dispatchEvent(new Event("input", { bubbles: true })));
+  }));
+}
+
+// ---------- Vincular el parte con su cliente ----------
+// Las tareas del cronograma y los partes manuales traen el nombre a mano («PECA - VER SIRENA»)
+// y quedaban sin N° de cliente: no aparecían el historial, las claves ni el mail guardado.
+const PALABRAS_COMUNES = new Set("ajax dsc paradox instalar instalacion instalaciones reparacion reparar ver alarma alarmas camara camaras sirena service servicio tecnico puesta marcha cambiar cambio bateria casa del las los una con por para san santa srl sas sociedad nuevo nueva llave llaves control app deposito programar edificio inmob inmobiliaria".split(" "));
+const palabrasDe = (t) => [...new Set(normalizeText(t || "").split(/[^a-z0-9ñ]+/).filter((p) => (p.length >= 3 || /^\d+$/.test(p)) && !PALABRAS_COMUNES.has(p)))];
+let pesoPalabras = null; // cuántos clientes tienen cada palabra (las raras pesan más)
+function clientesParecidos(nombre, direccion) {
+  const base = (clientesGeneralCache || []).filter((c) => c.nombre && c.numero_cliente);
+  const clave = normalizeText(nombre || "").trim();
+  if (!clave || !base.length) return [];
+  const exactos = base.filter((c) => normalizeText(c.nombre).trim() === clave);
+  if (exactos.length) return exactos.slice(0, 5);
+  if (!pesoPalabras || pesoPalabras.de !== clientesGeneralCache) {
+    const n = new Map();
+    const filas = base.map((c) => ({ c, nom: palabrasDe(c.nombre), dir: palabrasDe(c.direccion) }));
+    filas.forEach((f) => f.nom.forEach((p) => n.set(p, (n.get(p) || 0) + 1)));
+    pesoPalabras = { de: clientesGeneralCache, n, filas };
+  }
+  const { n, filas } = pesoPalabras;
+  const mias = palabrasDe(nombre), miDir = palabrasDe(direccion);
+  const calle = miDir.filter((p) => !/^\d+$/.test(p)), alturas = miDir.filter((p) => /^\d+$/.test(p));
+  const igual = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a)));
+  return filas.map((f) => {
+    let puntos = 0;
+    mias.forEach((p) => { const q = f.nom.find((x) => igual(x, p)); if (q) puntos += (/^\d+$/.test(p) ? 0.5 : 1) * Math.log((filas.length + 1) / (n.get(q) || 1)); });
+    const mismaDir = calle.some((p) => f.dir.some((x) => igual(x, p))) && alturas.some((a) => f.dir.includes(a));
+    if (mismaDir) puntos += Math.log(filas.length + 1);
+    return { c: f.c, puntos };
+  }).filter((x) => x.puntos >= Math.log(filas.length + 1) * 0.6).sort((a, b) => b.puntos - a.puntos).filter((x, i, l) => x.puntos >= l[0].puntos * 0.6).slice(0, 4).map((x) => x.c);
+}
+function vincularClienteAlParte(c) {
+  const antes = document.getElementById("f_cliente").value.trim();
+  document.getElementById("f_cliente").value = c.nombre;
+  const dir = document.getElementById("f_direccion"), loc = document.getElementById("f_localidad");
+  if (c.direccion && !dir.value.trim()) dir.value = c.direccion;
+  if (c.localidad && !loc.value.trim()) loc.value = c.localidad;
+  currentNumeroCliente = c.numero_cliente || "";
+  // Lo que venía junto al nombre en el cronograma no se pierde: ya está en «Tarea a realizar».
+  if (antes && !tareaAsignada && normalizeText(antes) !== normalizeText(c.nombre)) setTareaAsignada(antes);
+  document.getElementById("clienteAmbiguoAviso").classList.add("hidden");
+  document.getElementById("clienteParecidos").classList.add("hidden");
+  actualizarBotonLlamar(c.telefono || null);
+  actualizarBotonWhatsapp(c.telefono || null);
+  actualizarBotonVerPlano(currentNumeroCliente);
+  mostrarVisitaAnterior();
+}
+let clienteSinVincular = ""; // nombre que el técnico ya dijo que no es ninguno de los de la lista
+const filaClienteParecido = (c, i) => `<button type="button" class="mail-guardado-btn cliente-parecido" data-i="${i}"><b>${escapeHtml(c.nombre)}</b><small>${escapeHtml([[c.direccion, c.localidad].filter(Boolean).join(", "), "N° " + c.numero_cliente].filter(Boolean).join(" · "))}</small></button>`;
+async function buscarVinculoCliente() {
+  const caja = document.getElementById("clienteParecidos");
+  caja.classList.add("hidden");
+  const nombre = document.getElementById("f_cliente").value.trim();
+  if (!nombre || currentNumeroCliente || clienteSinVincular === nombre) return [];
+  await cargarClientesGeneral();
+  if (document.getElementById("f_cliente").value.trim() !== nombre || currentNumeroCliente) return [];
+  const lista = clientesParecidos(nombre, document.getElementById("f_direccion").value);
+  if (lista.length === 1 && normalizeText(lista[0].nombre).trim() === normalizeText(nombre).trim()) { vincularClienteAlParte(lista[0]); return []; }
+  if (!lista.length) return [];
+  caja.innerHTML = `<p class="mail-guardado-texto">No está vinculado a ningún cliente. ¿Es alguno de estos?</p><div class="mail-guardado-lista">${lista.map(filaClienteParecido).join("")}</div>`;
+  caja.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => vincularClienteAlParte(lista[b.dataset.i])));
+  caja.classList.remove("hidden");
+  return lista;
+}
+// Antes de la firma, si sigue sin vincular. Devuelve false si se arrepintió.
+async function confirmarClienteDelParte() {
+  const lista = await buscarVinculoCliente();
+  if (!lista.length) return;
+  const nombre = document.getElementById("f_cliente").value.trim();
+  await new Promise((resolver) => {
+    const capa = document.createElement("div");
+    capa.className = "modal-overlay dlg-app";
+    capa.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true"><p class="dlg-texto">¿«${escapeHtml(nombre)}» es alguno de estos clientes?</p><div class="mail-guardado-lista">${lista.map(filaClienteParecido).join("")}</div><div class="dlg-botones"><button type="button" class="dlg-no">Ninguno de estos</button></div></div>`;
+    const cerrar = () => { capa.remove(); resolver(); };
+    capa.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { vincularClienteAlParte(lista[b.dataset.i]); cerrar(); }));
+    capa.querySelector(".dlg-no").addEventListener("click", () => { clienteSinVincular = nombre; document.getElementById("clienteParecidos").classList.add("hidden"); cerrar(); });
+    document.body.appendChild(capa);
+  });
+}
+
+// ---------- Horarios que no cierran ----------
+// La entrada se completa con la hora en que se abre el parte. Si lo abrió recién al terminar,
+// quedaba un servicio de 2 minutos.
+let horarioConfirmado = "";
+async function horarioDelParteOk() {
+  const entrada = document.getElementById("f_entrada"), salida = document.getElementById("f_salida");
+  const min = (v) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+  for (;;) {
+    if (!entrada.value || !salida.value || horarioConfirmado === entrada.value + "-" + salida.value) return true;
+    const dura = min(salida.value) - min(entrada.value);
+    if (dura > 5) return true;
+    if (dura < 0) {
+      const noche = await confirmarApp(`Pusiste entrada ${entrada.value} y salida ${salida.value}. ¿El trabajo pasó la medianoche?`, { aceptar: "Sí, terminó al otro día", cancelar: "No, corregir la hora", fijo: true });
+      if (noche) { horarioConfirmado = entrada.value + "-" + salida.value; return true; }
+      try { entrada.scrollIntoView({ behavior: "smooth", block: "center" }); entrada.focus({ preventScroll: true }); } catch (e) { /* nada */ }
+      return false;
+    }
+    const llego = await dialogoApp(`El parte dice que estuviste ${dura === 0 ? "menos de 1 minuto" : dura + (dura === 1 ? " minuto" : " minutos")} (de ${entrada.value} a ${salida.value}). ¿A qué hora llegaste?`, { conTexto: true, tipo: "time", valor: entrada.value, aceptar: "Guardar la hora", cancelar: "Está bien así", fijo: true });
+    if (llego === null || !llego || llego === entrada.value) { horarioConfirmado = entrada.value + "-" + salida.value; return true; }
+    entrada.value = llego;
+    verificarHorarioCruzaDia();
+    guardarBorradorActual();
+  }
+}
+
+let pasandoAFirma = false; // un doble toque no abre dos veces las preguntas
 toSignBtn.addEventListener("click", async () => {
+  if (pasandoAFirma) return;
+  pasandoAFirma = true;
+  try { await pasarAFirma(); } finally { pasandoAFirma = false; }
+});
+async function pasarAFirma() {
   // Se completa sola con la hora actual del celular, si todavía no
   // se había puesto nada — así el técnico no tiene que acordarse de
   // tocarla a mano. Si ya tenía algo cargado (por ejemplo, restauró
@@ -4927,6 +5080,8 @@ toSignBtn.addEventListener("click", async () => {
     try { t.scrollIntoView({ behavior: "smooth", block: "center" }); t.focus({ preventScroll: true }); } catch (e) { /* nada */ }
     return;
   }
+  await confirmarClienteDelParte();
+  if (!(await horarioDelParteOk())) return;
   if (!(await mailListoParaMandar(fMailCliente))) return;
   // La fecha queda de otro día si el parte se empezó antes (borrador guardado
   // al abrir el servicio) o si la APP quedó abierta desde ayer: se pregunta.
@@ -4942,8 +5097,7 @@ toSignBtn.addEventListener("click", async () => {
       guardarBorradorActual();
     }
     fechaConfirmadaParte = document.getElementById("f_fecha").value;
-    toSignBtn.click();
-    return;
+    return pasarAFirma();
   }
   // Si eligió categoría y modelo pero nunca tocó "+ Agregar", esa
   // selección se pierde en silencio — se avisa antes de dejar
@@ -4963,11 +5117,12 @@ toSignBtn.addEventListener("click", async () => {
     showToast('Tenés una clave escrita sin agregar — andá a "Claves" y tocá "+ Agregar" antes de continuar.');
     return;
   }
-  if (!(await completarEquipoDelParte(data))) return;
+  if (!(await completarEquipoDelParte(getFormData()))) return;
+  ofrecerFirmantes();
   if (signSinFirma) { signSinFirma.checked = false; aplicarModoSinFirma(); }
   showScreen("sign");
   setupCanvas();
-});
+}
 
 backToFormBtn.addEventListener("click", () => {
   showScreen("form");
@@ -5269,11 +5424,10 @@ async function intentarEnviarParte(payload, interactivo) {
     try {
       if (interactivo) sendingLabel.textContent = "Enviando copia al cliente…";
       if (P) P.paso("cliente", "activo");
-      await enviarMail("cliente", {
-        ...basePayload,
-        cliente_email: data.cliente_email,
-      });
+      const datosCliente = { ...basePayload, cliente_email: data.cliente_email };
+      const env = await enviarMail("cliente", datosCliente);
       clienteOk = true;
+      if (env && env.id) seguirMailCliente(env.id, datosCliente);
       if (P) P.paso("cliente", "ok", "");
     } catch (err) {
       console.error("Error enviando al cliente:", err);
@@ -5457,6 +5611,85 @@ async function procesarColaEnvios() {
 window.addEventListener("online", procesarColaEnvios);
 reintentarColaBtn.addEventListener("click", procesarColaEnvios);
 
+// ---------- ¿Le llegó la copia al cliente? (lib/rebotes.js) ----------
+// Después de mandar la copia se pregunta el estado durante unos minutos (y cada vez que se
+// abre la APP, hasta 3 días). Si rebotó, se avisa y se puede corregir y reenviar ahí mismo.
+const MAILS_SEGUIDOS_KEY = "mails_cliente_seguidos";
+const ESPERAS_REBOTE = [4, 6, 10, 15, 25, 40, 60, 120, 240];
+function mailsSeguidos() {
+  try { return (JSON.parse(localStorage.getItem(MAILS_SEGUIDOS_KEY) || "[]") || []).filter((x) => x && x.id && Date.now() - x.t < 3 * 864e5); } catch (e) { return []; }
+}
+function guardarMailsSeguidos(lista) { try { localStorage.setItem(MAILS_SEGUIDOS_KEY, JSON.stringify(lista.slice(-10))); } catch (e) { /* sin espacio */ } }
+const dejarDeSeguirMail = (id) => guardarMailsSeguidos(mailsSeguidos().filter((x) => x.id !== id));
+function seguirMailCliente(id, datos) {
+  if (!id) return;
+  guardarMailsSeguidos([...mailsSeguidos().filter((x) => x.id !== id), { id, t: Date.now(), datos }]);
+  revisarMailsSeguidos(0);
+}
+// La línea «Copia al cliente» de la pantalla de enviado.
+function pintarEstadoMailCliente(datos, clase, texto) {
+  const li = document.querySelector(`#doneDetalle li[data-mail-parte="${CSS.escape(String(datos.id_parte || ""))}"]`);
+  if (!li) return;
+  li.className = "dd-" + clase;
+  li.lastChild.textContent = texto;
+}
+let revisandoMails = null, avisandoRebote = false;
+function revisarMailsSeguidos(vuelta = 0) {
+  clearTimeout(revisandoMails);
+  if (!mailsSeguidos().length || vuelta >= ESPERAS_REBOTE.length) return;
+  revisandoMails = setTimeout(async () => {
+    const reboto = [];
+    for (const m of mailsSeguidos()) {
+      let estado = "";
+      try {
+        const r = await fetch("/api/enviar-mail?estado=" + encodeURIComponent(m.id), { headers: { Authorization: "Bearer " + SERVICIOS_API_TOKEN }, cache: "no-store" });
+        if (r.ok) estado = (await r.json()).estado;
+      } catch (e) { /* sin señal: se prueba en la próxima */ }
+      if (estado === "entregado") { dejarDeSeguirMail(m.id); pintarEstadoMailCliente(m.datos, "ok", `Copia al cliente entregada: ${m.datos.cliente_email}`); }
+      if (estado === "sin_permiso") dejarDeSeguirMail(m.id);
+      if (estado === "rebotado") reboto.push(m);
+    }
+    for (const m of reboto) await avisarMailRebotado(m);
+    revisarMailsSeguidos(vuelta + 1);
+  }, ESPERAS_REBOTE[vuelta] * 1000);
+}
+async function avisarMailRebotado(m) {
+  // Con el cliente firmando o un parte saliendo no se interrumpe: se avisa en la próxima vuelta.
+  if (avisandoRebote || screens.sign.dataset.active === "true" || screens.sending.dataset.active === "true" || document.querySelector(".dlg-app")) return;
+  avisandoRebote = true;
+  const viejo = m.datos.cliente_email;
+  try {
+    pintarEstadoMailCliente(m.datos, "aviso", `Rebotó: ${viejo}`);
+    sonarError();
+    let valor = viejo, aviso = `El mail de ${m.datos.cliente || "este cliente"} rebotó: «${viejo}» no existe o no recibe mails. Pedile el correcto y le reenviamos el parte.`;
+    for (;;) {
+      const nuevo = await dialogoApp(aviso, { conTexto: true, tipo: "email", valor, aceptar: "Reenviar", cancelar: "Ahora no", fijo: true });
+      if (nuevo === null) { dejarDeSeguirMail(m.id); return; }
+      valor = nuevo.trim();
+      if (!valor) { aviso = "Escribí el mail correcto, o tocá «Ahora no»."; continue; }
+      if (valor.toLowerCase() === viejo.toLowerCase()) { aviso = `Es el mismo que rebotó: «${viejo}». Escribí otro.`; continue; }
+      const r = MailUtils.revisar(valor);
+      if (!r.ok) {
+        const sug = r.sugerencias[0];
+        if (sug && await confirmarApp(`«${valor}» parece mal escrito. ¿Es «${sug}»?`, { aceptar: "Sí, corregirlo", cancelar: "No", fijo: true })) valor = sug;
+        else if (!r.valido) { aviso = `Revisá el mail: ${r.motivo}`; continue; }
+      }
+      try {
+        const env = await enviarMail("cliente", { ...m.datos, cliente_email: valor, cliente_email_usado: valor, corrige_a: viejo });
+        dejarDeSeguirMail(m.id);
+        // De acá en más se sugiere el corregido (en los demás celulares, cuando recarguen el historial).
+        (historialCache || []).forEach((h) => { if (String(h.cliente_email || "").toLowerCase() === viejo.toLowerCase()) h.cliente_email = valor; });
+        const datos = { ...m.datos, cliente_email: valor, cliente_email_usado: valor };
+        pintarEstadoMailCliente(datos, "ok", `Reenviado a ${valor}`);
+        showToast(`Le reenviamos el parte a ${valor}.`);
+        if (env && env.id) seguirMailCliente(env.id, datos);
+        return;
+      } catch (e) { aviso = "No se pudo reenviar. Fijate si tenés señal y probá de nuevo."; }
+    }
+  } finally { avisandoRebote = false; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tecnicoLogueado !== null) revisarMailsSeguidos(0); });
+
 confirmSignBtn.addEventListener("click", async () => {
   const sinFirma = !!(signSinFirma && signSinFirma.checked);
   if (!sinFirma && !hasSignature) {
@@ -5553,7 +5786,7 @@ confirmSignBtn.addEventListener("click", async () => {
     doneMessage.textContent = (clienteIntentado
       ? "Copia enviada a la oficina y al cliente"
       : "Copia enviada a la oficina (sin mail de cliente)") + mensajeFoto;
-    mostrarResultadoEnvio(fotoError ? "aviso" : "ok", [["ok", "Llegó a la oficina"], clienteIntentado ? ["ok", `Copia al cliente: ${data.cliente_email}`] : ["info", "Sin mail del cliente: no se mandó copia"], ...lineaFoto]);
+    mostrarResultadoEnvio(fotoError ? "aviso" : "ok", [["ok", "Llegó a la oficina"], clienteIntentado ? ["ok", `Copia al cliente: ${data.cliente_email}`, idParte] : ["info", "Sin mail del cliente: no se mandó copia"], ...lineaFoto]);
     showScreen("done");
     sonarExito();
   } else if (oficinaOk && clienteIntentado && !clienteOk) {
@@ -21854,5 +22087,5 @@ function mostrarResultadoEnvio(estado, lineas) {
     det = document.createElement("ul"); det.id = "doneDetalle"; det.className = "done-detalle";
     const id = document.getElementById("doneId"); if (id) id.after(det);
   }
-  det.innerHTML = (lineas || []).map(([tipo, texto], i) => `<li class="dd-${tipo}" style="animation-delay:${0.35 + i * 0.12}s"><span class="dd-ico"></span>${escapeHtml(texto)}</li>`).join("");
+  det.innerHTML = (lineas || []).map(([tipo, texto, parte], i) => `<li class="dd-${tipo}"${parte ? ` data-mail-parte="${escapeHtml(String(parte))}"` : ""} style="animation-delay:${0.35 + i * 0.12}s"><span class="dd-ico"></span>${escapeHtml(texto)}</li>`).join("");
 }
