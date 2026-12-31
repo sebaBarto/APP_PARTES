@@ -9425,3 +9425,23 @@ test("Parte: fecha y horas entran en la pantalla, también en celular chico con 
     await ctx.close();
   }
 });
+
+test("en PC la app ocupa toda la ventana y en el celular queda igual", async () => {
+  const { ctx, page } = await nuevaPagina();
+  for (const [w, h] of [[390, 800], [800, 1100], [1366, 650], [1920, 950]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(base + "/");
+    await page.waitForTimeout(400);
+    for (const n of ["login", "home", "list", "form", "historial", "dashboard"]) {
+      const r = await page.evaluate((n) => {
+        showScreen(n);
+        const a = document.querySelector(".app").getBoundingClientRect(), s = document.querySelector('.screen[data-active="true"] .review-scroll');
+        return { caja: [a.left, a.top, a.width, a.height].map(Math.round), lado: s && getComputedStyle(s).paddingLeft, corre: s ? s.scrollWidth > s.clientWidth : false };
+      }, n);
+      assert.deepStrictEqual(r.caja, [0, 0, w, h], `${n} a ${w}px`);
+      assert.ok(!r.corre, `${n} a ${w}px se desplaza de costado`);
+      if (w === 390 && r.lado) assert.ok(parseFloat(r.lado) <= 18, `${n}: el celular tomó márgenes de PC`);
+    }
+  }
+  await ctx.close();
+});

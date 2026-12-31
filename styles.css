@@ -125,17 +125,7 @@ html, body {
    ancho disponible — el celular no se ve afectado por esto en
    absoluto, esta regla ni siquiera se activa por debajo de 640px. */
 @media (min-width: 640px) {
-  .app {
-    max-width: 640px;
-    height: 94vh;
-    height: 94dvh;
-    margin: 3vh auto;
-    border-radius: 20px;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.35);
-  }
-}
-@media (min-width: 1024px) {
-  .app { max-width: 760px; }
+  .app { max-width: none; margin: 0; } /* pantalla completa: ver "PC Y TABLET" al final */
 }
 
 /* ---------- TOPBAR ---------- */
@@ -1930,12 +1920,6 @@ html[data-theme="night"] .ajuste-fila input:checked + .ajuste-switch { backgroun
   zoom: var(--escala);
   height: calc(100vh / var(--escala));
   height: calc(100dvh / var(--escala));
-}
-@media (min-width: 640px) {
-  .app { height: calc(94dvh / var(--escala)); margin: calc(3vh / var(--escala)) auto; max-width: calc(640px / var(--escala)); }
-}
-@media (min-width: 1024px) {
-  .app { max-width: calc(760px / var(--escala)); }
 }
 .ajuste-tamanos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ajuste-tamanos .ajuste-tema-chip { flex-direction: column; justify-content: center; gap: 2px; padding: 10px 6px; text-align: center; }
@@ -4422,3 +4406,47 @@ html[data-inicio="nuevo"][data-vidrio] #screen-home:has(#proximoServiceCard:not(
 /* Cartel «¿Qué alarma tiene?»: opciones de vidrio y la elegida en amarillo */
 html[data-inicio="nuevo"][data-vidrio] .eq-ops button { min-height: 48px; background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.24); color: #F6F4EF; }
 html[data-inicio="nuevo"][data-vidrio] .eq-ops button[aria-pressed="true"] { background: #FFC033; border-color: #FFC033; color: #0D0C0D; }
+
+/* =====================================================================
+   PC Y TABLET — la app ocupa toda la ventana (desde 640px; el celular
+   no pasa por acá). Lo que desliza ocupa todo el ancho, así la barra
+   queda en el borde; el contenido se centra con el relleno lateral
+   hasta --pc-ancho. Las pantallas de listas y tableros usan más ancho
+   que las de cargar datos, que en renglones larguísimos se leen mal.
+   ===================================================================== */
+@media (min-width: 640px) {
+  html .app .screen { --pc-ancho: 920px; --pc-borde: 24px; --pc-lado: max(var(--pc-borde), calc((100% - var(--pc-ancho)) / 2)); }
+  html .app :is(#screen-home, #screen-dashboards-menu, #screen-vehiculos, #screen-herramientas, #screen-dashboard, #screen-dashboard-financiero, #screen-dashboard-vehiculos, #screen-dashboard-herramientas, #screen-dashboard-sims, #screen-tablero-stock, #screen-ficha-cliente) { --pc-ancho: 1440px; }
+  html .app :is(#screen-list, #screen-historial, #screen-cronograma, #screen-stock, #screen-sims, #screen-sim-registro, #screen-notas, #screen-planos) { --pc-ancho: 1680px; }
+  html .app #screen-tareas { --pc-ancho: 2400px; }
+  html .app .screen:not(#screen-mapa) > .review-scroll { padding-left: var(--pc-lado) !important; padding-right: var(--pc-lado) !important; }
+  html .app .screen:not(#screen-login) > .action-bar { --pc-ancho: 920px; --pc-lado: max(var(--pc-borde), calc((100% - var(--pc-ancho)) / 2)); padding-left: var(--pc-lado) !important; padding-right: var(--pc-lado) !important; }
+  html .app #screen-sign { --pc-ancho: 760px; padding-left: var(--pc-lado); padding-right: var(--pc-lado); }
+  html .app .topbar { padding-left: 24px; padding-right: 24px; }
+  html .app .mapa-leaflet { height: clamp(280px, 56vh, 640px); }
+
+  /* Ingreso: saludo y formulario juntos y centrados, sobre la imagen completa */
+  html[data-inicio="nuevo"] .app #screen-login { justify-content: safe center; }
+  html[data-inicio="nuevo"] .app #screen-login .login-wrap { flex: 0 0 auto; }
+  html[data-inicio="nuevo"] .app #screen-login #loginTecnicoSelect { margin-top: 0; }
+  /* La foto es vertical: a lo ancho se muestra la línea de edificios, y detrás del texto se oscurece */
+  html[data-inicio="nuevo"][data-vidrio] .app::after { background-position: center 52%; }
+  html[data-inicio="nuevo"][data-vidrio] .app:has(#screen-home[data-active="true"])::after { opacity: .28; }
+  html[data-inicio="nuevo"][data-vidrio] .app #screen-login { background: radial-gradient(420px 50% at 50% 50%, rgba(8,9,14,.86) 50%, rgba(8,9,14,0) 100%) !important; }
+}
+
+@media (min-width: 900px) {
+  /* Menús: más teclas por fila; la principal sigue a todo el ancho */
+  html[data-inicio="nuevo"] .app :is(#screen-home, #screen-dashboards-menu, #screen-vehiculos, #screen-herramientas) .panel-tiles.panel-tiles-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+
+  /* Listas: tarjetas en columnas; títulos y avisos, a todo el ancho */
+  html .app :is(.servicios-list, .crono-tareas-list, .historial-list) { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; align-items: start; }
+  html .app :is(.servicios-list, .crono-tareas-list, .historial-list) > * { grid-column: 1 / -1; min-width: 0; }
+  html .app :is(.servicios-list, .crono-tareas-list, .historial-list) > :is(.servicio-card, .crono-tarea-card, .historial-card) { grid-column: auto; margin: 0 !important; }
+
+  /* Tableros: indicadores en una fila y gráficos de a dos */
+  html[data-inicio="nuevo"] .app .dash-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html .app :is(#screen-dashboard, #screen-dashboard-financiero) > .review-scroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; grid-auto-rows: max-content; align-content: start; }
+  html .app :is(#screen-dashboard, #screen-dashboard-financiero) > .review-scroll > * { grid-column: 1 / -1; min-width: 0; }
+  html .app :is(#screen-dashboard, #screen-dashboard-financiero) > .review-scroll > .dash-chart-wrap { grid-column: auto; min-height: 260px; }
+}
