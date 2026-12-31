@@ -4450,3 +4450,26 @@ html[data-inicio="nuevo"][data-vidrio] .eq-ops button[aria-pressed="true"] { bac
   html .app :is(#screen-dashboard, #screen-dashboard-financiero) > .review-scroll > * { grid-column: 1 / -1; min-width: 0; }
   html .app :is(#screen-dashboard, #screen-dashboard-financiero) > .review-scroll > .dash-chart-wrap { grid-column: auto; min-height: 260px; }
 }
+
+/* Historial en PC: lista de un renglón por servicio (hora, N°, cliente, qué se hizo, cobro y pasado a sistema).
+   Si no entra a lo ancho, queda una tarjeta por fila. */
+@media (min-width: 900px) {
+  html .app #historialList { container-type: inline-size; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+@container (min-width: 1040px) {
+  html[data-inicio="nuevo"] .app #historialList > .historial-card {
+    display: grid; grid-template-columns: 104px 184px minmax(0, 1fr) minmax(0, 1.3fr) 150px 170px; column-gap: 16px; align-items: center; padding: 8px 16px;
+    grid-template-areas: "hora num cliente resena pago check" "hora num dir resena pago check" ". . claves claves claves claves";
+  }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-header { display: contents; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-header-izq { grid-area: num; min-width: 0; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-num { overflow-wrap: anywhere; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-pago { grid-area: pago; flex-wrap: wrap; justify-content: flex-start; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-cliente { grid-area: cliente; margin: 0; font-size: 17px !important; line-height: 22px; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-direccion { grid-area: dir; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-horario { grid-area: hora; margin: 0; font-size: 15px; font-weight: 600; }
+  html[data-inicio="nuevo"] .app #historialList .hist-fecha { display: none; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-resena { grid-area: resena; margin: 0; padding: 0; border: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html[data-inicio="nuevo"] .app #historialList .historial-card-check { grid-area: check; margin: 0; padding: 0; border: 0; }
+  html[data-inicio="nuevo"] .app #historialList :is(.hist-claves-btn, .historial-card-claves) { grid-column: 3 / -1; justify-self: start; }
+}
