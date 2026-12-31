@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.29.0";
+const APP_VERSION = "5.30.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -7211,19 +7211,11 @@ function renderHistorialReciente() {
     });
   }
 
-  // Los no pasados a sistema van primero (son los que hay que accionar);
-  // dentro de cada grupo, más reciente primero. En el skin nuevo se
-  // agrupa por día (más nuevo arriba) y dentro del día van primero los no pasados.
+  // Orden cronológico: día y hora de entrada, lo más reciente arriba. Los no
+  // pasados a sistema se distinguen por el borde y tienen su propio filtro.
   const agrupar = esSkinNuevo();
-  filtrados.sort((a, b) => {
-    if (agrupar && a.fecha !== b.fecha) return (b.fecha || "").localeCompare(a.fecha || "");
-    const aPend = a.pasado_sistema_offline ? 1 : 0;
-    const bPend = b.pasado_sistema_offline ? 1 : 0;
-    if (aPend !== bPend) return aPend - bPend;
-    const claveA = `${a.fecha} ${a.hora_entrada || ""}`;
-    const claveB = `${b.fecha} ${b.hora_entrada || ""}`;
-    return claveB.localeCompare(claveA);
-  });
+  const claveCrono = (h) => `${h.fecha || ""} ${String(h.hora_entrada || "").padStart(5, "0")}`;
+  filtrados.sort((a, b) => claveCrono(b).localeCompare(claveCrono(a)));
 
   historialFiltradoActual = filtrados;
 
@@ -7307,7 +7299,7 @@ function renderHistorialReciente() {
       </div>
       <div class="historial-card-cliente">${escapeHtml(h.cliente)}</div>
       <div class="historial-card-direccion">${escapeHtml(h.direccion)}${h.localidad ? ", " + escapeHtml(h.localidad) : ""}</div>
-      <div class="historial-card-horario">${fechaTexto} — ${h.hora_entrada || "?"} a ${h.hora_salida || "?"}</div>
+      <div class="historial-card-horario"><span class="hist-fecha">${fechaTexto} — </span>${h.hora_entrada || "?"} a ${h.hora_salida || "?"}</div>
       ${resenaHtml}
       ${clavesHtml}
       ${puedeMarcarPasado ? `

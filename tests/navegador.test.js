@@ -9445,3 +9445,23 @@ test("en PC la app ocupa toda la ventana y en el celular queda igual", async () 
   }
   await ctx.close();
 });
+
+test("el historial va en orden cronológico y en PC es una lista de un renglón por servicio", async () => {
+  const { ctx, page } = await nuevaPagina();
+  const parte = (id, fecha, hora_entrada, pasado) => ({ id_parte: id, numero_servicio: id, cliente: "Cliente " + id, direccion: "Calle 1", localidad: "Rosario", fecha, hora_entrada, hora_salida: "18:00", tarea: "Cambio de batería", tecnico: "Juan Pérez", pasado_sistema_offline: pasado });
+  for (const [w, enFila] of [[390, false], [1366, true]]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.goto(base + "/");
+    await page.waitForTimeout(400);
+    const r = await page.evaluate((partes) => {
+      tecnicoLogueado = "Juan Pérez"; historialCache = partes; histPeriodoActivo = "todo"; showScreen("historial"); renderHistorialReciente();
+      const c = [...document.querySelectorAll("#historialList .historial-card")];
+      const y = (s) => c[0].querySelector(s).getBoundingClientRect();
+      return { orden: c.map((x) => x.querySelector(".historial-card-num").textContent.replace(/\D/g, "")), fila: y(".historial-card-resena").left > y(".historial-card-cliente").right - 1, izq: new Set(c.map((x) => Math.round(x.getBoundingClientRect().left))).size };
+    }, [parte("1", "2026-12-29", "16:00", false), parte("2", "2026-12-30", "9:45", false), parte("3", "2026-12-30", "15:30", true), parte("4", "2026-12-30", "14:45", false)]);
+    assert.deepStrictEqual(r.orden, ["3", "4", "2", "1"]);
+    assert.strictEqual(r.fila, enFila, w + "px");
+    assert.strictEqual(r.izq, 1);
+  }
+  await ctx.close();
+});
