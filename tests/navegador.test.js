@@ -9465,3 +9465,54 @@ test("el historial va en orden cronológico y en PC es una lista de un renglón 
   }
   await ctx.close();
 });
+
+test("Mail del cliente: se completa con el último guardado, se puede cambiar y no se mezcla entre clientes", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.goto(base + "/"); await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    tecnicoLogueado = "Juan Pérez";
+    clientesGeneralCache = [{ nombre: "Kiosco Sol", numero_cliente: "50" }, { nombre: "Pérez Juan", numero_cliente: "60" }, { nombre: "Pérez Juan", numero_cliente: "61" }, { nombre: "Bar Luna", numero_cliente: "70" }];
+    historialCache = [
+      { cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-01", cliente_email: "viejo@sol.com" },
+      { cliente: "KIOSCO SOL", numero_cliente: "", fecha: "2026-12-20", cliente_email: "Nuevo@sol.com" },
+      { cliente: "Kiosco Sol", numero_cliente: "050", fecha: "2026-12-22", cliente_email: "" },
+      { cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-23", cliente_email: "mal escrito" },
+      { cliente: "Pérez Juan", numero_cliente: "60", fecha: "2026-12-10", cliente_email: "juan60@x.com" },
+      { cliente: "Bar Luna", numero_cliente: "70", fecha: "2026-12-10", cliente_email: "luna@x.com" },
+    ];
+  });
+  const abrir = (n, numero, cliente) => page.evaluate(([n, numero, cliente]) => seleccionarServicio({ numero_servicio: n, cliente, numero_cliente: numero, direccion: "Mitre 1", tarea: "Service" }), [n, numero, cliente]);
+  const mail = () => page.inputValue("#f_cliente_email");
+  const botones = () => page.locator("#mailGuardadoInfo [data-mail]").allTextContents();
+  await abrir("900", "50", "Kiosco Sol");
+  assert.strictEqual(await mail(), "Nuevo@sol.com");
+  assert.deepStrictEqual(await botones(), ["viejo@sol.com"]);
+  assert.match(await page.textContent("#mailGuardadoInfo"), /parte del 20\/12\/2026/);
+  if (process.env.FOTO_MAIL) { await page.locator("#f_cliente_email").scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.FOTO_MAIL }); }
+  // Lo cambia: se respeta aunque se vuelva a buscar, y queda en el borrador
+  await page.fill("#f_cliente_email", "hijo@sol.com");
+  assert.deepStrictEqual(await botones(), ["Nuevo@sol.com", "viejo@sol.com"]);
+  await page.evaluate(() => mostrarVisitaAnterior());
+  assert.strictEqual(await mail(), "hijo@sol.com");
+  // Otro cliente: el suyo. Homónimos sin número: no se adivina.
+  await abrir("901", "61", "Pérez Juan"); assert.strictEqual(await mail(), "");
+  await abrir("902", "60", "Pérez Juan"); assert.strictEqual(await mail(), "juan60@x.com");
+  await abrir("903", "", "Pérez Juan"); assert.strictEqual(await mail(), "");
+  await abrir("900", "50", "Kiosco Sol"); assert.strictEqual(await mail(), "hijo@sol.com");
+  // Lo borra a propósito: el borrador no se lo vuelve a poner, pero lo tiene a un toque
+  await page.fill("#f_cliente_email", "");
+  await abrir("902", "60", "Pérez Juan"); await abrir("900", "50", "Kiosco Sol");
+  assert.strictEqual(await mail(), "");
+  await page.click('#mailGuardadoInfo [data-mail="viejo@sol.com"]'); assert.strictEqual(await mail(), "viejo@sol.com");
+  // Parte manual: eligió un cliente y después escribió otro nombre
+  await page.evaluate(() => {
+    empezarParteLimpio(""); currentNumeroServicio = ""; currentNumeroCliente = "70";
+    const c = document.getElementById("f_cliente"); c.value = "Bar Luna"; mostrarVisitaAnterior();
+  });
+  assert.strictEqual(await mail(), "luna@x.com");
+  await page.evaluate(() => { const c = document.getElementById("f_cliente"); c.value = "Casa Nueva"; c.dispatchEvent(new Event("change", { bubbles: true })); });
+  assert.strictEqual(await mail(), ""); assert.strictEqual(await page.locator("#mailGuardadoInfo").isHidden(), true);
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});

@@ -581,6 +581,14 @@ html, body {
   margin: 6px 2px 0;
   font-style: italic;
 }
+/* Mails que ya tenemos del cliente, debajo del campo de mail del parte. */
+.mail-guardado-texto { font-size: 13px; line-height: 1.4; margin: 6px 2px 0; opacity: 0.85; }
+.mail-guardado-lista { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mail-guardado-btn {
+  font: inherit; font-size: 14px; color: inherit; background: rgba(245,166,35,0.12);
+  border: 1.5px solid #F5A623; border-radius: 20px; min-height: 44px; padding: 8px 14px;
+  width: auto; max-width: 100%; overflow-wrap: anywhere; cursor: pointer;
+}
 .field-input {
   font-family: 'Inter', sans-serif;
   font-size: 15px;
