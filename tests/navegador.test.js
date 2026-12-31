@@ -9516,3 +9516,40 @@ test("Mail del cliente: se completa con el último guardado, se puede cambiar y 
   assert.deepStrictEqual(erroresPagina, []);
   await ctx.close();
 });
+
+test("Mail mal escrito: avisa al salir del campo, ofrece la corrección y no deja seguir con uno inválido", async () => {
+  const { ctx, page, erroresPagina } = await nuevaPagina();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.goto(base + "/"); await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    tecnicoLogueado = "Juan Pérez"; completarEquipoDelParte = async () => true;
+    historialCache = [{ cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-20", cliente_email: "sol@hotnail.com" }, { cliente: "Kiosco Sol", numero_cliente: "50", fecha: "2026-12-01", cliente_email: "sol@hotmail.com" }, { cliente: "Bar", numero_cliente: "51", fecha: "2026-12-01", cliente_email: "bar@hitmail.com" }];
+  });
+  const abrir = (n, numero, cliente) => page.evaluate(([n, numero, cliente]) => { seleccionarServicio({ numero_servicio: n, cliente, numero_cliente: numero, direccion: "Mitre 1", tarea: "Service" }); tecnicoSelect.value = "__otro__"; getTecnicoValue = () => "Juan Pérez"; document.getElementById("f_tarea").value = "Listo"; }, [n, numero, cliente]);
+  const mail = () => page.inputValue("#f_cliente_email");
+  const aviso = page.locator("#f_cliente_emailAviso");
+  const pantalla = () => page.evaluate(() => screens.sign.dataset.active);
+  // Entre los guardados se prefiere el que está bien; si el único está mal, avisa apenas abre
+  await abrir("950", "50", "Kiosco Sol"); assert.strictEqual(await mail(), "sol@hotmail.com"); assert.ok(await aviso.isHidden());
+  await abrir("951", "51", "Bar"); assert.ok(await aviso.isVisible());
+  await aviso.locator("button").click(); assert.strictEqual(await mail(), "bar@hotmail.com"); assert.ok(await aviso.isHidden());
+  // Mientras escribe no molesta; al salir del campo sí
+  await page.fill("#f_cliente_email", "bargmail.com"); assert.ok(await aviso.isHidden());
+  await page.locator("#f_cliente_email").blur();
+  assert.match(await aviso.textContent(), /Le falta la arroba/);
+  if (process.env.FOTO_MAIL) { await page.locator("#f_cliente_email").scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTO_MAIL }); }
+  // Inválido: no pasa a la firma
+  await page.evaluate(() => toSignBtn.click()); await page.click(".dlg-no"); assert.notStrictEqual(await pantalla(), "true");
+  await page.fill("#f_cliente_email", "bar"); await page.evaluate(() => toSignBtn.click()); await page.waitForTimeout(100); assert.notStrictEqual(await pantalla(), "true");
+  // Dudoso: se puede dejar como está, y no se insiste
+  await page.fill("#f_cliente_email", "bar@gmaill.com"); await page.evaluate(() => toSignBtn.click()); await page.click(".dlg-no"); await page.waitForTimeout(100);
+  assert.strictEqual(await pantalla(), "true"); assert.strictEqual(await mail(), "bar@gmaill.com");
+  // O se corrige y sigue
+  await page.evaluate(() => showScreen("form")); await page.fill("#f_cliente_email", "bar@gmial.com"); await page.evaluate(() => toSignBtn.click()); await page.click(".dlg-si"); await page.waitForTimeout(100);
+  assert.strictEqual(await pantalla(), "true"); assert.strictEqual(await page.evaluate(() => getFormData().cliente_email), "bar@gmail.com");
+  // Vacío: sigue siendo opcional
+  await page.evaluate(() => showScreen("form")); await page.fill("#f_cliente_email", ""); await page.evaluate(() => toSignBtn.click()); await page.waitForTimeout(100); assert.strictEqual(await pantalla(), "true");
+  assert.deepStrictEqual(erroresPagina, []);
+  await ctx.close();
+});

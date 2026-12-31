@@ -3,7 +3,7 @@
 // Versión de la app — sube con cada actualización (3.0.0 -> 3.0.1 ->
 // ... -> 3.0.9 -> 3.1.0 -> ...), para poder verificar a simple vista
 // que un celular tiene la última versión.
-const APP_VERSION = "5.31.0";
+const APP_VERSION = "5.32.0";
 
 // Si el celular quedó con un index.html viejo (de antes de los Ajustes) y
 // un app.js nuevo, faltan elementos y la app se rompe a mitad de carga.
@@ -3366,6 +3366,65 @@ function dialogoEquipo(cliente, falta) {
   });
 }
 
+// ---------- ¿El mail está bien escrito? (mail-utils.js) ----------
+// Al salir del campo avisa y ofrece la corrección con un toque. Se usa en todos los
+// campos de «Mail del cliente».
+const mailsAceptados = new Set(); // los que el técnico confirmó tal cual: no se insiste
+function avisoDelMail(input) {
+  let el = document.getElementById(input.id + "Aviso");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = input.id + "Aviso";
+    el.className = "mail-aviso hidden";
+    el.setAttribute("role", "status");
+    input.insertAdjacentElement("afterend", el);
+  }
+  return el;
+}
+function revisarCampoMail(input) {
+  const v = input.value.trim();
+  const r = mailsAceptados.has(v) ? { ok: true } : MailUtils.revisar(v);
+  const el = avisoDelMail(input);
+  el.classList.toggle("hidden", !!r.ok);
+  el.innerHTML = r.ok ? "" : `<p class="mail-guardado-texto">⚠ ${escapeHtml(r.motivo)}${r.sugerencias.length ? ". ¿Quisiste poner…? Tocá para corregirlo:" : ""}</p>
+    ${r.sugerencias.length ? `<div class="mail-guardado-lista">${r.sugerencias.map((x) => `<button type="button" class="mail-guardado-btn" data-corregir="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join("")}</div>` : ""}`;
+  return r;
+}
+function ponerMailCorregido(input, mail) {
+  input.value = mail;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  revisarCampoMail(input);
+}
+// Antes de mandar o seguir. true = se puede. Lo que no tiene forma de mail no pasa (se corrige
+// o se deja vacío); lo que solo parece mal escrito se pregunta.
+async function mailListoParaMandar(input) {
+  const r = revisarCampoMail(input);
+  if (r.ok) return true;
+  const v = input.value.trim();
+  const irAlCampo = () => { try { input.scrollIntoView({ behavior: "smooth", block: "center" }); input.focus({ preventScroll: true }); revisarCampoMail(input); } catch (e) { /* nada */ } };
+  if (r.sugerencias.length !== 1) {
+    showToast(`Revisá el mail del cliente: ${r.motivo}`);
+    irAlCampo();
+    return false;
+  }
+  const corregir = await confirmarApp(`El mail «${v}» parece mal escrito. ¿Es «${r.sugerencias[0]}»?`, { aceptar: "Sí, corregirlo", cancelar: r.valido ? "No, está bien como está" : "No, lo corrijo yo", fijo: true });
+  if (corregir) { ponerMailCorregido(input, r.sugerencias[0]); return true; }
+  if (r.valido) { mailsAceptados.add(v); revisarCampoMail(input); return true; }
+  irAlCampo();
+  return false;
+}
+["f_cliente_email", "comFDClienteEmail", "instalacionClienteEmailInput", "seguimientoEmailInput"].forEach((id) => {
+  const input = document.getElementById(id);
+  if (!input) return;
+  avisoDelMail(input).addEventListener("click", (e) => {
+    const b = e.target.closest("[data-corregir]");
+    if (b) ponerMailCorregido(input, b.dataset.corregir);
+  });
+  input.addEventListener("blur", () => revisarCampoMail(input));
+  // Mientras escribe no se lo molesta.
+  input.addEventListener("input", () => avisoDelMail(input).classList.add("hidden"));
+});
+
 // ---------- Mail del cliente ya guardado ----------
 // Cada parte guarda el mail que se usó. En el próximo parte del mismo cliente se
 // completa solo con el más reciente, así el técnico no se lo vuelve a pedir; se puede
@@ -3395,6 +3454,7 @@ function mailsGuardadosDelCliente(nombre, numero) {
     .filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x.mail))
     .sort((a, b) => b.orden.localeCompare(a.orden))
     .filter((x) => !vistos.has(x.mail.toLowerCase()) && vistos.add(x.mail.toLowerCase()))
+    .sort((a, b) => MailUtils.revisar(b.mail).ok - MailUtils.revisar(a.mail).ok) // los que parecen mal escritos, al final
     .slice(0, 4);
 }
 
@@ -3407,6 +3467,7 @@ function sugerirMailCliente(completar = true) {
     fMailCliente.value = mailPuestoSolo;
   }
   pintarMailsGuardados(guardados);
+  if (document.activeElement !== fMailCliente) revisarCampoMail(fMailCliente);
 }
 
 function pintarMailsGuardados(guardados) {
@@ -4866,6 +4927,7 @@ toSignBtn.addEventListener("click", async () => {
     try { t.scrollIntoView({ behavior: "smooth", block: "center" }); t.focus({ preventScroll: true }); } catch (e) { /* nada */ }
     return;
   }
+  if (!(await mailListoParaMandar(fMailCliente))) return;
   // La fecha queda de otro día si el parte se empezó antes (borrador guardado
   // al abrir el servicio) o si la APP quedó abierta desde ayer: se pregunta.
   const hoyISO = fechaLocalISO();
@@ -10154,11 +10216,12 @@ function mostrarSeguimientoEnPantallas(nombreCliente, telefono, email) {
 }
 
 seguimientoMandarMailBtn.addEventListener("click", async () => {
-  const email = seguimientoEmailInput.value.trim();
-  if (!email) {
+  if (!seguimientoEmailInput.value.trim()) {
     showToast("Escribí el mail del cliente primero.");
     return;
   }
+  if (!(await mailListoParaMandar(seguimientoEmailInput))) return;
+  const email = seguimientoEmailInput.value.trim();
   if (!seguimientoActivoId) {
     showToast("No hay ningún seguimiento activo para mandar.");
     return;
@@ -10771,6 +10834,7 @@ instalacionIniciarBtn.addEventListener("click", async () => {
     showToast("Ponele un nombre a la instalación antes de abrirla.");
     return;
   }
+  if (!(await mailListoParaMandar(instalacionClienteEmailInput))) return;
   instalacionIniciarBtn.disabled = true;
   try {
     const ahora = new Date();
@@ -14340,7 +14404,7 @@ comVolverListaBtn.addEventListener("click", () => {
   showScreen("home");
 });
 
-comContinuarFirmaBtn.addEventListener("click", () => {
+comContinuarFirmaBtn.addEventListener("click", async () => {
   if (!comFDNombre.value.trim() || !comFDDireccion.value.trim() || !comFDCiudad.value.trim() || !comFDRepresentado.value.trim()) {
     showToast("Completá los datos del comodatario antes de continuar.");
     return;
@@ -14357,6 +14421,7 @@ comContinuarFirmaBtn.addEventListener("click", () => {
     showToast('Tenés un artículo elegido sin agregar — tocá "+ Agregar" o borralo antes de continuar.');
     return;
   }
+  if (!(await mailListoParaMandar(comFDClienteEmail))) return;
   showScreen("comodatoFirma");
   setupComodatoCanvas();
 });
