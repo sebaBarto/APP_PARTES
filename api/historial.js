@@ -96,7 +96,7 @@ function mapearHaciaBackendNuevo(v) {
 }
 
 // Backend nuevo -> app (al leer el historial completo)
-function mapearDesdeBackendNuevo(p) {
+function mapearDesdeBackendNuevo(p, rebotados = {}) {
   let claves = [];
   try { claves = JSON.parse(p.claves || "[]"); } catch (err) { claves = []; }
   return {
@@ -107,7 +107,11 @@ function mapearDesdeBackendNuevo(p) {
     direccion: p.direccion || "",
     localidad: p.localidad || "",
     // Para sugerirlo en el próximo parte del mismo cliente y no volver a pedírselo.
-    cliente_email: p.cliente_email || "",
+    // El que rebotó no se sugiere más (o se cambia por el corregido).
+    cliente_email: require("../lib/rebotes").mailVigente(p.cliente_email, rebotados),
+    // Para ofrecer los datos de quien ya firmó otras veces.
+    firma_aclaracion: p.firma_aclaracion || "",
+    firma_cargo: p.firma_cargo || "",
     tarea: p.tarea || "",
     observaciones: p.observaciones || "",
     // Para saber de cuándo es la batería y qué sistema tiene (equipo-utils.js).
@@ -572,8 +576,8 @@ module.exports = require("../lib/auditoria").conAuditoria("historial", async (re
         res.status(502).json({ error: "No se pudo leer el historial" });
         return;
       }
-      const partes = await r.json();
-      res.status(200).json((Array.isArray(partes) ? partes : []).map(mapearDesdeBackendNuevo));
+      const [partes, rebotados] = await Promise.all([r.json(), require("../lib/rebotes").correcciones()]);
+      res.status(200).json((Array.isArray(partes) ? partes : []).map((p) => mapearDesdeBackendNuevo(p, rebotados)));
     } catch (err) {
       res.status(500).json({ error: "Error interno al leer el historial" });
     }

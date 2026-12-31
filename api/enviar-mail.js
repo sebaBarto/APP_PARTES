@@ -286,8 +286,14 @@ module.exports = async (req, res) => {
     res.status(401).json({ error: "No autorizado" });
     return;
   }
+  // ?estado=<id> — ¿la copia al cliente llegó o rebotó? (lib/rebotes.js)
+  if (req.method === "GET" && req.query && req.query.estado) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json(await require("../lib/rebotes").estadoParaApp(String(req.query.estado)));
+    return;
+  }
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+    res.setHeader("Allow", "GET, POST");
     res.status(405).json({ error: "Método no permitido" });
     return;
   }
@@ -681,7 +687,15 @@ module.exports = async (req, res) => {
         const errData = await resendRes.json().catch(() => ({}));
         throw new Error(errData.message || `Resend HTTP ${resendRes.status}`);
       }
-      res.status(200).json({ ok: true });
+      let idMail = "";
+      if (tipo === "cliente") {
+        idMail = ((await resendRes.json().catch(() => ({}))) || {}).id || "";
+        // Queda en seguimiento por si rebota. Nunca frena ni hace fallar el envío.
+        const anotar = require("../lib/rebotes").anotarEnvio({ id: idMail, mail: destinatario, cliente: datos.cliente, tecnico: datos.tecnico, parte: datos.id_parte, corrige: datos.corrige_a })
+          .catch((e) => console.error("[rebotes] No se pudo anotar el envío:", e.message));
+        if (!require("../lib/segundo-plano").enSegundoPlano(anotar)) await anotar;
+      }
+      res.status(200).json({ ok: true, ...(idMail ? { id: idMail } : {}) });
       return;
     }
 
